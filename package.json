@@ -1,0 +1,22 @@
+{
+  "name": "penang-drift",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/meta.mjs && node test/audio.mjs && node test/sim.mjs",
+    "test:play": "node tools/playtest.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@fontsource/barlow-semi-condensed": "^5.3.1",
+    "@fontsource/bungee": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.3.0"
+  },
+  "description": "Penang Drift: a 3D driving game set in Penang. Drive until u siao!"
+}

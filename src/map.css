@@ -1,0 +1,42 @@
+/* Penang map: fills its parent. Needs the parent to have a height. */
+.pmap{position:relative;width:100%;height:100%;overflow:hidden auto;touch-action:pan-y;pointer-events:auto;font-family:Nunito,system-ui,sans-serif;font-weight:800;background:#3a9ea4;scrollbar-width:none}
+.pm-in{position:relative;overflow:hidden}
+.pm-art{position:absolute;inset:0;width:100%;height:100%;display:block}
+.pmap path{stroke-linecap:round;stroke-linejoin:round}.pmap .pm-cut{stroke-linecap:butt}
+.pm-art text{font-family:Nunito,system-ui,sans-serif;font-weight:800}
+.pm-art text[font-weight="900"]{font-weight:900}
+.pm-halo{paint-order:stroke;stroke:#e4f0c0;stroke-width:3px;stroke-linejoin:round}
+.pm-st{fill:#6b4a2c;paint-order:stroke;stroke:#fffaf0;stroke-width:4px;stroke-linejoin:round}
+.pm-pin{--c:#1f8a5b;position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;min-width:44px;min-height:44px;width:max-content;max-width:var(--lw);color:#2a1c22;border-radius:14px}
+.pm-mid{--c:#cf7a00}.pm-hard{--c:#dd3527}.pm-siao{--c:#7b2f9b}
+.pm-disc{position:relative;width:var(--disc);height:var(--disc);flex:none;border-radius:50%;background:radial-gradient(circle at 36% 24%,rgba(255,255,255,.38),transparent 52%),var(--c);border:3px solid #fff6e6;box-shadow:0 3px 0 #cdb89a,0 6px 10px rgba(42,20,20,.38);display:grid;place-items:center;transition:transform .12s}
+.pm-pin:active .pm-disc{transform:translateY(2px) scale(.96)}
+.pm-ico{width:58%;height:58%;fill:#fff;margin-top:-3px}
+.pm-ico .k{fill:var(--c)}.pm-ico .s{fill:none;stroke:#fff;stroke-width:1.9}
+.pm-hot{display:block;height:9px;flex:none}
+.pm-disc .pm-hot{position:absolute;bottom:-6px;left:50%;transform:translateX(-50%);box-sizing:content-box;padding:1.5px 4px;background:#fff6e6;border-radius:8px}
+.pm-name{margin-top:5px;font-size:var(--fs);font-weight:900;line-height:1.02;text-align:center;text-wrap:balance;text-shadow:0 0 3px #fff6e6,0 0 3px #fff6e6,0 0 3px #fff6e6,0 1px 4px #fff6e6,0 0 6px #fff6e6}
+.pm-disc i{position:absolute;display:none;top:-4px;right:-5px}
+.pm-lock{width:19px;height:19px;border-radius:50%;background:#5b5058;place-items:center}.pm-lock svg{width:11px;height:12px;display:block}
+.pm-flag svg{width:16px;height:18px;display:block;filter:drop-shadow(0 1px 1px rgba(42,20,20,.5))}
+.pm-pin.lock{--c:#a39a9c}.pm-pin.lock .pm-disc{border-color:#ddd2c4;box-shadow:0 2px 0 #b3a593,0 4px 7px rgba(42,20,20,.25)}
+.pm-pin.lock .pm-ico{opacity:.75}.pm-pin.lock .pm-name{color:#5d4f52}.pm-pin.lock .pm-lock{display:grid}.pm-pin.lock .pm-hot{filter:grayscale(1);opacity:.85}
+.pm-pin.been:not(.lock) .pm-flag{display:block}
+.pm-pin.on{z-index:3}.pm-pin.on .pm-disc{border-color:#ffc93c;box-shadow:0 0 0 3px #ffc93c,0 5px 0 3px #b98500,0 12px 16px rgba(42,20,20,.4);animation:pmHop .9s infinite cubic-bezier(.4,0,.5,1)}
+.pm-pin:focus-visible{outline:none;z-index:4}.pm-pin:focus-visible .pm-disc{outline:4px solid #2b6fb0;outline-offset:3px}
+.pm-pin.no .pm-disc{animation:pmNo .35s}
+.pm-pin.new{z-index:5}.pm-pin.new .pm-disc{animation:pmPop .9s both}.pm-pin.new .pm-lock{display:grid;animation:pmDrop .9s both}
+.pm-pin.new .pm-disc:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:5px solid #ffc93c;animation:pmRing 1.1s .3s 2 both}
+.pm-key{position:absolute;left:0;bottom:6px;margin:0;width:var(--keyw,100%);display:flex;flex-wrap:wrap;justify-content:center;gap:4px;font-size:11px;font-weight:900;color:#2a1c22;pointer-events:none}
+.pm-key span{display:flex;align-items:center;gap:3px;background:#fff6e6;border-radius:9px;padding:3px 7px;white-space:nowrap}
+.pm-say{position:absolute;left:50%;top:50%;margin:0;transform:translate(-50%,-50%) scale(.9);max-width:80%;background:#2a1c22;color:#fff;font-size:16px;font-weight:900;text-align:center;padding:10px 18px;border-radius:16px;opacity:0;pointer-events:none;transition:opacity .15s,transform .15s;z-index:9}
+.pm-say.on{opacity:1;transform:translate(-50%,-50%)}
+.pm-bob{animation:pmBob 3.2s infinite alternate ease-in-out}.pm-ferry{animation:pmFerry 9s infinite alternate ease-in-out}
+@keyframes pmHop{0%,100%{transform:none}45%{transform:translateY(-6px) scale(1.03)}}
+@keyframes pmNo{25%{transform:translateX(-5px)}50%{transform:translateX(5px)}75%{transform:translateX(-3px)}}
+@keyframes pmPop{0%{filter:grayscale(1)}30%{transform:rotate(-9deg);filter:grayscale(1)}45%{transform:rotate(9deg);filter:none}65%{transform:scale(1.4)}100%{transform:none}}
+@keyframes pmDrop{0%,40%{transform:none;opacity:1}100%{transform:translate(12px,34px) rotate(80deg);opacity:0}}
+@keyframes pmRing{from{transform:scale(.7);opacity:1}to{transform:scale(1.9);opacity:0}}
+@keyframes pmBob{from{transform:translateY(-1px) rotate(-2deg)}to{transform:translateY(1.5px) rotate(2deg)}}
+@keyframes pmFerry{from{transform:translate(-11px,-3px)}to{transform:translate(11px,5px)}}
+@media (prefers-reduced-motion:reduce){.pmap *{animation:none!important;transition:none!important}.pm-pin.new .pm-lock{display:none}}

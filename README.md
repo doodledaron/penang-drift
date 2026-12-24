@@ -1,0 +1,47 @@
+# Penang Drift
+
+**Drive until u siao!**
+
+A 3D driving game set in Penang, Malaysia. Pick a Penang character, choose a famous place on the island map, and drive there from Penang Bridge. You win by arriving. The other drivers may not help.
+
+![Driving through George Town](docs/img/drive.png)
+
+## Play
+Open `dist/index.html` in a modern browser. It is one file and works offline, on phone, tablet and desktop.
+
+| | Phone and tablet | Keyboard |
+|---|---|---|
+| Change lane | Swipe left or right | Left / Right, A / D |
+| Horn | Tap or swipe up | Up, W, Space |
+| Brake | Swipe down | Down, S |
+| Your signal (gives nothing, surprises everyone) | Arrow buttons | Q / E |
+| Pause | Pause button | P, Esc |
+
+- **Destinations:** 16 real places in four levels. Reach one to open the next.
+- **Drivers:** some signal left and go right, some sit on the line, some double-park. Their nose never lies: watch the car, not the signal.
+- **Food:** crashes and time cost energy. Take the left lane at a food sign to stop, eat and get a booster.
+- **People:** if someone steps out with a hand up, brake or go round behind them.
+- **My songs:** play your own music files in the game. They stay on your device.
+
+## Build
+```bash
+npm install
+npm run build
+npm test
+```
+Screenshot and play-test tools in `tools/` use a local copy of Google Chrome on macOS.
+
+## How it works
+Plain JavaScript with [Three.js](https://threejs.org), bundled by esbuild into one HTML file. No external assets: models, signs, dishes, music and sounds are all made in code.
+- `src/sim.js`, `src/levels.js`: the rules, with no drawing. Bots in `test/` drive every level to check it is fair.
+- `src/main.js`, `src/ui.js`: game flow and screens.
+- `src/street.js`, `src/places2.js`, `src/map.js`: streets, landmarks and the island map.
+- `src/audio.js`: music and sound, played live.
+
+## Sources and accuracy
+Research notes with links are in `docs/`: [places](docs/geography.md), [food](docs/food.md), [language](docs/penang-lang.md), [map](docs/map.md), [music](docs/audio.md). Shops and stalls change, so some may have moved or closed. Real place and shop names are used only to describe the streets; none of them sponsors or endorses this game.
+
+Corrections from Penang people are welcome, especially on the Hokkien.
+
+## Credits
+See [THIRD_PARTY.md](THIRD_PARTY.md). The map melody is 望春風 by 鄧雨賢 (1933), without lyrics. All other music is original.
