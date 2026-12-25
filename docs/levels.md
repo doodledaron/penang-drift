@@ -37,7 +37,7 @@ Most slow traffic comes in lines of two or three in the same lane, so the road i
 - Every trip starts on the bridge. Nothing reverses, parks, weaves in packs, crosses on foot or pedals there.
 - The new thing appears alone, twice, as early as the street allows. Nothing from later levels shows up.
 - Sitting in one lane is not a plan: after a while the slow ones end up in front of you. A car that never steers never arrives.
-- Traffic comes in waves, then a gap. No quiet stretch is longer than 6 s (longest measured 5.9 s). Every trip has a set piece. The last 250 m are clear.
+- Traffic comes in waves, then a gap. No quiet stretch is longer than 6 s (longest measured 5.9 s). Every trip has a set piece. Traffic keeps coming until about 90 m before the destination, then the car pulls over by itself for the last 45 m. The road is empty for about 2 s before that. No three vehicles are ever level across all three lanes.
 - Energy: start 100, max 130. A light scrape costs 8. A collision costs one amount: 4 are survived from full on easy and medium, 3 on hard and very hard. After any collision you are safe for 2.6 s, and whoever you hit drives off.
 - Drain per second: easy 0.35, mid 0.5, hard 0.42, siao 0.4. Under 30 the whole road plays at 88% speed, so slower steering is still enough.
 - Boosters: turbo 8 s, calm 16 s, thoughts 26 s, super horn 18 s, shield one hit.

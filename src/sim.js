@@ -24,7 +24,7 @@ const BOOST = { turbo: 8, shield: 1, calm: 16, minds: 26, horn: 18 }; // seconds
 const RATE = { low: 0.88, calm: 0.72, turbo: 1.35 }; // how fast the whole road plays. Slower = the same tells last longer
 const ROUGH = 0.68; // a bumpy patch slows the whole road for a moment. Nothing else: no damage, no energy
 const EAT = 2.8, BRAKE = 32; // seconds at the stall / metres to pull over in
-const PARK = 60, CLEAR = 250; // metres before the destination: the car takes over / the last traffic is behind you
+const PARK = 45, CLEAR = 90; // metres before the destination: the car takes over / the last traffic is behind you
 const PARK_X = 4.1; // half on the kerb line, like everybody else
 const WALK = 1.15; // m/s, holiday pace
 const STROLL = { armenian: 0.75, chulia: 0.6, gurney: 0.55, penang: 0.5, pantai: 0.45, weld: 0.35, airitam: 0.3 }; // chance that a plain slow car is a group of travellers instead. Nobody walks on the bridge
@@ -144,9 +144,9 @@ export class Sim {
     for (const n of this.npcs) {
       if (n.free || n.T > 3.4 || n.d < 0) continue;
       n.startle = 0.35;
-      if (n.role === 'hog' && !n.parted && n.lane === this.lane) {
-        n.parted = true; n.partX = [-1.45, this.rnd() < 0.5 ? -1.95 : 1.95, 1.45][n.lane];
-        const p = this.pat(n.p); p.safe = [n.lane]; p.revealed = true;
+      if (n.role === 'hog' && n.lane === this.lane && !this.npcs.some((o) => o.p === n.p && o.parted)) { // one of them tucks in beside his friend
+        const p = this.pat(n.p); n.parted = true; n.partX = [-1.45, p.safe[0] === 0 ? 1.95 : -1.95, 1.45][n.lane];
+        p.safe = [...p.safe, n.lane];
         this.emit('part', { n });
       }
       if (n.role === 'cross' && n.state === 'go') n.stare = 0.7; // people don't run from a horn. They stop and look at you
@@ -225,7 +225,7 @@ export class Sim {
     const st = this.nextStop();
     if (this.stopping || (st && st.S - this.S < 280)) return; // keep the kerb clear for whoever is hungry
     if (this.splitT > 0 || this.gostanT > 0 || !this.level(this.S).mix.moto) return;
-    if (this.pin === null && this.trip.total - this.S < CLEAR + 230) return; // the kerb is yours for parking
+    if (this.pin === null && this.trip.total - this.S < CLEAR + 150) return; // the kerb is yours for parking
     if (this.trip.intro === 'cross' && !this.intros) return; // the first person crossing needs a clear road
     this.splitT = 1; // try again soon if the road isn't right
     if (this.patterns.some((p) => !p.done && ['snake', 'hog', 'highbeam', 'cross', 'stroll'].includes(p.type)) || this.npcs.some((n) => n.free)) return;
@@ -304,7 +304,8 @@ export class Sim {
   // Holidaymakers walk where the shops and the sea are. Own dice, so they never change who else is on the road
   strolling(lv) {
     const q = STROLL[lv.stage.zone] || 0; if (!q || this.count - (this.age.stroll ?? -9) < 6 || this.count < 2) return false;
-    const at = this.roadAt(this.exit); if ((this.trip.stops || []).some((q) => q.S > at - 30 && q.S - at < 9 * lv.speed)) return false; // the road round a food stall is empty already
+    const at = this.roadAt(this.exit); if (at > this.trip.total - CLEAR - 9 * lv.speed) return false; // the road stays empty for a moment after them, and that's no way to arrive
+    if ((this.trip.stops || []).some((q) => q.S > at - 30 && q.S - at < 9 * lv.speed)) return false; // the road round a food stall is empty already
     const v = Math.sin((this.seed0 + ++this.strollN) * 311.7) * 43758.5453; return v - Math.floor(v) < q;
   }
   draw(lv) { // weighted by level and street, and whatever you just met is unlikely to come straight back
@@ -453,8 +454,10 @@ export class Sim {
       this.npc(p, car(), s > 0 ? 0 : 2, p.exit + 1);
       p.safe = [1];
     } else if (type === 'hog') {
-      for (let l = 0; l < 3; l++) this.npc(p, 'moto', l, at + this.rnd() * 0.7, { role: 'hog', ph: this.rnd() * 6 });
-      p.safe = []; p.revealed = false;
+      // two side by side, never three: there is always a lane past them, and it isn't the one you were just sent to
+      const ends = [0, 2].filter((l) => !this.lastSafe.includes(l)), open = this.pick(ends.length ? ends : [0, 2]);
+      for (let l = 0; l < 3; l++) if (l !== open) this.npc(p, 'moto', l, at + this.rnd() * 0.7, { role: 'hog', ph: this.rnd() * 6 });
+      p.safe = [open];
     } else if (type === 'gas') {
       const opts = [0, 1, 2].filter((l) => !this.lastSafe.includes(l));
       const g = opts.length ? this.pick(opts) : Math.floor(this.rnd() * 3);
@@ -463,8 +466,10 @@ export class Sim {
     }
 
     if (this.pin === null && !this.only && this.S + (p.exit - this.F) / (1 - FLOW) > this.trip.total - CLEAR) { // too close to the destination: nobody else comes
-      this.npcs.length = mark[0]; this.patterns.pop(); this.closed = true;
+      this.npcs.length = mark[0]; this.patterns.pop();
       const last = this.patterns[this.patterns.length - 1]; if (last?.set) last.setLast = true;
+      if (!spec.last1) { this.count--; this.lastType = lastType; this.lastSafe = lastSafe; this.queue = [{ type: 'block', solo: true, last1: true }]; return; } // something small may still fit, so the road stays busy to the end
+      this.closed = true;
       return;
     }
     if (this.pin === null && !this.only) for (const q of this.trip.stops || []) {
@@ -751,7 +756,7 @@ export class Sim {
 
   // Lost time (a crash, a lot of braking) can leave traffic too close to the destination. It drives off ahead.
   sendOff() {
-    const now = this.S > this.trip.total - CLEAR + 40;
+    const now = this.S > this.trip.total - CLEAR + 20;
     for (const p of this.patterns) {
       if (p.done || (!now && this.S + (p.contact - this.F) / (1 - FLOW) < this.trip.total - CLEAR + 12)) continue;
       this.dismiss(p);

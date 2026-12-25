@@ -100,8 +100,8 @@ for (const z of ZONES) {
   }
   console.log(`traffic + world script cost: ${(js / 1800).toFixed(3)} ms a frame (fake audio)`); assert.ok(js / 1800 < 0.5);
   a.traffic([], 0); a.traffic(null); a.world(); a.talk(); a.ambience(null);
-  for (let i = 0; i < 80; i++) { a._.pump(c.currentTime + 0.12); c.advance(0.025); } // calls stop
-  assert.ok(c.links() - base < 25, `road leaves ${c.links() - base} links`); assert.equal(c.sources.filter((s) => s.t1 === undefined).length <= 2, true, 'road keeps running after the calls stop');
+  let left = 1e9; for (let i = 0; i < 400; i++) { a._.pump(c.currentTime + 0.12); c.advance(0.025); if (i >= 80) left = Math.min(left, c.links() - base); } // calls stop; a bird or a bell may still be fading, so take the quietest moment
+  assert.ok(left < 10, `road leaves ${left} links`); assert.equal(c.sources.filter((s) => s.t1 === undefined).length <= 2, true, 'road keeps running after the calls stop');
   const x = createAudio(); x.world({ time: 'noon', zone: 'weld', speed: 1 }); x.traffic(cars); x.talk();
 }
 console.log('audio checks passed');

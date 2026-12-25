@@ -203,14 +203,21 @@ if (!part || part === 'only') {
   }
   console.log('I first met at (% of the trip):', row.join(', '));
 } else if (part === 'T') {
-  const wrong = new Set(), secs = [], pats = [], dense = []; let sets = 0, setOk = 0, close = 0, late = 0;
+  const wrong = new Set(), secs = [], pats = [], dense = []; let sets = 0, setOk = 0, close = 0, late = 0, abreast = 0, lull = 0; const lulls = [];
   for (const level of LV) {
     const t = [], cnt = [];
     for (let seed = 1; seed <= 12; seed++) {
       const ids = new Set(), ps = new Set();
-      const r = play({ seed, level, watch: (s) => { for (const p of s.patterns) ps.add(p.id); for (const v of s.npcs) if (!ids.has(v.id)) { ids.add(v.id); const q = stageAt(s.S + v.d); if (['trishaw', 'bicycle'].includes(v.model) && q.stage.zone === 'bridge' && q.left > 30) wrong.add(v.model); } if (s.S > s.trip.total - 210) for (const v of s.npcs) if (!v.free && v.d > 0) late++; },
+      let busyAt = 0, parkAt = 0;
+      const r = play({ seed, level, watch: (s) => {
+        // never a vehicle in each of the three lanes at once, level with each other
+        const v = s.npcs.filter((n) => !n.free && n.d > 2 && n.d < 70), mid = v.filter((n) => Math.abs(n.x) < 0.6);
+        if (mid.some((m) => [-1, 1].every((q) => v.some((n) => Math.abs(n.d - m.d) < 5 && Math.abs(n.x - q * LX[2]) < 0.6)))) abreast++;
+        if (s.parking) parkAt ||= s.time; else if (s.npcs.some((n) => (!n.free || n.role === 'gas' || n.role === 'beam') && n.d > -3 && n.d < 4)) busyAt = s.time;
+        for (const p of s.patterns) ps.add(p.id); for (const v of s.npcs) if (!ids.has(v.id)) { ids.add(v.id); const q = stageAt(s.S + v.d); if (['trishaw', 'bicycle'].includes(v.model) && q.stage.zone === 'bridge' && q.left > 30) wrong.add(v.model); } if (s.S > s.trip.total - 45) for (const v of s.npcs) if (!v.free && v.d > 0) late++; },
         onEvent: (e, s) => { if (e.type === 'set' && e.phase === 'end') { sets++; if (stageAt(s.S).index === e.stage) setOk++; }
           if (e.type === 'act' && ['gostan', 'hog', 'snake', 'door', 'cross'].includes(e.habit) && stageAt(s.S).stage.zone === 'bridge' && stageAt(s.S).left > 150) wrong.add(e.habit); } });
+      if (r.won) { lulls.push(parkAt - busyAt); lull = Math.max(lull, parkAt - busyAt); }
       t.push(r.time); cnt.push(ids.size);
       const u = play({ seed, level, mode: 'human', delay: 0.5, }); close += u.s.closes;
     }
@@ -218,7 +225,8 @@ if (!part || part === 'only') {
   }
   console.log(`T trip seconds by level: ${secs.join(' ')}\nT vehicles met per minute: ${dense.join(' ')}`);
   console.log(`T set pieces finished in their own leg ${setOk}/${sets}. Per trip, average player: ${(close / 192).toFixed(1)} close calls`);
-  need(!wrong.size, 'wrong on the bridge: ' + [...wrong]); need(secs[0] >= 50 && secs[0] <= 70 && secs[15] >= 115 && secs[15] <= 145, 'trip length'); need(!late, 'traffic at the parking space'); need(setOk / sets > 0.9, 'set piece timing');
+  need(!wrong.size, 'wrong on the bridge: ' + [...wrong]); need(secs[0] >= 50 && secs[0] <= 70 && secs[15] >= 115 && secs[15] <= 145, 'trip length'); need(!late, 'traffic at the parking space'); need(!abreast, 'three vehicles across all three lanes'); need(lull <= 4 && med(lulls) <= 2.6, `empty road before the destination: usual ${med(lulls).toFixed(1)} s, longest ${lull.toFixed(1)} s`);
+  console.log(`T empty road before the car pulls over: usual ${med(lulls).toFixed(1)} s, longest ${lull.toFixed(1)} s. Three abreast: ${abreast} frames`); need(setOk / sets > 0.9, 'set piece timing');
 } else if (part === 'E') {
   for (let seed = 1; seed <= 300; seed++) { // clumsy lane-spam: awkward crashes anywhere, including right before arrival
     const r = rng(seed), s = new Sim({ trip: trip(1 + (seed % 16), seed), seed, startS: seed % 3 ? trip(1 + (seed % 16), seed).total - 600 : 0 }); let arrive = 0, over = 0, stop = 0;
@@ -304,7 +312,7 @@ if (!part || part === 'only') {
     let worst = 0, set = 0, at = [], low = 0, time = 0;
     for (let seed = 1; seed <= 20; seed++) {
       let busy = 0, mine = 0, ate = 0;
-      const r = play({ seed, level, watch: (s) => { if (s.stopping) busy += DT; const on = s.patterns.some((p) => s.F >= p.contact - (p.still ? 3 * s.cN : 1) && s.F <= p.exit + 1) || s.npcs.some((n) => n.role === 'gas' || n.role === 'beam'); if (on || s.trip.total - s.S < 250) busy = s.time; else if (s.time > 6) worst = Math.max(worst, s.time - busy); },
+      const r = play({ seed, level, watch: (s) => { if (s.stopping) busy += DT; const on = s.patterns.some((p) => s.F >= p.contact - (p.still ? 3 * s.cN : 1) && s.F <= p.exit + 1) || s.npcs.some((n) => n.role === 'gas' || n.role === 'beam'); if (on || s.trip.total - s.S < 100) busy = s.time; else if (s.time > 6) worst = Math.max(worst, s.time - busy); },
         onEvent: (e, s) => { if (e.type === 'set' && e.phase === 'end') mine++; } }); if (!mine) none++; set += mine;
       play({ seed, level, mode: 'human', delay: 0.5, slip: 0.15, onEvent: (e) => { if (e.type === 'eat') at.push(e.energy - e.stop.energy); }, watch: (s) => { time++; if (s.low) low++; } });
     }

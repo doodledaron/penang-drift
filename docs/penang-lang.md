@@ -17,7 +17,7 @@ Main sources: Timothy Tye's Penang Hokkien pages (penang-traveltips.com) and Wik
 | mm thang | don't | P | [50](https://www.penang-traveltips.com/hokkien/50-important-words.htm)[sen](https://www.penang-traveltips.com/hokkien/sentence-structure.htm) | before a verb | sure |
 | mm / m cai | don't know | P | [phr](https://penang-traveltips.com/hokkien/simple-phrases.htm) |  | sure |
 | ai | want | P | [50](https://www.penang-traveltips.com/hokkien/50-important-words.htm) |  | sure |
-| e sai / be sai | can / cannot | P | [50](https://www.penang-traveltips.com/hokkien/50-important-words.htm) |  | sure |
+| eh sai / be sai | can / cannot | P | [50](https://www.penang-traveltips.com/hokkien/50-important-words.htm) |  | sure |
 | be tahan | cannot stand it | P | [50](https://www.penang-traveltips.com/hokkien/50-important-words.htm)[wp](https://en.wikipedia.org/wiki/Penang_Hokkien) | be + Malay tahan, joined by us | likely |
 | cin; cin sui | very; very pretty | P | [50](https://www.penang-traveltips.com/hokkien/50-important-words.htm)[phr](https://penang-traveltips.com/hokkien/simple-phrases.htm) | only before Hokkien words | sure |
 | khi, lai, ta lok, hamik, co | go, come, where, what, do | P | [50](https://www.penang-traveltips.com/hokkien/50-important-words.htm) |  | sure |

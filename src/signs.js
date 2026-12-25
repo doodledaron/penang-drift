@@ -87,10 +87,7 @@ const ART = {
   jUncleP: [512, 190, board(YEL, 'UNCLE', 'MELINTAS', BLACK, RED, BLACK)],
   jHorn: [512, 256, board(BLUE, 'HON SEKALI = HAI', 'HON 2 KALI = SIAO', WHITE, YEL)],
   jKopi: [512, 256, board(MAROON, 'KOPI O', '200 m · tahan dulu', WHITE, YEL)],
-  jBridge: [512, 256, board(MAROON, 'KOPI PENG', 'Pulau 5 km · sabar dulu', WHITE, YEL)],
-  jLaksa: [512, 256, board(MAROON, 'LAKSA', 'Lepas jambatan', WHITE, YEL)],
   jWind: [512, 256, board(BLUE, 'ANGIN KUAT', 'Pegang topi anda', WHITE, YEL)],
-  jCkt: [512, 256, board(MAROON, 'CHAR KOAY TEOW', 'Lapar? Lagi sikit', WHITE, YEL)],
   jSelfie: [512, 256, board(YEL, 'JANGAN SELFIE', 'DI JAMBATAN', BLACK, RED, BLACK)],
   head: [128, 340, (g, w, h) => { rr(g, 0, 0, w, h, 20, WHITE); rr(g, 7, 7, w - 14, h - 14, 15, '#1b1b22'); disc(g, 64, 66, 41, '#5a1a1c'); disc(g, 64, 170, 41, '#5c4412'); disc(g, 64, 274, 44, '#19e07a'); disc(g, 64, 274, 24, '#c9ffe0'); }],
   // hawker lightboxes: [name, Chinese, background]
@@ -150,7 +147,7 @@ const POST = {
   sp50: [['sp50', 1.25, 2.4]], sp70: [['sp70', 1.25, 2.4]], stop: [['stop', 1.3, 2.35]], yield: [['yield', 1.3, 2.35]], noentry: [['noentry', 1.2, 2.4]], nopark: [['nopark', 1.1, 2.4]],
   sehala: [['sehala', 1.7, 2.5]], awas: [['awas', 1.3, 2.45], ['awasP', 1.2, 1.55]], cross: [['cross', 1.35, 2.35]], laju: [['laju', 1.7, 2.3]], bas: [['bas', 1.05, 2.3]], basLane: [['basLane', 1.7, 2.5]], moto: [['moto', 1.2, 2.4]], park: [['park', 1.05, 2.4]],
   seni: [['seni', 1.75, 2.45]], jeti: [['jeti', 1.75, 2.45]], jam: [['jam', 1.75, 2.45]], sFood: [['sFood', 1.75, 2.45]], sNight: [['sNight', 1.75, 2.45]], sKek: [['sKek', 1.75, 2.45]], sHill: [['sHill', 1.75, 2.45]], sBeach: [['sBeach', 1.75, 2.45]],
-  jSignal: [['jSignal', 1.75, 2.3]], jSlip: [['jSlip', 1.25, 2.5], ['jSlipP', 1.45, 1.55]], jUncle: [['jUncle', 1.25, 2.5], ['jUncleP', 1.45, 1.55]], jHorn: [['jHorn', 1.75, 2.3]], jKopi: [['jKopi', 1.75, 2.3]], jBridge: [['jBridge', 1.9, 2.35]], jLaksa: [['jLaksa', 1.9, 2.35]], jWind: [['jWind', 1.9, 2.35]], jCkt: [['jCkt', 1.9, 2.35]], jSelfie: [['jSelfie', 1.9, 2.35]],
+  jSignal: [['jSignal', 1.75, 2.3]], jSlip: [['jSlip', 1.25, 2.5], ['jSlipP', 1.45, 1.55]], jUncle: [['jUncle', 1.25, 2.5], ['jUncleP', 1.45, 1.55]], jHorn: [['jHorn', 1.75, 2.3]], jKopi: [['jKopi', 1.75, 2.3]], jWind: [['jWind', 1.9, 2.35]], jSelfie: [['jSelfie', 1.9, 2.35]],
 };
 export function signGeo(key, s) {
   const k = new SignGeo();

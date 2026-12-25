@@ -47,7 +47,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 // Speed climbs steadily from trip to trip, m/s. t = 0..1 through the trip
 const speedAt = (level, t) => 25 + 13 * ((level - 1 + t) / LEVELS) ** 0.7;
 // Tightness at the start of each level (gaps, warning time, double blocks), tuned from arrival rates in test/sim.mjs (part P)
-export const HARD = [1.5, 1.12, 1.9, 1.95, 1.85, 1.1, 1.65, 1.2, 1.05, 1.13, 0.98, 0.95, 1.02, 0.86, 0.94, 1.0];
+export const HARD = [1.48, 1.1, 1.88, 1.93, 1.66, 1.06, 1.62, 1.18, 1.0, 1.11, 0.97, 0.92, 0.96, 0.84, 0.925, 0.95];
 const base = (level) => HARD[level - 1], rise = (level) => mix(0.03, 0.12, (level - 1) / (LEVELS - 1));
 
 const GAP = 150, HOME = 190;
@@ -126,7 +126,7 @@ export function levelAt(S) {
     if (seq.length < 2) seq = ['nosig', 'nosig'];
   }
   a.set = seq.length > 1 && (last || L > 2) ? { id: last ? 'arrival' : a.stage.zone, seq } : null; a.setAt = 0.52;
-  if (last) a.setAt = Math.max(0.05, Math.min(0.52, 1 - (250 + seq.length * (a.breath + 0.9) * a.speed) / a.stage.len)); // done before the last 250 m
+  if (last) a.setAt = Math.max(0.05, Math.min(0.52, 1 - (100 + seq.length * (a.breath + 0.9) * a.speed) / a.stage.len)); // done before the last 100 m
   const stop = trip.stops.find((q) => q.S >= a.stage.start && q.S < a.stage.start + a.stage.len);
   if (stop) { a.setAt = Math.max(a.setAt, (stop.S - a.stage.start + (last ? 20 : GAP)) / a.stage.len); if (a.setAt > 0.75 && !last) a.set = null; }
   return a;
