@@ -32,7 +32,7 @@ export const TRACKS = {
   over: { bpm: 79, lv: 1, vib: 36, bass: 'slow', drum: 'slow', arp: 2, parts: [TIPSY, TIPSY_C] },
 };
 export const SOUNDS = ['horn', 'move', 'coin', 'kopi', 'tri', 'read', 'bump', 'crash', 'gostan', 'rev', 'beep', 'blink', 'stage', 'click', 'newbest', 'caught', 'motor', 'screech', 'eat', 'low', 'turbo', 'superhorn', 'door', 'win', 'signal', 'oi', 'wasted',
-  'crash_light', 'crash_side', 'crash_full', 'door_open', 'seatbelt', 'engine_start', 'wok', 'cup', 'cheer', 'map_pick', 'unlock', 'page'];
+  'crash_light', 'crash_side', 'crash_full', 'door_open', 'seatbelt', 'engine_start', 'wok', 'cup', 'cheer', 'map_pick', 'unlock', 'page', 'rough'];
 export const TIMES = ['morning', 'noon', 'evening', 'night'];
 export const ZONES = ['armenian', 'pantai', 'weld', 'bridge', 'penang', 'chulia', 'gurney', 'airitam'];
 // Which of the player's own songs covers which track.
@@ -499,6 +499,7 @@ export function createAudio(test = {}) {
     },
     tri() { for (const t of [0, 0.13]) { beep({ w: 'triangle', f: 1319, t, d: 0.1, v: 0.22 }); beep({ w: 'sine', f: 1976, t: t + 0.02, d: 0.09, v: 0.12 }); } },
     read(o) { const m = 67 + penta(Math.max(0, Math.min(12, (o.combo || 1) - 1))); seq([m, m + 4, m + 7], 0.05, { d: 0.17, v: 0.13 }); hiss({ t: 0.1, d: 0.12, v: 0.04, type: 'highpass', f: 6500 }); },
+    rough() { beep({ w: 'sine', f: 130, f2: 62, d: 0.1, v: 0.34 }); hiss({ d: 0.05, v: 0.12, f: 500, f2: 240, q: 0.8 }); }, // wheels over a hump: soft, never like a crash
     bump() { duckTo(0.6, 0.15); beep({ w: 'triangle', f: 210, f2: 70, d: 0.2, v: 0.5 }); hiss({ d: 0.1, v: 0.3, f: 900, f2: 300, q: 0.8 }); beep({ w: 'sine', f: 340, f2: 190, t: 0.06, d: 0.25, v: 0.16, vib: 220 }); },
     crash() { // cartoon: thump, dustbin-lid clatter, spring, one last hubcap
       duckTo(0.15, 0.9); beep({ w: 'triangle', f: 170, f2: 45, d: 0.35, v: 0.6 }); hiss({ d: 0.45, v: 0.45, f: 2600, f2: 350, q: 0.5 });

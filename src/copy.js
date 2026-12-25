@@ -127,6 +127,7 @@ export const UNCLE = {
 
 export const LINES = {
   read: ['Wah, you read his mind!', 'Penang lang already!', 'Shiok! He also shocked!', 'E sai! E sai!', '看透他了!', 'Boleh tahan!', 'You know before he knows!', 'Fortune teller ah you?', 'Tear your KL licence!', 'Sap sap seoi!', 'Penang wan better!'],
+  rough: ['Aiyo, this road!', 'Who dig here and never cover?!', 'Slow slow, my backside!', 'Bonggol again!', 'My kopi spill already!'],
   kopi: ['Kopi-o kau! 读心术 ON!', 'Kopi-o kosong peng, kau!', 'Kopi power! Hear their hearts!', 'Kopi peng! Brain awake liao!', '一杯咖啡乌,看穿全世界'],
   // energy under 30
   low: ['I havent eaten gok, how to drive?', 'Havent eat gok! Hand shaking liao!', 'Tummy empty, petrol also empty!', 'Stomach louder than the engine', 'Tolong... laksa... tolong...', 'Engine cough. Driver also.', 'Cannot tahan liao! Find food!', 'Aiyo, so hungry, see double road!'],

@@ -2,6 +2,7 @@
 // No DOM. Storage may be null, throw, or hold rubbish: the game still plays, it just forgets.
 import { DESTS } from './levels.js';
 import { HABITS } from './sim.js';
+import { PLACES } from './food.js';
 
 export const KEY = 'penang-drift-v1';
 // need = arrivals. Looks only: every car has the player's hit size, so none of them makes a trip easier.
@@ -26,6 +27,7 @@ function clean(raw) {
   const s = { name: tidy(o.name), look: tidyLook(o.look), castId: tidyId(o.castId), wins: int(o.wins), trips: int(o.trips), last: IDS.includes(o.last) ? o.last : null, best: {}, fails: {} };
   s.visited = IDS.filter((d) => list(o.visited).includes(d));
   s.tasted = [...new Set(list(o.tasted).filter(tidyId))].slice(0, 60);
+  s.places = PLACES.map((q) => q.id).filter((id) => list(o.places).includes(id)); // famous stalls you ate at
   s.seen = HABITS.filter((h) => list(o.seen).includes(h));
   for (const d of IDS) { const t = o.best && typeof o.best === 'object' ? o.best[d] : 0; if (Number.isFinite(t) && t > 0) s.best[d] = t; const k = o.fails && typeof o.fails === 'object' ? Math.min(99, int(o.fails[d])) : 0; if (k) s.fails[d] = k; }
   s.wins = Math.max(s.wins, s.visited.length); s.trips = Math.max(s.trips, s.wins);
@@ -45,7 +47,7 @@ export function createMeta(storage) {
 
   return {
     view: () => ({
-      name: s.name, visited: s.visited.slice(), wins: s.wins, trips: s.trips, seen: s.seen.slice(), tasted: s.tasted.slice(),
+      name: s.name, visited: s.visited.slice(), wins: s.wins, trips: s.trips, seen: s.seen.slice(), tasted: s.tasted.slice(), places: s.places.slice(),
       cars: CARS.map((c) => ({ ...c, owned: c.need <= s.wins })), car: s.car, best: { ...s.best },
       look: cloneLook(), castId: s.castId, unlocked: unlocked(), level: (id) => IDS.indexOf(id) + 1, last: s.last,
     }),
@@ -66,6 +68,7 @@ export function createMeta(storage) {
       const open = unlocked();
       s.trips++; s.last = dest;
       for (const f of sim.eaten || []) if (tidyId(f) && !s.tasted.includes(f) && s.tasted.length < 60) s.tasted.push(f);
+      for (const q of sim.meals || []) if (q.id && !s.places.includes(q.id)) s.places.push(q.id);
       const real = won && !sim.startS; // a dev start part-way doesn't count
       if (real) { s.wins++; if (newPlace) s.visited.push(dest); if (!old || seconds < old) s.best[dest] = seconds; }
       if (won) delete s.fails[dest]; else if (sim.over) s.fails[dest] = Math.min(99, (s.fails[dest] || 0) + 1); // giving up from the pause menu doesn't count
@@ -76,7 +79,7 @@ export function createMeta(storage) {
         : opened ? { kind: 'next', id: opened, left: places, unit: 'places' }
         : car && (!places || car.need - s.wins <= places) ? { kind: 'car', id: car.id, left: car.need - s.wins, unit: 'arrivals' }
         : places ? { kind: 'places', id: 'places', left: places, unit: 'places' } : { kind: 'time', id: dest, left: s.best[dest] ?? seconds, unit: 's' };
-      result = { won, dest, seconds, energyLeft: Math.max(0, Math.round(sim.energy)), eaten: (sim.eaten || []).slice(), progress: won ? 1 : Math.min(0.99, sim.S / sim.trip.total), newPlace: real && newPlace, opened, newBest: real && !!old && seconds < old, unlocked: cars, nextGoal };
+      result = { won, dest, seconds, energyLeft: Math.max(0, Math.round(sim.energy)), eaten: (sim.eaten || []).slice(), meals: (sim.meals || []).map(({ food, place, where }) => ({ food, place, where })), progress: won ? 1 : Math.min(0.99, sim.S / sim.trip.total), newPlace: real && newPlace, opened, newBest: real && !!old && seconds < old, unlocked: cars, nextGoal };
       save(); return result;
     },
   };

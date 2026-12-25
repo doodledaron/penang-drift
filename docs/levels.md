@@ -62,3 +62,10 @@ The human-like bot looks at one pattern at a time, with a varying reaction, and 
 It is a model, not a measurement of people. Expect to retune `HARD` after real play.
 
 `node test/sim.mjs only PB` runs just those parts. `node test/sim.mjs P 2 8` runs one bot on one level.
+
+## Bumpy roads and food stops (25 December 2026)
+
+- Bumpy road: painted humps (bonggol) or potholes, 25 m long, never on the bridge, near a food stop or on the way home. One a street on levels 1 to 5, two a street after that. The whole road slows to 68% for about a second. No damage, no energy lost. A yellow sign stands 50 m before. Test part O.
+- A food stop now lasts 2.8 s at the stall, so the place, street and story can be read. The banner shows from 320 m.
+- High beam: once you have steered away he no longer counts it as a hit.
+- Levels 6 and 14 were a bit harder than their neighbours, so they came down slightly. Average player over 500 trips a level: 87, 91, 96, 98, 92, 84, 79, 73, 72, 69, 58, 54, 54, 46, 39, 34%.

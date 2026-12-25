@@ -22,7 +22,8 @@ export const ENERGY = { start: 100, max: 130, low: 30, bump: 8, drain: { easy: 0
 const SAFE = 2.6; // seconds of protection after any collision, on top of the time spent reversing
 const BOOST = { turbo: 8, shield: 1, calm: 16, minds: 26, horn: 18 }; // seconds; shield = one hit
 const RATE = { low: 0.88, calm: 0.72, turbo: 1.35 }; // how fast the whole road plays. Slower = the same tells last longer
-const EAT = 1.6, BRAKE = 32; // seconds at the stall / metres to pull over in
+const ROUGH = 0.68; // a bumpy patch slows the whole road for a moment. Nothing else: no damage, no energy
+const EAT = 2.8, BRAKE = 32; // seconds at the stall / metres to pull over in
 const PARK = 60, CLEAR = 250; // metres before the destination: the car takes over / the last traffic is behind you
 const PARK_X = 4.1; // half on the kerb line, like everybody else
 const KERB = 5.6; // where people wait to cross
@@ -60,7 +61,7 @@ export class Sim {
     this.trip = trip ? setTrip(trip) : getTrip();
     this.only = only; this.pin = pin;
     this.energy = ENERGY.start; this.low = false; this.boosts = { turbo: 0, shield: 0, calm: 0, minds: 0, horn: 0 };
-    this.stopping = null; this.eatT = 0; this.eaten = []; this.memo = new Map();
+    this.stopping = null; this.eatT = 0; this.eaten = []; this.meals = []; this.rough = null; this.memo = new Map();
     this.won = false; this.parking = false;
     this.F = 0; this.S = this.startS = pin === null ? startS : this.trip.legs[pin].start;
     this.stage = stageAt(this.S).index;
@@ -595,7 +596,7 @@ export class Sim {
       n.d = Math.max(n.d, lerp(-n.hl - P.hl - 0.5, -26, clamp(T / 3.3, 0, 1)));
       if (T > 0) return;
       n.state = 'pass'; n.v = 4;
-      if (Math.abs(this.x - n.x) < n.hw + P.hw - 0.1) { // still there: he shoves you over and goes through
+      if (this.lane === n.lane && Math.abs(this.x - n.x) < n.hw + P.hw - 0.1) { // still there and not on your way out: he shoves you over and goes through
         p.touched = true;
         this.softHit(n, 'highbeam'); if (this.over) return;
         if (this.gostanT <= 0) { this.fromLane = this.lane; this.lane = n.lane === 1 ? (this.rnd() < 0.5 ? 0 : 2) : 1; this.invul = SAFE; }
@@ -664,6 +665,9 @@ export class Sim {
     } else if (this.stopping) this.tapau(dt);
     else {
       this.k = this.boosts.turbo > 0 ? RATE.turbo : this.boosts.calm > 0 ? RATE.calm : this.low ? RATE.low : 1;
+      const r = this.pin === null && !this.only && this.trip.bumps?.find((b) => this.S >= b.S && this.S < b.S + b.len) || null;
+      if (r !== this.rough) { this.rough = r; if (r) this.emit('rough', { kind: r.kind }); }
+      if (r) this.k *= ROUGH;
       const own = this.gostanT > 0 || this.brakeT > 0; // only you slow down; otherwise the whole road does
       const want = this.gostanT > 0 ? -12 : this.cruise * this.k * (this.brakeT > 0 ? 0.6 : 1);
       this.v = approach(this.v, want, dt * (this.gostanT > 0 ? 260 : this.brakeT > 0 ? 60 : 32));
@@ -784,7 +788,7 @@ export class Sim {
     else {
       this.v = 0;
       if (this.eatT === 0) {
-        this.energy = Math.min(ENERGY.max, this.energy + q.energy); this.eaten.push(q.food);
+        this.energy = Math.min(ENERGY.max, this.energy + q.energy); this.eaten.push(q.food); this.meals.push(q);
         this.emit('eat', { stop: q, food: q.food, boost: q.boost, energy: this.energy });
         if (q.boost in BOOST) { this.boosts[q.boost] = BOOST[q.boost]; this.emit('boost', { id: q.boost, on: true }); }
       }

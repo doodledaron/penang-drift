@@ -11,6 +11,7 @@ import { Goal } from './places.js';
 import { streetAtlas } from './shops.js';
 import { Batch, flat } from './batch.js';
 import { Stops } from './stops.js';
+import { Bumps } from './bumps.js';
 import { makeWater } from './effects.js';
 import { shadowMat } from './lib.js';
 import { TIMES, palettes, roofs, setRoof, U as SUN, SHADE_V, SHADE_F, castAll, aim, winMat, boxWindows } from './daylight.js';
@@ -201,7 +202,7 @@ export class Street {
     // all lamp halos and warm stall light: one instanced draw call
     this.halo = bendy(new THREE.MeshBasicMaterial({ color: '#ffc873', map: softTex, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
     this.glows = new THREE.InstancedMesh(plane, this.halo, 96); this.glows.frustumCulled = false; this.glows.count = 0; this.glows.renderOrder = 2; this.root.add(this.glows);
-    this.bridge = new Bridge(this.root, this.halo); this.goal = new Goal(this.root, this.murals, this.halo); this.stops = new Stops(this.root, this.halo); this.#warm(); this.reset(); this.#light();
+    this.bridge = new Bridge(this.root, this.halo); this.goal = new Goal(this.root, this.murals, this.halo); this.stops = new Stops(this.root, this.halo); this.bumps = new Bumps(this.root); this.#warm(); this.reset(); this.#light();
   }
   #road() {
     const strip = (x0, x1, y, mat, rep, seg = 70) => { const len = 170, g = new THREE.PlaneGeometry(x1 - x0, len, 1, seg); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, mat); m.position.set((x0 + x1) / 2, y, -len / 2 + 18); m.frustumCulled = false; mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping; mat.map.repeat.set(1, len / rep); this.scene.add(m); return { mat, rep }; };
@@ -358,7 +359,7 @@ export class Street {
   reset(trip = LEVELS.getTrip()) {
     for (const e of this.live.values()) this.#drop(e); this.live.clear(); this.seen.clear(); this.close.clear();
     const total = trip?.total ?? stageAt(0).total ?? 1e9; let at = -1, len = 0; for (let S = 0, i = 0; i < 12 && S < Math.min(total, 9000);) { const q = stageAt(S + 0.1); if (q.stage.zone === 'bridge') { at = S; len = q.stage.len; break; } S += q.stage.len; i++; }
-    this.bridge.place(at, len); const dest = trip && (trip.dest?.id || trip.dest); this.goal.place(dest, total); this.stops.place(trip?.stops); this.gk = this.goal.id ? Math.round(total / W) : 1e9; this.total = total;
+    this.bridge.place(at, len); const dest = trip && (trip.dest?.id || trip.dest); this.goal.place(dest, total); this.stops.place(trip?.stops); this.bumps.place(trip?.bumps); this.gk = this.goal.id ? Math.round(total / W) : 1e9; this.total = total;
     // one shop texture per street of this trip, others are let go
     const need = new Set((trip?.legs || []).map((l) => this.view(l.zone)).filter((z) => z !== 'bridge')); for (const z of Object.keys(this.atlas)) if (!need.has(z)) { this.atlas[z].bat.dispose(); this.atlas[z].dispose(); delete this.atlas[z]; }
     for (const z of need) if (!this.atlas[z]) { const a = (this.atlas[z] = streetAtlas(z, this.mats)); a.bat = new Batch(this.root, a.mat, 11000, FAC); }
@@ -390,7 +391,7 @@ export class Street {
     if (dirty) { let i = 0; for (const e of this.live.values()) { const q = e.o.userData.glow; if (q && i < 96) this.glows.setMatrixAt(i++, MX.makeScale(q[3], q[3], 1).setPosition(q[0], q[1], e.o.position.z + q[2])); } this.glows.count = i; this.glows.instanceMatrix.needsUpdate = true; }
     for (const e of this.live.values()) if (e.o.userData.boat) { e.o.userData.boat.position.y = -1.75 + Math.sin(time * 1.4 + e.k) * 0.12; e.o.userData.boat.rotation.z = Math.sin(time + e.k) * 0.05; }
     for (const { mat, rep } of this.scroll) mat.map.offset.y = (S / rep) % 1;
-    const [ca, cb] = this.bridge.update(S, time); this.cut.value.set(ca, cb); this.goal.update(S, time); this.stops.update(S, time); this.bay.value.set(...(this.goal.id ? [this.total - S - 7, this.total - S + 7] : [1e6, 1e6]));
+    const [ca, cb] = this.bridge.update(S, time); this.cut.value.set(ca, cb); this.goal.update(S, time); this.stops.update(S, time); this.bumps.update(S); this.bay.value.set(...(this.goal.id ? [this.total - S - 7, this.total - S + 7] : [1e6, 1e6]));
     // blend the light over the last 70 m of each street
     const st = stageAt(Math.max(0, S)), P = this.light[this.time], a = P[ZI[st.stage.zone]], b = P[ZI[st.next.zone]], t = S >= this.total - 71 ? 0 : Math.max(0, 1 - st.left / 70), e = t * t * (3 - 2 * t);
     const mix = (k, to) => to.copy(a[k]).lerp(b[k], e), n = lerp(a.night, b.night, e);

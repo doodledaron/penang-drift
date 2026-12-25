@@ -1,5 +1,6 @@
 // Fairness and difficulty checks. Bots only know what a player could see, and react late on purpose.
 // `node test/sim.mjs` runs every part at once in separate processes; `node test/sim.mjs only MT` runs just those parts; `node test/sim.mjs B 300 16` runs one job.
+import { NOPORK } from '../src/food.js';
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -79,7 +80,7 @@ if (!part || part === 'only') {
   for (const l of LV) jobs.push(['B', 300, l]);
   for (const l of LV.slice(0, 12)) jobs.push(['B', 400, l]);
   for (const l of [6, 11, 16]) jobs.push(['K', l]);
-  jobs.push(['G'], ['U']);
+  jobs.push(['G'], ['U'], ['O']);
   for (const l of [1, 8, 12, 16]) for (const i of [2, 3]) jobs.push(['N', i, l]);
   for (const m of ['idle', 'trust']) for (const l of m === 'idle' ? [1, 2, 3, 8, 16] : [1, 8, 16]) jobs.push(['C', m, l]);
   PLAYERS.forEach((_, i) => { for (const l of LV) jobs.push(['P', i, l]); });
@@ -101,7 +102,7 @@ if (!part || part === 'only') {
     console.log('P level  ' + PLAYERS.map(([n, ms]) => `${n} ${ms || '700-350'}ms`.padEnd(15)).join(''));
     const at = (i, l) => p[i * 16 + l - 1];
     for (const l of LV) console.log('P', String(l).padStart(2), DESTS[l - 1].id.padEnd(12), ...PLAYERS.map((_, i) => `${Math.round(at(i, l) * 100)}%`.padEnd(14)));
-    for (const l of [1, 2, 3]) need(at(0, l) >= 0.5, 'levels 1-3: slow should arrive every second try'); [90, 92, 97, 96, 89, 81, 76, 74, 70, 65, 58, 53, 47, 39, 34, 28].forEach((t, i) => need(Math.abs(at(2, i + 1) * 100 - t) <= 8, `level ${i + 1}: average should arrive about ${t}%`)); // 5 plus sampling noise
+    for (const l of [1, 2, 3]) need(at(0, l) >= 0.5, 'levels 1-3: slow should arrive every second try'); [87, 91, 96, 98, 92, 84, 79, 73, 72, 69, 58, 54, 54, 46, 39, 34].forEach((t, i) => need(Math.abs(at(2, i + 1) * 100 - t) <= 8, `level ${i + 1}: average should arrive about ${t}%`)); // measured on 500 trips a level
     need(at(0, 7) >= 0.12, 'level 7: slow should get there in several tries'); need(at(3, 16) >= 0.6, 'level 16: a good human should be able to win');
     PLAYERS.forEach(([n], i) => LV.slice(1).forEach((l) => { need(at(i, l) <= at(i, l - 1) + (n === 'average' ? 0.12 : 0.35), `${n}: level ${l} easier than ${l - 1}`); need(at(i, l) >= at(i, l - 1) - (n === 'average' ? 0.15 : 0.4), `${n}: spike at level ${l}`); }));
   }
@@ -151,8 +152,22 @@ if (!part || part === 'only') {
   for (const [a, k] of Object.entries(kinds)) console.log('U', a.padEnd(6), `${k.n} seen, starts ${Math.min(...k.start).toFixed(2)} to ${Math.max(...k.start).toFixed(2)} s ahead (${Math.min(...k.metres).toFixed(0)} to ${Math.max(...k.metres).toFixed(0)} m), tyres ${k.peak.toFixed(2)} m on the line, other way ${(-k.back).toFixed(2)} m, nose ${k.nose.toFixed(2)}, brake ${k.brake}, blinker ${k.blink}`);
   let twice = 0; order.forEach((a, i) => { if (i && a === order[i - 1]) twice++; }); console.log(`U drove through untouched ${hold}/${all}`);
   need(Object.keys(kinds).length === 5 && Object.values(kinds).every((k) => k.n > 20), 'not five fakes'); need(Object.values(kinds).every((k) => k.peak <= 0.121), 'a fake crosses the line'); need(hold === all, 'a fake cost a perfect reader something');
+} else if (part === 'O') { // bumpy patches: they slow the car a bit and do nothing else
+  let n = 0, secs = [], slow = [], lost = 0; const per = [];
+  for (const d of DESTS) for (let seed = 1; seed <= 60; seed++) {
+    const t = trip(d.level, seed); (per[d.level - 1] ??= []).push(t.bumps.length); need(t.bumps.length > 0, `level ${d.level} seed ${seed}: no bumpy road`);
+    for (const b of t.bumps) need(t.total - b.S > 230 && !t.stops.some((q) => b.S > q.S - 150 && b.S < q.S + 30) && b.S >= t.legs[1].start, `badly placed patch, level ${d.level}`);
+    if (seed > 6) continue;
+    let e0 = null, in0 = null;
+    const r = play({ seed, level: d.level, watch: (s) => {
+      if (s.rough && !in0) { in0 = s.time; n++; } if (!s.rough && in0) { secs.push(s.time - in0); in0 = null; }
+      if (s.rough) { slow.push(s.v / s.cruise); if (e0 !== null && !s.events.some((e) => ['hit', 'bump', 'eat'].includes(e.type))) lost = Math.max(lost, e0 - s.energy); } e0 = s.energy; } });
+    need(r.clean && r.won, `level ${d.level} seed ${seed}: hurt on a trip with bumpy road (${r.why})`);
+  }
+  console.log(`O ${n} bumpy patches driven, ${per.map((a) => (a.reduce((x, y) => x + y, 0) / a.length).toFixed(1)).join(' ')} a trip by level. Each lasts ${med(secs).toFixed(1)}s, braking included, speed down to ${Math.round(Math.min(...slow) * 100)}%, most energy lost in a step ${lost.toFixed(3)}`);
+  need(n > 200 && lost < 0.02 && Math.min(...slow) > 0.38 && med(secs) < 2.5, 'bumpy road does more than slow you');
 } else if (part === 'G') { // food stops
-  const NO = ['lorbak', 'hokkienmee', 'wantanmee', 'kttng', 'ckt', 'currymee', 'ohchien', 'tausarpneah'];
+  const NO = NOPORK;
   for (const d of DESTS) for (let seed = 1; seed <= 200; seed++) {
     const a = trip(d.level, seed), b = makeTrip({ dest: d.id, seed, avoid: NO }); need(a.stops.length === b.stops.length && !b.stops.some((q) => NO.includes(q.food)) && b.legs.at(-1).zone === d.zone && b.total <= a.total * 1.2, `avoid list, level ${d.level}`);
     for (const t of [a, b]) t.stops.forEach((q, i) => need(t.total - q.S >= 250 && (!i || q.S - t.stops[i - 1].S >= 350), `stops too close, level ${d.level}`));
@@ -316,7 +331,7 @@ if (!part || part === 'only') {
     const row = ['none', 'turbo', 'shield', 'calm', 'minds', 'horn'].filter((b) => !a2 || b === a2).map((boost) => { let w = 0; for (let seed = 1; seed <= 120; seed++) { const t = trip(12, seed); t.stops.forEach((q) => { q.energy = 40; q.boost = boost === 'none' ? null : boost; }); if (play({ seed, level: 12, mode: 'human', delay: 0.47, slip: 0.14, opt: { trip: t } }).won) w++; } return [boost, w / 1.2]; });
     console.log('F level 12, 470 ms player, same meal with each booster: ' + row.map(([k, v]) => `${k} ${Math.round(v)}%`).join(' '));
   } else { // people who don't eat some dishes get an equally hard trip
-    const NO = ['lorbak', 'hokkienmee', 'wantanmee', 'kttng', 'ckt', 'currymee', 'ohchien', 'tausarpneah'], row = [];
+    const NO = NOPORK, row = [];
     for (const level of [7, 10, 13, 16]) { const [ms, slip] = who(5, level), w = [[], NO].map((avoid) => { let k = 0; for (let seed = 1; seed <= 120; seed++) if (play({ seed, level, mode: 'human', delay: ms / 1000, slip, opt: { trip: makeTrip({ dest: DESTS[level - 1].id, seed, avoid }) } }).won) k++; return k / 1.2; }); row.push(`level ${level} ${w.map((x) => Math.round(x) + '%').join(' / ')}`); need(Math.abs(w[0] - w[1]) <= 12, `level ${level}: other dishes change the trip`); }
     let ok = 0; for (const level of LV) for (let seed = 1; seed <= 5; seed++) { const r = play({ seed, level, opt: { trip: makeTrip({ dest: DESTS[level - 1].id, seed, avoid: NO }) } }); if (r.clean && r.won && r.s.eaten.length === r.s.trip.stops.length) ok++; }
     console.log(`F any dish / some avoided, improving player: ${row.join(', ')}. Reader untouched and fed ${ok}/80`); need(ok === 80, 'avoid: reader');

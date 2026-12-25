@@ -6,7 +6,7 @@ import { text } from './signs.js';
 import { PROP, W } from './street.js';
 // Food stops. For every trip.stops entry: an open shophouse stall on the left, a glowing bay in the left lane, a sign 200 m before.
 // The car stops with its middle at S, x near -4.4, so nothing solid stands at x > -5.7 between S - 6 and S + 6.
-const KIND = [['wantan', /kttng|th'?ng|soup/i], ['cendol', /durianice|ice/i], ['ckt', /oh ?chien/i], ['kandar', /lemuni/i], ['cendol', /c?h?endo?u?l/i], ['laksa', /laksa/i], ['ckt', /ckt|koay ?teow|kway|kuey/i], ['kandar', /kandar|biryani|briyani/i], ['hokkien', /hokkien|prawn|udang/i], ['curry', /curry|kari/i], ['wantan', /wan ?tan/i], ['lok', /lok/i], ['koaykak', /kak/i], ['apom', /apom|apam|manchang/i], ['rojak', /rojak|pasembur/i], ['tst', /tst|pneah|biscuit|pastry|biskut/i], ['kopi', /kopi|coffee|roti|toast/i]];
+const KIND = [['wantan', /koaychap|duckrice|dimsum|boatnoodle/i], ['kandar', /chickenrice|nasilemak/i], ['tst', /samosa|kuih/i], ['apom', /serabai/i], ['laksa', /tomyam/i], ['koaykak', /koaykak/i], ['wantan', /kttng|th'?ng|soup/i], ['cendol', /durianice|ice/i], ['ckt', /oh ?chien/i], ['kandar', /lemuni/i], ['cendol', /c?h?endo?u?l/i], ['laksa', /laksa/i], ['ckt', /ckt|koay ?teow|kway|kuey/i], ['kandar', /kandar|biryani|briyani/i], ['hokkien', /hokkien|prawn|udang/i], ['curry', /curry|kari/i], ['wantan', /wan ?tan/i], ['lok', /lok/i], ['koaykak', /kak/i], ['apom', /apom|apam|manchang/i], ['rojak', /rojak|pasembur/i], ['tst', /tst|pneah|biscuit|pastry|biskut/i], ['kopi', /kopi|coffee|roti|toast/i]];
 const kindOf = (s) => { const t = `${s.food} ${s.sign || ''}`; return (KIND.find(([, r]) => r.test(t)) || ['any'])[0]; };
 const WALL = { cendol: ['#bfe0c4', '#2f8f4a'], laksa: ['#a9d3cd', '#1f7f74'], ckt: ['#f0b8a0', '#c9372c'], kandar: ['#d9e4b8', '#2b6d3f'], hokkien: ['#f2c68c', '#a8322e'], curry: ['#f6d98c', '#c4571f'], kopi: ['#e6d2b4', '#6b4a35'], tst: ['#f4dcc8', '#a8322e'], any: ['#f6d98c', '#c4303a'] };
 const table = (b, x, z, soup, folk) => {
@@ -35,8 +35,8 @@ export class Stops {
     const bay = { p: [], u: [] }, pool = { p: [], u: [] }, post = new Builder();
     this.list.forEach((s, i) => {
       const y = i * 200, name = String(s.sign || s.food).toUpperCase(), k = Math.floor(s.S / W), col = (WALL[kindOf(s)] || WALL.any)[1]; for (let q = k - 1; q <= k + 2; q++) this.slots.add(q);
-      g.fillStyle = '#fff3c4'; g.fillRect(0, y, 500, 190); g.fillStyle = col; g.fillRect(10, y + 10, 480, 170); text(g, name, 250, y + (s.place ? 72 : 95), 450, 96, '#fff6d8', 'center', 900); if (s.place) text(g, s.place.split(",")[0], 250, y + 145, 450, 48, '#ffe25c', 'center', 800);
-      g.fillStyle = '#ffffff'; g.fillRect(512, y, 500, 190); g.fillStyle = '#7a2233'; g.fillRect(520, y + 8, 484, 174); text(g, name, 762, y + 62, 450, 88, '#ffffff', 'center', 900); text(g, '← 200 m', 762, y + 137, 400, 78, '#ffcb1f', 'center', 900);
+      g.fillStyle = '#fff3c4'; g.fillRect(0, y, 500, 190); g.fillStyle = col; g.fillRect(10, y + 10, 480, 170); text(g, name, 250, y + (s.place ? 62 : 95), 450, 88, '#fff6d8', 'center', 900); if (s.place) text(g, s.place.split(',')[0], 250, y + 119, 450, 42, '#ffe25c', 'center', 800); if (s.where) text(g, s.where, 250, y + 157, 450, 34, '#ffffff', 'center', 700);
+      g.fillStyle = '#ffffff'; g.fillRect(512, y, 500, 190); g.fillStyle = '#7a2233'; g.fillRect(520, y + 8, 484, 174); text(g, name, 762, y + 51, 450, 78, '#ffffff', 'center', 900); if (s.where) text(g, s.where, 762, y + 102, 450, 42, '#ffe9c4', 'center', 800); text(g, '← 200 m', 762, y + 150, 400, 56, '#ffcb1f', 'center', 900);
       add(-5.55, 6.35, -s.S - 7.2, 3.1, 1.18, [0, y, 500, 190]); add(-3.3, 7.6, -s.S + 200, 3.9, 1.48, [512, y, 500, 190]);
       post.cyl(0.13, 8.6, -5.35, 4.3, -s.S + 199.9, '#c8ced3', 'y', 8); post.box(4.0, 0.14, 0.14, -3.4, 8.45, -s.S + 199.85, '#c8ced3');
       flat(bay, -4.95, -2.5, -s.S + 5, -s.S - 5, 0.035, 4); flat(pool, -8, -0.6, -s.S + 9, -s.S - 9, 0.05, 6);

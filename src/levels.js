@@ -47,10 +47,11 @@ const mix = (a, b, t) => a + (b - a) * t;
 // Speed climbs steadily from trip to trip, m/s. t = 0..1 through the trip
 const speedAt = (level, t) => 25 + 13 * ((level - 1 + t) / LEVELS) ** 0.7;
 // Tightness at the start of each level (gaps, warning time, double blocks), tuned from arrival rates in test/sim.mjs (part P)
-export const HARD = [1.5, 1.12, 1.9, 1.95, 1.85, 1.4, 1.65, 1.2, 1.05, 1.13, 0.98, 0.95, 1.02, 0.91, 0.94, 1.0];
+export const HARD = [1.5, 1.12, 1.9, 1.95, 1.85, 1.1, 1.65, 1.2, 1.05, 1.13, 0.98, 0.95, 1.02, 0.86, 0.94, 1.0];
 const base = (level) => HARD[level - 1], rise = (level) => mix(0.03, 0.12, (level - 1) / (LEVELS - 1));
 
 const GAP = 150, HOME = 190;
+export const BUMP = { at: 38.4, len: 25 }; // where in a 96 m block (between the painted arrows) and how long
 // ease 0..2: a small hidden help after several failures in a row at the same place (meta.ease)
 // avoid = food ids this person doesn't eat. They get another dish on the same street, or a detour through a street that has one
 export function makeTrip({ dest = DESTS[0].id, seed = 1, ease = 0, avoid = [] } = {}) {
@@ -79,9 +80,17 @@ export function makeTrip({ dest = DESTS[0].id, seed = 1, ease = 0, avoid = [] } 
     const pick = rnd(), into = Math.max(GAP, l.len * (0.24 + 0.12 * rnd()));
     if (!fresh.length || l.len < 2 * GAP) continue;
     const q = fresh[Math.floor(pick * fresh.length)], f = FOODS[q.food]; had.add(q.food);
-    stops.push({ S: Math.round(l.start + into), zone: l.zone, food: q.food, place: q.place, sign: q.sign, energy: f.energy || 40, boost: f.boost || null });
+    stops.push({ S: Math.round(l.start + into), zone: l.zone, food: q.food, id: q.id, place: q.place, sign: q.sign, where: q.where, fact: q.fact, award: q.award || null, energy: f.energy || 40, boost: f.boost || null });
   }
-  return { stops, dest: d.id, level: L, tier: d.tier, intro: d.intro, also: d.also, ease: Math.max(0, Math.min(2, ease | 0)), seed, legs, total: start };
+  // bumpy patches, one or two a street, never near a food stop, a junction or the way home. Own dice, so the traffic stays the same
+  let b = (seed >>> 0) ^ 0x51ed270b; const dice = () => { b = Math.imul(b ^ (b >>> 15), 0x2c1b3c6d) + 0x6d2b79f5 | 0; return ((b ^ (b >>> 13)) >>> 0) / 4294967296; };
+  const bumps = []; dice();
+  for (const l of legs.slice(1)) {
+    const free = []; for (let k = 1; k < l.len / 96; k++) { const S = l.start + k * 96 + BUMP.at; if (S + BUMP.len < start - 260 && !stops.some((q) => S > q.S - 150 && S < q.S + 30)) free.push(S); }
+    for (let n = L < 6 ? 1 : 2; n && free.length; n--) { const S = free.splice(Math.floor(dice() * free.length), 1)[0]; bumps.push({ S, len: BUMP.len, kind: dice() < 0.5 ? 'hump' : 'hole' }); }
+  }
+  bumps.sort((p, q) => p.S - q.S);
+  return { stops, bumps, dest: d.id, level: L, tier: d.tier, intro: d.intro, also: d.also, ease: Math.max(0, Math.min(2, ease | 0)), seed, legs, total: start };
 }
 
 let trip = makeTrip();
