@@ -190,6 +190,51 @@ export class Confetti {
   update(dt, S = this.s0) { if (this.t < 3) this.t += dt; this.mesh.visible = this.t < 3; this.u.uT.value = this.t; this.u.uAt.value.z = this.z0 + S - this.s0; }
 }
 
+// const pops = new CoinPops(scene);  pops.fire(x, y, z, big) per coin taken;  each frame: pops.update(dt)
+// A bright ring and a few sparks that jump up towards the camera. Twelve can run at once in one draw call; the oldest is reused.
+export class CoinPops {
+  constructor(scene, { calm = false, max = 12 } = {}) {
+    this.max = max; this.i = 0; this.t = 0; this.end = 0; this.per = calm ? 1 : 8; // calm: only the ring
+    this.u = { uBend: bend, uT: { value: 0 } };
+    this.mesh = add(scene, quads(max * this.per, [['at', 4, () => -99], ['pop', 2], ['part', 1, (i) => i % this.per], ['rnd', 4, (i) => hash(i + 3100)]]), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `${BENDV}attribute vec4 at, rnd; attribute vec2 pop; attribute float part; uniform float uT; varying vec2 vC; varying float vA, vRing, vBig;
+        void main(){ float age = (uT - pop.x) / (0.34 + 0.16 * pop.y), t = clamp(age, 0.0, 1.0), on = step(0.0, age) * step(age, 1.0), e = 1.0 - (1.0 - t) * (1.0 - t); vRing = step(part, 0.5); vC = position.xy; vBig = pop.y; vA = on * (1.0 - t * t);
+          float a = (part + rnd.x) * 0.8976; vec3 w = at.xyz; float s = (0.3 + 0.45 * e) * (1.0 + 0.35 * pop.y); // ring
+          if (vRing < 0.5) { w += vec3(cos(a) * (0.55 + 0.5 * rnd.y), 0.55 + 0.9 * rnd.z + 0.45 * sin(a), 1.7 * rnd.w + 0.5) * e * (1.0 + 0.6 * pop.y); w.y -= 0.5 * t * t; s = (0.13 + 0.07 * rnd.y) * (1.0 - 0.6 * t) * (1.0 + 0.4 * pop.y); }
+          vec4 v = viewMatrix * vec4(w, 1.0); v.xy += position.xy * s * on; gl_Position = projectionMatrix * bendView(v); }`,
+      fragmentShader: `varying vec2 vC; varying float vA, vRing, vBig; void main(){ float r = length(vC), ring = smoothstep(0.62, 0.8, r) * smoothstep(1.0, 0.86, r) + 0.16 * smoothstep(1.0, 0.2, r), q = min(abs(vC.x), abs(vC.y)), star = max(0.0, 1.0 - abs(vC.x) - abs(vC.y)) * smoothstep(0.32, 0.0, q) + smoothstep(0.4, 0.0, r) * 0.8;
+        gl_FragColor = vec4(mix(vec3(1.0, 0.82, 0.36), mix(vec3(1.0, 0.58, 0.10), vec3(1.0, 0.70, 0.22), vBig), vRing), (vRing > 0.5 ? ring * 0.65 : star * 1.4) * vA);
+        #include <colorspace_fragment>
+        }` }), 12);
+    this.at = this.mesh.geometry.attributes.at; this.pop = this.mesh.geometry.attributes.pop; this.at.setUsage(THREE.DynamicDrawUsage); this.pop.setUsage(THREE.DynamicDrawUsage); this.pop.array.fill(-9);
+  }
+  fire(x, y, z, big = false) { for (let k = 0, i = this.i * this.per; k < this.per; k++, i++) { this.at.setXYZW(i, x, y, z, 0); this.pop.setXY(i, this.t, big ? 1 : 0); } this.i = (this.i + 1) % this.max; this.end = this.t + 0.55; this.at.needsUpdate = this.pop.needsUpdate = true; }
+  update(dt) { this.t += dt; if (this.t > this.end) { this.mesh.visible = false; if (this.t > 600) { this.t = this.end = 0; this.pop.array.fill(-9); this.pop.needsUpdate = true; } return; } this.mesh.visible = true; this.u.uT.value = this.t; }
+}
+// const burst = new BuyBurst(scene);  burst.fire(x, y, z) at the foot of the new car;  each frame: burst.update(dt)
+// A new car: coins spray up on both sides and paper falls, 1.6 s. calm: a few coins float up slowly and fade.
+export class BuyBurst {
+  constructor(scene, { calm = false, n = 96 } = {}) {
+    this.t = 9; this.u = { uBend: bend, uT: { value: 9 }, uAt: { value: new THREE.Vector3() }, uCalm: { value: calm ? 1 : 0 } };
+    this.mesh = add(scene, quads(calm ? 24 : n, [['seed', 4, (i) => hash(i + 5200)]]), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `${BENDV}attribute vec4 seed; uniform float uT, uCalm; uniform vec3 uAt; varying vec2 vC; varying vec3 vCol; varying float vA, vCoin, vFlip;
+        void main(){ vCoin = max(uCalm, step(seed.w, 0.42)); float t = max(0.0, uT - 0.22 * seed.y * (1.0 - uCalm)), side = seed.x < 0.5 ? -1.0 : 1.0, a = fract(seed.x * 2.0), k = (1.0 - exp(-2.4 * t)) / 2.4;
+          vec3 v0 = vec3(side * (0.6 + 4.2 * a), 6.5 + 4.5 * seed.z, (fract(seed.z * 9.0) - 0.35) * 4.5), w = uAt + vec3(side * 1.25, 0.2, 0.0) + v0 * k; w.y -= mix(1.7, 3.4, vCoin) * t * t; w.x += (1.0 - vCoin) * sin(t * 6.0 + a * 20.0) * 0.15;
+          w = mix(w, uAt + vec3(side * (1.1 + a * 1.1), 0.3 + 1.6 * seed.z + 0.45 * t, 0.8 * seed.y), uCalm); w.y = max(w.y, mix(0.06, 0.2, vCoin));
+          float r = seed.y * 6.28 + t * 5.0 * (1.0 - vCoin), c = cos(r), n = sin(r), s = mix(0.075 + 0.05 * seed.y, 0.14 + 0.05 * seed.y, vCoin) * step(0.001, t); vFlip = cos(t * mix(8.0 + 6.0 * seed.y, 1.5, uCalm) + a * 9.0);
+          vec2 q = position.xy * mix(vec2(1.0, 0.6 * vFlip), vec2(max(0.16, abs(vFlip)), 1.0), vCoin); vec4 v = viewMatrix * vec4(w, 1.0); v.xy += mat2(c, n, -n, c) * q * s; if (vCoin > 0.5) v.xy = (viewMatrix * vec4(w, 1.0)).xy + q * s;
+          float h = fract(seed.z * 5.0 + seed.y * 3.0); vCol = h < 0.25 ? vec3(0.86, 0.06, 0.04) : h < 0.5 ? vec3(0.03, 0.46, 0.36) : h < 0.75 ? vec3(1.0, 0.94, 0.82) : vec3(0.92, 0.18, 0.42);
+          vC = position.xy; vA = 1.0 - smoothstep(1.2, 1.6, uT); gl_Position = projectionMatrix * bendView(v); }`,
+      fragmentShader: `varying vec2 vC; varying vec3 vCol; varying float vA, vCoin, vFlip; void main(){ float r = length(vC); vec3 c = vCol * (0.7 + 0.3 * abs(vFlip)); float a = vA;
+        if (vCoin > 0.5) { c = mix(vec3(1.0, 0.46, 0.02), vec3(0.62, 0.20, 0.01), smoothstep(0.68, 0.72, r) - smoothstep(0.86, 0.9, r) * 0.6); c = mix(c, vec3(1.0, 0.76, 0.26), smoothstep(0.44, 0.38, length(vC * vec2(1.25, 1.0)))); c += vec3(0.12, 0.10, 0.04) * smoothstep(0.8, 1.0, abs(vFlip)); a *= smoothstep(1.0, 0.92, r); }
+        gl_FragColor = vec4(c, a);
+        #include <colorspace_fragment>
+        }` }), 9);
+  }
+  fire(x, y, z) { this.t = 0; this.u.uAt.value.set(x, y, z); }
+  update(dt) { if (this.t < 1.6) this.t += dt; this.mesh.visible = this.t < 1.6; this.u.uT.value = this.t; }
+}
+
 // ---------------------------------------------------------------- e. GAME FEEL
 // const feel = createFeel({ calm });  dt = feel.time(dt) at the top of the frame;  feel.apply(camera) after the camera is placed;
 // feel.hitStop(0.07);  feel.punch(1);
@@ -214,17 +259,21 @@ haptic.on = true; haptic.supported = typeof navigator !== 'undefined' && typeof 
 // ---------------------------------------------------------------- all together
 const HOT = new Set(['ckt', 'hokkien', 'curry', 'wantan', 'lok', 'laksa', 'kandar', 'apom']); // stalls in street.js that cook over heat (no steam from cendol or rojak!)
 export function createEffects(scene, { calm = false } = {}) {
-  const lines = new SpeedLines(scene), wet = new WetNeon(scene), steam = new Steam(scene), petals = new Petals(scene), party = new Confetti(scene), feel = createFeel({ calm });
+  const lines = new SpeedLines(scene), wet = new WetNeon(scene), steam = new Steam(scene), petals = new Petals(scene), party = new Confetti(scene), pops = new CoinPops(scene, { calm }), bought = new BuyBurst(scene, { calm }), feel = createFeel({ calm });
   return { lines, wet, steam, petals, party, feel, haptic,
     // Destination reached: pos = the parked car, S = metres driven.
     arrive(pos, S = 0) { party.fire(pos, S); feel.punch(1); haptic('arrive'); },
+    // A coin taken, at its place in the world. Safe to call ten times a second.
+    coinPop(x, y, z, big = false) { pops.fire(x, y, z, big); },
+    // A car bought: x, y, z = where the car stands (y = the floor).
+    buyBurst(x, y, z) { bought.fire(x, y, z); },
     setQuality(q, street) { lines.setQuality(q); wet.setQuality(q); steam.setQuality(q); petals.setQuality(q); party.setQuality(q); street?.water?.setQuality(q); street?.bridge?.sea?.setQuality(q); },
     // Call after street.update(). st = what street.update returned, speed 0..1 (pass 0 when not racing), aspect = width / height.
     update(dt, time, S, street, st, speed = 0, aspect = 1) {
       const n = street.night || 0, zone = st.stage.zone, siao = (st.tier || st.stage.tier) === 'siao' ? 1 : 0, k = Math.min(1, Math.max(0, speed - 0.25) / 0.6), sea = zone === 'bridge' || zone === 'weld' || zone === 'gurney';
       street.water?.update(time, S, street); street.bridge?.sea?.update(time, S, street);
       lines.update(dt, calm ? 0 : speed > 0 ? k * 0.7 + siao * 0.3 : 0, siao, aspect); wet.update(time, S, Math.min(1, Math.max(0, (n - 0.5) / 0.4)));
-      party.update(dt, S); petals.update(time, S, sea ? 0 : 0.9, n);
+      party.update(dt, S); pops.update(dt); bought.update(dt); petals.update(time, S, sea ? 0 : 0.9, n);
       steam.begin(); for (const e of street.live.values()) if (HOT.has(e.key)) steam.at(e.s * 5.98, 1.55, e.o.position.z + S + 0.3, e.k); steam.end(time);
     } };
 }

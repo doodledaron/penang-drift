@@ -3,7 +3,7 @@ import { Sim, HABITS, LX, DIM } from './sim.js';
 import * as VEH from './vehicles.js';
 import { carStart, carStep, crashStart, crashStep, crashClear } from './motion.js';
 import { DESTS, makeTrip, setTrip, stageAt } from './levels.js';
-import { createMeta } from './meta.js';
+import { ALL_OPEN, createMeta } from './meta.js';
 import { createAudio } from './audio.js';
 import { createLook } from './look.js';
 import { bend } from './lib.js';
@@ -15,6 +15,8 @@ import { createEffects, haptic } from './effects.js';
 import { Smoke, Minds, project } from './fx.js';
 import { createUI, fill, pick, placeName } from './ui.js';
 import * as COPY from './copy.js';
+import { Coins } from './coins.js';
+import { CARS } from './cars.js';
 
 import { NOPORK } from './food.js';
 const JOLT = Math.PI / 4.2, jolt = (S) => Math.abs(Math.sin(S * JOLT)); // one bump every 4.2 m, same as in bumps.js
@@ -31,11 +33,12 @@ async function boot() {
   let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch { document.getElementById('ui').innerHTML = '<p style="padding:40px 24px;font-size:20px">This browser has no WebGL, so the 3D game cannot run. Try Chrome or Safari.</p>'; return; }
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.3, 700); scene.add(camera);
-  const street = new Street(scene), look = createLook(renderer, scene, camera), smoke = new Smoke(scene), minds = new Minds(scene), pool = new VehiclePool(scene), effects = createEffects(scene, { calm }), feel = effects.feel;
+  const street = new Street(scene), look = createLook(renderer, scene, camera), smoke = new Smoke(scene), minds = new Minds(scene), pool = new VehiclePool(scene), effects = createEffects(scene, { calm }), coins = new Coins(scene), feel = effects.feel;
   const uncle = new Vehicle('uncle'); scene.add(uncle); const cars = {}; let car, avatar = null, me = null;
   const pin = makePin(); pin.visible = false; scene.add(pin);
-  const meta = createMeta(store), audio = createAudio();
-  // state: menu cast map | intro run pause dying arrived over
+  const meta = createMeta(store, { allOpen: ALL_OPEN }), audio = createAudio();
+  let stage = 1, shown = 'player', spinT = 0, warned = null; // the car on the showroom floor, and the stall we already shouted about
+  // state: menu cast map garage | intro run pause dying arrived over
   let W = 1, H = 1, tall = 0, quality = 2, state = 'menu', sim = null, trip = null, only = null, dest = null, runSeed = 1, menuS = 40, time = 0, shake = 0, endT = 0, endInfo = null, uncleZ = 11, yaw = 0, yawV = 0, spin = 0, hop = 0, tierNow = '', zoneNow = '', st = stageAt(0), met = new Set(), hurry = 0, intro = null, introT = 0, almost = false, hurt = false;
   let sig = 0, sigT = 0, sigOff = 0, signals = 0; // my own blinker: just for show
   const cam = { x: 0, y: 5, z: 9 };
@@ -56,12 +59,16 @@ async function boot() {
     W = innerWidth || 1; H = innerHeight || 1; const a = W / H; tall = clamp((1.25 - a) / 0.75, 0, 1);
     camera.aspect = a; look.resize(W, H, Math.min(devicePixelRatio || 1, [1, 1.5, 2][quality])); camera.updateProjectionMatrix();
   }
-  addEventListener('resize', resize); addEventListener('orientationchange', () => setTimeout(resize, 200));
+  function stand() { // slides the picture so the showroom car sits in the space the card leaves free
+    const c = state === 'garage' && document.getElementById('show')?.getBoundingClientRect(); if (!c || !c.height) { if (camera.view?.enabled) camera.clearViewOffset(); return; }
+    const side = c.left > W * 0.4, top = Math.min(84, H * 0.13), low = side ? H : c.top - 6, cx = side ? c.left / 2 : W / 2, cy = side ? H * 0.54 : (top + low) / 2, w = side ? c.left : W;
+    stage = Math.max((H * (side ? 0.66 : 0.5)) / Math.max(90, low - top), (H * 0.6) / Math.max(200, w)); camera.setViewOffset(W, H, W / 2 - cx, H / 2 - cy, W, H); }
+  addEventListener('resize', () => { resize(); stand(); }); addEventListener('orientationchange', () => setTimeout(resize, 200));
   const setQuality = (q) => { quality = q; look.setQuality(q); effects.setQuality(q, street); resize(); };
 
   const ui = createUI((a, v, k) => {
     if (a === 'talk') return audio.talk?.();
-    audio.unlock(); if (a !== 'sig' && a !== 'name') audio.play('click');
+    audio.unlock(); if (!['sig', 'name', 'count', 'buy'].includes(a)) audio.play('click');
     if (a === 'play') { if (meta.view().trips || meta.view().name) toMap(); else toCast(); } else if (a === 'cast') toCast();
     else if (a === 'castprev' || a === 'castnext') { const i = CAST.indexOf(who()), n = CAST[(i + (a === 'castnext' ? 1 : -1) + CAST.length) % CAST.length]; const typed = meta.view().name; meta.setCast(n.id); if (!typed || CAST.some((c) => c.name === typed)) meta.setName(n.name); dress(); hop = 0.2; ui.cast(meta.view(), who(), me); }
     else if (a === 'tab') ui.tab(v, meta.view(), who(), me); else if (a === 'opt') { meta.setLook({ ...me, [k]: v }); dress(); ui.cast(meta.view(), who(), me); }
@@ -73,8 +80,11 @@ async function boot() {
     else if (a === 'again') begin(only); else if (a === 'practise') begin(v); else if (a === 'sig') signal(+v);
     else if (a === 'pause') pause(); else if (a === 'resume') resume(); else if (a === 'menu') toMenu(); else if (a === 'close') ui.closeSheet();
     else if (a === 'mute') { audio.setMuted(!audio.muted); ui.mute(audio.muted); try { store?.setItem('penang-drift-mute', audio.muted ? '1' : ''); } catch {} }
-    else if (a === 'licence' || a === 'garage' || a === 'food') ui[a](meta.view());
-    else if (a === 'car') { if (meta.select(v)) { setCar(v); ui.garage(meta.view()); } }
+    else if (a === 'licence' || a === 'food') ui[a](meta.view()); else if (a === 'garage') toGarage();
+    else if (a === 'count') sfx('count', 'click', { step: v }); else if (a === 'garageback') toMenu();
+    else if (a === 'carprev' || a === 'carnext') browse(a === 'carnext' ? 1 : -1); else if (a === 'carto') { if (CARS.some((c) => c.id === v)) show(v); }
+    else if (a === 'car') { if (meta.select(v)) { show(v); sfx('engine_start', 'rev'); hop = 0.2; } }
+    else if (a === 'buy') { const r = meta.buy(v); if (!r.ok) { sfx('broke', 'bump'); haptic('bump'); return ui.broke?.(r.short); } show(v); sfx('buy', 'newbest'); haptic('read'); effects.buyBurst?.(0, 0, 0.6); hop = 0.2; spinT = 0; ui.bought?.(v, meta.view()); }
   }, { LOOK, SWATCH: { ...TONE, ...DYE } });
   try { if (store?.getItem('penang-drift-mute')) audio.setMuted(true); } catch {}
   ui.mute(audio.muted);
@@ -82,19 +92,24 @@ async function boot() {
   try { indexedDB.deleteDatabase('penang-drift'); store?.removeItem('penang-drift-arcade'); } catch { /* nothing kept */ } // older versions could keep a player's own songs here
 
   function clean() { // back to an empty road
+    if (state === 'garage') { setCar(meta.view().car); camera.clearViewOffset(); } coins.clear(); audio.hungry?.(0); audio.rush?.(false); warned = null;
     if (state === 'pause' && sim && !sim.over && !sim.won && !only) meta.finish(sim);
     crash = null; crashClear?.(car); if (police) police.visible = false; document.body.classList.remove('wasted'); audio.siren?.(false);
     sim = null; endInfo = null; intro?.dispose(); intro = null; q.length = 0; ui.closeSheet(); ui.clear(); ui.calm(); pool.sweep(new Set()); minds.update({ npcs: [] }, false); pin.visible = false; feel.reset(); sig = 0; yaw = yawV = 0; audio.engine(0, false);
     setTrip(makeTrip({ dest: DESTS[0].id, seed: 3 })); street.reset(); menuS = IDLE_S; idleT = 0; tierNow = '';
   }
   function toMenu() { clean(); street.setTime?.(tod); const d = setTrip(makeTrip({ dest: 'mural', seed: 3 })); street.reset(); menuS = d.total - 172; state = 'menu'; ui.screen('menu'); ui.home(meta.view(), meta.nextDest?.()); audio.music('menu'); }
+  function show(id) { shown = id; setCar(id); ui.garage(meta.view(), id); stand(); }
+  const browse = (d) => { const i = CARS.findIndex((c) => c.id === shown); hop = 0.2; show(CARS[(i + d + CARS.length) % CARS.length].id); };
+  // opens on the car you can buy next, if you can: that's why you came
+  function toGarage(id) { clean(); street.setTime?.(tod); const d = setTrip(makeTrip({ dest: 'mural', seed: 3 })); street.reset(); menuS = d.total - 172; state = 'garage'; spinT = 0; const v = meta.view(); ui.screen('garage'); show(id || v.cars.find((c) => !c.owned && c.afford)?.id || v.car); audio.music('menu'); }
   function toCast() { clean(); street.setTime?.('morning'); const d = setTrip(makeTrip({ dest: 'mural', seed: 3 })); street.reset(); menuS = d.total - 170; state = 'cast'; ui.screen('cast'); ui.cast(meta.view(), who(), me); audio.music('menu'); }
   function toMap() { clean(); street.setTime?.(tod); state = 'map'; const v = meta.view(); dest = !dest || v.visited.includes(dest) || !v.unlocked.includes(dest) ? meta.nextDest() || v.unlocked[0] : dest; ui.screen('map'); ui.map(v, dest, tod); audio.music('map'); }
 
   function begin(habit, scene1 = false) { audio.warmTalk?.();
     clean(); only = habit; const v = meta.view(); dest = dest || v.unlocked[0]; met = new Set(habit ? [] : v.seen);
     roughSaid = false; trip = makeTrip({ dest, seed: runSeed = (Math.random() * 2 ** 31) | 0, avoid: ['malay', 'jawi-peranakan'].includes(who()?.group || who()?.community) ? NOPORK : [], ease: meta.ease?.(dest) || 0 }); setTrip(trip); street.reset();
-    sim = new Sim({ trip, seed: runSeed, only, seen: v.seen, veteran: v.seen.length >= HABITS.length, gentle: v.gentle });
+    sim = new Sim({ trip, seed: runSeed, only, seen: v.seen, veteran: v.seen.length >= HABITS.length, gentle: v.gentle, ability: v.ability });
     signals = 0; almost = hurt = false; uncleZ = 11; spin = hop = 0; lesson = !habit && !v.trips ? 0 : 9; ui.begin(dest, habit ? 0 : last.get(dest) || 0); cam.x = 0; cam.y = 4.3 + tall * 2.1; cam.z = 8 + tall * 2.3;
     if (!scene1) return go();
     state = 'intro'; ui.screen('skip'); draw(0.001); ui.big(placeName(dest), COPY.DEST[dest]?.zh || '');
@@ -104,7 +119,7 @@ async function boot() {
   function go() { intro?.dispose(); intro = null; avatar.visible = false; car.setDoor?.(0); car.position.set(0, 0, 0); state = 'run'; uncleZ = 5.2; ui.clear(); ui.screen('hud'); ui.hud(sim, stageAt(sim.S)); audio.play('rev');
     ui.big(line(COPY.TRIP.start)); after(1.7, () => ui.bubble(pick(COPY.UNCLE.start), atUncle, 1.8)); }
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (state === 'intro') intro?.skip(); pause(); ui.lost(true); }); canvas.addEventListener('webglcontextrestored', () => ui.lost(false));
-  function pause() { if (state !== 'run') return; state = 'pause'; ui.paused(); audio.engine(0, false); audio.setIntensity(0); }
+  function pause() { if (state !== 'run') return; state = 'pause'; ui.paused(); audio.hungry?.(0); audio.engine(0, false); audio.setIntensity(0); }
   function resume() { if (state !== 'pause') return; ui.closeSheet(); state = 'run'; hurry = 0.6; }
   addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!DEV) pause(); });
 
@@ -118,7 +133,8 @@ async function boot() {
   const KEY = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', Space: 'u', KeyH: 'u', ArrowDown: 'd', KeyS: 'd' };
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return; audio.unlock(); const k = KEY[e.code], tag = document.activeElement?.tagName;
-    if (e.code === 'Escape' || e.code === 'KeyP') { if (state === 'run') pause(); else if (state === 'pause') resume(); else if (state === 'intro') intro?.skip(); else if (ui.sheetOpen && state === 'menu') ui.closeSheet(); else if (state === 'cast' || state === 'map') toMenu(); return; }
+    if (e.code === 'Escape' || e.code === 'KeyP') { if (state === 'run') pause(); else if (state === 'pause') resume(); else if (state === 'intro') intro?.skip(); else if (ui.sheetOpen && state === 'menu') ui.closeSheet(); else if (state === 'cast' || state === 'map' || state === 'garage') toMenu(); return; }
+    if (state === 'garage' && (k === 'l' || k === 'r')) { if (!e.repeat) browse(k === 'r' ? 1 : -1); return; }
     if (state === 'run' && (e.code === 'KeyQ' || e.code === 'KeyE')) { if (!e.repeat) signal(e.code === 'KeyQ' ? -1 : 1); return; }
     if (state === 'run' && k) { e.preventDefault(); if (!e.repeat) act(k); return; }
     if ((e.code === 'Space' || e.code === 'Enter') && !e.repeat && (tag !== 'BUTTON' || !document.activeElement.offsetParent) && tag !== 'INPUT') {
@@ -155,11 +171,14 @@ async function boot() {
       case 'read': audio.play('read', { combo: e.combo }); if (e.combo % 4 === 0) ui.big(pick(COPY.LINES.read), '', true); break;
       case 'bump': smash(n); sfx('crash_light', 'bump'); haptic('bump'); feel.hitStop(0.05); after(0.5, () => audio.play('horn', { long: true, vol: 0.4, pitch: 0.8 })); shake = 0.5; ui.bubble(pick(COPY.UNCLE.bump), atUncle, 1.8); smoke.burst((sim.x + n.x) / 2, 0.9, 0, ['#fff', '#ffc93c'], 10); break;
       case 'hit': hurt = true; if (e.cause !== 'uncle' && n && n.model !== 'person') smash(n); if (n?.model === 'person') { audio.play('screech'); audio.play('oi'); after(0.6, () => ui.bubble(pick(COPY.POLICE.walker), atMe, 1.6)); } else if (e.cause === 'uncle') audio.play('caught', { vol: 0.6 }); else sfx(n && Math.abs(n.x - sim.x) > 1 ? 'crash_side' : 'crash_full', 'crash', { vol: 0.7 }); after(0.25, () => audio.play('gostan')); haptic('crash'); feel.hitStop(0.09); shake = 0.8; ui.big(line(COPY.TRIP.hit), pick(COPY.LINES.gostan)); after(0.3, () => smoke.burst(sim?.x || 0, 1.2, 1.4, ['#8f8791', '#cfc4c4'], 6)); smoke.burst(sim.x, 0.9, -1.8, ['#fff', '#ffc93c', '#e8392b'], 14); sig = 0; ui.sig(0); break;
+      case 'coin': { const big = e.item?.kind === 'big'; sfx(big ? 'coin_big' : 'coin', 'click', { row: e.row }); effects.coinPop?.(e.item ? e.item.x : sim.x, 1, e.item ? sim.S - e.item.S : 0, big); if (big) haptic('pick'); if (e.row === 20) ui.bubble(line(COPY.LINES.coins), atMe, 1.3); break; }
+      case 'rush': sfx(e.on ? 'rush' : 'rush_end', 'click'); audio.rush?.(e.on); if (e.on) after(1.2, () => { if (state === 'run') ui.big(line(COPY.LINES.rush), '', true); }); break;
+      case 'skipped': sfx('skipped', 'gostan'); if (COPY.LINES.skipfood) ui.bubble(line(COPY.LINES.skipfood), atMe, 1.7); break;
       case 'low': if (e.on) { sfx('low', 'gostan', { vol: 0.5 }); ui.big(line(COPY.LINES.low || ['I havent eaten gok!'])); } break;
       case 'stop': sig = -1; ui.sig(-1); sigOff = 0; ui.clear(); audio.play('beep', { vol: 0.5 }); after(0.25, () => audio.play('stall_in')); break;
       case 'rough': rough = 5; if (!roughSaid) { roughSaid = true; ui.bubble(pick(COPY.LINES.rough), atMe, 1.6); } break;
-      case 'eat': audio.play('stall_eat'); sfx('wok', 'click'); after(0.45, () => sfx('eat', 'kopi')); after(0.6, () => audio.play('read', { combo: 6 })); haptic('pick'); ui.eat({ ...e.stop, food: e.food }); smoke.burst(sim.x - 1, 1.6, -0.5, ['#ffc93c', '#fff', '#e8392b', '#2e9d6a'], 14); after(2.9, () => ui.bubble(line(COPY.LINES.food || COPY.LINES.kopi), atMe, 1.7)); break;
-      case 'go': sig = 0; ui.sig(0); audio.play('stall_go'); audio.play('rev', { vol: 0.6 }); break;
+      case 'eat': audio.play('stall_eat'); sfx('wok', 'click'); after(0.45, () => sfx('eat', 'kopi')); after(0.6, () => audio.play('read', { combo: 6 })); haptic('pick'); ui.eat({ ...e.stop, food: e.food, energy: Math.round(e.gain ?? e.stop.energy) }); smoke.burst(sim.x - 1, 1.6, -0.5, ['#ffc93c', '#fff', '#e8392b', '#2e9d6a'], 14); after(2.9, () => ui.bubble(line(COPY.LINES.food || COPY.LINES.kopi), atMe, 1.7)); break;
+      case 'go': sig = 0; ui.sig(0); audio.play('stall_go'); audio.play('rev', { vol: 0.6 }); after(0.2, () => { if (state === 'run') ui.clear(); }); break;
       case 'boost': if (e.on && e.id === 'turbo') { sfx('turbo', 'rev'); feel.punch(1); } break;
       case 'stage': { if (sim.time < 0.5) break; const s = stageAt(sim.S + 1), c = COPY.STAGE[s.stage.zone]; audio.play('stage'); if (c) ui.big(`${c.name} ${c.zh || ''}`); break; }
       case 'set': if (e.phase === 'end' && e.clean) { audio.play('newbest', { vol: 0.6 }); ui.big(pick(COPY.LINES.set), '', true); } break;
@@ -174,7 +193,7 @@ async function boot() {
   const last = new Map();
   function lost(o) {
     if (!only) last.set(trip.dest, Math.max(last.get(trip.dest) || 0, sim.S / trip.total));
-    state = 'dying'; endT = 0; ui.calm(); ui.clear(); audio.engine(0, false); const practice = !!only, r = practice ? { won: false, dest: trip.dest, progress: 0, unlocked: [] } : meta.finish(sim); endInfo = { o, r }; haptic('crash');
+    audio.hungry?.(0); audio.rush?.(false); state = 'dying'; endT = 0; ui.calm(); ui.clear(); audio.engine(0, false); const practice = !!only, r = practice ? { won: false, dest: trip.dest, progress: 0, unlocked: [] } : meta.finish(sim); endInfo = { o, r }; haptic('crash');
     if (o.cause === 'crash') { smash(o.n, 'final'); sfx('crash_full', 'crash'); shake = 1.1; spin = (o.n.x - sim.x || Math.random() - 0.5) > 0 ? 1 : -1; smoke.burst(sim.x, 0.9, -1.8, ['#fff', '#ffc93c', '#e8392b', '#ff9a3c'], 26); for (let i = 0; i < 10; i++) smoke.puff(sim.x, 0.7, -1.7, { size: 1.1, life: 1, color: '#d8ccc8' }); after(0.45, () => ui.bubble(pick(COPY.UNCLE.caught), atUncle, 1.4)); }
     else if (o.cause === 'police') { // nobody is hurt: they sit on the road and scold you while the police arrive
       const P = COPY.POLICE || {}; audio.play('screech', { vol: 0.6 }); shake = 0.6; feel.hitStop(0.1); audio.siren?.(true); smoke.burst(sim.x, 0.6, -1.8, ['#fff', '#ffe28a'], 10);
@@ -186,7 +205,7 @@ async function boot() {
     after(1.5, () => { state = 'over'; ui.clear(); ui.screen(null); ui.result(o, r, sim, { practice, signals, fails: (meta.ease?.(trip.dest) || 0) * 3, title: practice ? pick(COPY.HABIT[o.habit]?.dead || COPY.HABIT.block.dead) : line(COPY.TRIP.fail), sub: o.cause === 'empty' ? line(COPY.LINES.low) : practice ? '' : pick(COPY.HABIT[o.habit]?.dead || COPY.HABIT.block.dead) }); audio.music('over'); });
   }
   function arrived() { // out of the car, wave, neighbours cheer
-    state = 'arrived'; endT = 0; sig = 0; ui.calm(); ui.clear(); ui.screen(null); audio.engine(0, false); sfx('win', 'newbest'); after(0.5, () => sfx('cheer', 'read')); haptic('read'); const practice = !!only, r = practice ? { won: true, dest: trip.dest, progress: 1, unlocked: [] } : meta.finish(sim); endInfo = { o: null, r };
+    audio.hungry?.(0); audio.rush?.(false); state = 'arrived'; endT = 0; sig = 0; ui.calm(); ui.clear(); ui.screen(null); audio.engine(0, false); sfx('win', 'newbest'); after(0.5, () => sfx('cheer', 'read')); haptic('read'); const practice = !!only, r = practice ? { won: true, dest: trip.dest, progress: 1, unlocked: [] } : meta.finish(sim); endInfo = { o: null, r };
     ui.big(line(COPY.TRIP.win), '', true); avatar.visible = true; avatar.position.set(car.position.x + 2.3, 0, 1.6); avatar.rotation.set(0, 0, 0); avatar.scale.setScalar(1.15);
     for (let i = 0; i < 5; i++) after(i * 0.35, () => { if (!i) effects.arrive(car.position, sim.S); smoke.burst(car.position.x + (Math.random() - 0.5) * 5, 2 + Math.random() * 1.5, -1, ['#ffc93c', '#e8392b', '#fff', '#2e9d6a', '#3f9ed6'], 16); });
     const says = COPY.DEST[trip.dest]?.arrive || []; after(1.3, () => { const l = pick(says); ui.bubble(l, (o) => proj(o, car.position.x + 4.4, 1.7, -3), 2.2); });
@@ -202,16 +221,18 @@ async function boot() {
   const ride = carStart(), rideIn = { x: 0, vx: 0, v: 0, brake: false, low: false }; let crash = null, crashWith; const smash = (n, kind) => { crash = crashStart({ x: sim.x, vx: sim.vx, v: sim.v, dx: n ? n.x - sim.x : 0, dz: n ? n.d : 1, model: n?.model, side: !!n && Math.abs(n.x - sim.x) > 1, kind }); crashWith = n && pool.live?.get(n.id); };
   const homeO = {}; let worldT = 0; const CUES = [[1.32, 'door_open'], [2.42, 'door'], [2.62, 'engine_start']];
   const eye = new THREE.Vector3(), _v = new THREE.Vector3();
-  let skipped = null, lesson = 9; const TEACH = [[25, 'Swipe left or right to change lane', 'Left or right arrow to change lane'], [170, 'Tap the road to horn', 'Up arrow or Space to horn'], [330, 'Swipe down to brek', 'Down arrow to brek']], coarse = matchMedia('(pointer: coarse)').matches;
+  let lesson = 9; const TEACH = [[25, 'Swipe left or right to change lane', 'Left or right arrow to change lane'], [170, 'Tap the road to horn', 'Up arrow or Space to horn'], [330, 'Swipe down to brek', 'Down arrow to brek']], coarse = matchMedia('(pointer: coarse)').matches;
   function teach() { const k = TEACH[lesson]; if (k && sim.S > k[0] && ui.free) { ui.hint(k[coarse ? 1 : 2]); lesson++; } } // one thing at a time, on the very first trip
   function foodSign() { // next food stop on this trip, and what happens when you drive past it
     if (only) { ui.foodAhead(null); street.stopGlow?.(false); return; }
-    const f = (trip.stops || []).find((k) => k.S > sim.S - 6 && k.S - sim.S < 320); ui.foodAhead(f && !sim.stopping && f.S > sim.S ? f : null, f ? f.S - sim.S : 0); street.stopGlow?.(!!f && sim.lane === 0);
-    const p = (trip.stops || []).find((k) => sim.S > k.S + 12 && sim.S < k.S + 40); if (p && p !== skipped && !(sim.eaten || []).includes(p.food)) { skipped = p; if (COPY.LINES.skipfood) ui.bubble(line(COPY.LINES.skipfood), atMe, 1.7); }
+    const must = !!sim.mustEat, secs = sim.tank?.() ?? 0, f = (trip.stops || []).find((k) => k.S > sim.S - 6 && k.S - sim.S < (must ? 480 : 320)), on = f && !sim.stopping && f.S > sim.S;
+    ui.foodAhead(on ? f : null, f ? f.S - sim.S : 0, { must, secs, more: !!f && (trip.stops || []).some((k) => k.S > f.S && k.S < sim.dryAt()) }); street.stopGlow?.(!!f && sim.lane === 0);
+    if (on && must && warned !== f && f.S - sim.S < 260) { warned = f; sfx('hungry', 'gostan'); if (COPY.LINES.hungry) ui.bubble(line(COPY.LINES.hungry), atMe, 1.7); }
+    audio.hungry?.(must && !sim.stopping ? clamp(1 - secs / 25, 0, 1) : 0);
   }
   function draw(dt) {
     time += dt; if (police?.visible) { police.position.z += (-1.2 - police.position.z) * Math.min(1, dt * 3.2); police.userData.flash?.(time); if (police.userData.officer) police.userData.officer.visible = police.position.z < 0.4; } for (let i = q.length - 1; i >= 0; i--) if ((q[i].t -= dt) <= 0) q.splice(i, 1)[0].f();
-    const live = !!sim, S = live ? sim.S : menuS, v = live ? (state === 'run' ? sim.v : 0) : 0, x = live ? sim.x : 0, still = state === 'menu' || state === 'cast' || state === 'map' || state === 'intro' || state === 'arrived' || state === 'over', vx = state === 'run' ? sim.vx : 0;
+    const live = !!sim, S = live ? sim.S : menuS, v = live ? (state === 'run' ? sim.v : 0) : 0, x = live ? sim.x : 0, still = state === 'menu' || state === 'cast' || state === 'map' || state === 'garage' || state === 'intro' || state === 'arrived' || state === 'over', vx = state === 'run' ? sim.vx : 0;
     bend.value.x = Math.sin(S * 0.0042) * 0.00042 + Math.sin(S * 0.0017 + 2) * 0.0003;
     st = street.update(S, time) || stageAt(S); const night = street.night || 0; effects.update(dt, time, S, street, st, live && state === 'run' ? clamp((sim.v - 16) / 20, 0, 1) : 0, W / H);
     const tier = live && state !== 'intro' ? st.stage.tier : state === 'map' ? 'map' : 'menu'; if (st.stage.zone !== zoneNow) audio.ambience?.(zoneNow = st.stage.zone); if (tier !== tierNow && (state === 'run' || !live)) { tierNow = tier; audio.music(tier); }
@@ -225,6 +246,7 @@ async function boot() {
     // uncle
     const near = live && state !== 'intro' && !sim.parking && !sim.won ? (state === 'dying' || state === 'over' ? 2.9 : sim.uncleT > 0 ? (sim.uncleArmed ? 4.1 : 4.9) : 11) : 11; uncleZ = damp(uncleZ, near, near < uncleZ ? 6 : 1.6, dt); uncle.position.set(damp(uncle.position.x, x + (endInfo ? (x > 1 ? -1.7 : 1.7) : Math.sin(time * 1.3) * 0.7 + (x > 1 ? -0.9 : 0.9)), 5, dt), 0, uncleZ); uncle.rotation.y = Math.sin(time * 2) * 0.08; uncle.body.rotation.z = Math.sin(time * 2.6) * 0.07; uncle.visible = uncleZ < 10; if (uncle.arm) uncle.arm.rotation.x = endInfo && endT > 0.3 && endT < 0.6 ? -1.6 : Math.sin(time * 9) * 0.35 - 0.1; uncle.lights(0, false, false, time);
     // traffic
+    if (live && state !== 'intro') coins.update(sim.items, sim.S, time, { x, rush: sim.rush || 0 });
     if (live) {
       const ids = new Set(); for (const n of sim.npcs) { if (n.d > 130 || n.d === 999) continue; ids.add(n.id); const o = pool.get(n), st2 = n.startle > 0 ? Math.sin(n.startle * 30) * 0.05 : 0; const bad = trip.bumps?.some((b) => sim.S + n.d > b.S && sim.S + n.d < b.S + b.len); o.position.set(n.x, (st2 > 0 ? st2 : 0) + (bad && n.model !== 'person' ? jolt(sim.S + n.d) * 0.1 : 0), -n.d); o.rotation.y = -n.yaw; o.body.rotation.z = n.roll; o.lights(n.blink, n.brake, n.rev, time + n.id * 0.13);
         if (n.model === 'person') o.scale.setScalar(1.25); if (o.beam) o.beam.visible = night > 0.3 || n.role === 'gas'; if (state === 'run') { if (n.role === 'gas' && (n.state === 'surge' || n.state === 'hold') && Math.random() < dt * (n.state === 'surge' ? 70 : 18)) smoke.puff(n.x - 0.4, 0.35, -n.d + 2.2, { size: 0.7, life: 0.6, color: '#8f8791' }); if (Math.abs(n.yaw) > 0.12 && n.model !== 'moto' && n.model !== 'bicycle' && n.role === 'cut' && Math.random() < dt * 40) smoke.puff(n.x + Math.sign(n.yaw) * 0.7, 0.2, -n.d + 1.6, { size: 0.6, life: 0.45 }); if (n.rev && !n.beepT) n.beepT = 0; if (n.rev && (n.beepT -= dt) <= 0) { n.beepT = 0.34; audio.play('beep', { pan: pan(n), vol: 0.6 }); } } }
@@ -236,8 +258,9 @@ async function boot() {
     if (state === 'menu') { avatar.visible = true; avatar.position.set(W <= H ? -1.18 : H < 521 ? -0.55 : -1.6, 0, 2.7); avatar.scale.setScalar(1.22); avatar.rotation.y = 0.12 + Math.sin(time * 0.7) * 0.12; if (time % 5 < 1.7) avatar.userData.wave?.(time); else avatar.userData.idle?.(time); }
     // camera: low and close on wide screens, higher and further back on tall phones
     if (state !== 'intro') { rideIn.x = x; rideIn.vx = vx; rideIn.v = v; rideIn.brake = !!(live && state === 'run' && sim.brakeT > 0) || state === 'dying'; rideIn.low = !!(live && sim.low); carStep(ride, dt, rideIn, car); }
-    if (car.driver) car.driver.visible = state !== 'menu' && state !== 'cast'; // they are standing next to it
+    if (car.driver) car.driver.visible = state !== 'menu' && state !== 'cast' && state !== 'garage'; // they are standing next to it
     if (state === 'menu') { car.position.set(W > H && H < 521 ? 2.1 : 0.95, 0, 0); car.rotation.set(0, Math.PI - 0.62, 0); }
+    if (state === 'garage') { spinT += dt; car.position.set(0, hop > 0 ? Math.sin((hop / 0.2) * Math.PI) * 0.14 : 0, 0); car.rotation.set(0, Math.PI - 0.62 + (calm ? 0 : Math.sin(spinT * 0.55) * 1.15), 0); } // turns to show the face, then the back
     if (crash && crashStep(crash, dt, car, crashWith)) crash = null;
     if ((worldT -= dt) <= 0) { worldT = 0.25; audio.world?.({ time: tod, zone: state === 'map' ? null : st.stage.zone, speed: live && state === 'run' ? sim.v : 0, night, low: !!(live && sim.low) }); }
     if (state === 'intro' && intro) { const t0 = introT; introT += dt; for (const [at, s] of CUES) if (t0 < at && introT >= at) sfx(s, 'click'); if (intro.update(introT)) go(); }
@@ -248,6 +271,7 @@ async function boot() {
       if (state === 'cast') { const side = W > H; camera.position.set(side ? 1.15 : 0, 1.35, side ? 6.9 : 8.6); eye.set(side ? 1.15 : 0, side ? 0.85 : -0.15, 3.2); fov = side ? 42 : 44; } // the person fills the part the panel leaves free
       if (state === 'menu') { // low and close, the car's face and yours, shophouses rising behind
         const side = W > H, sway = calm ? 0 : Math.sin(time * 0.35) * 0.35; camera.position.set(sway + (side ? -0.2 : 0), side ? 1.7 : 1.75, side ? 10.6 : 12.6); eye.set(sway * 0.4, side ? 1.15 : 2.15, 0); fov = side ? 44 : 46; }
+      if (state === 'garage') { camera.position.set(0, 1.0 + 1.7 * stage, 8.6 * stage); eye.set(0, 0.85, 0); fov = 40; }
       if (state === 'arrived' || (state === 'over' && endInfo?.r.won)) { const e = 1 - (1 - Math.min(1, endT / 1.4)) ** 3; endT += dt; camera.position.lerp(_v.set(x + 3.6, 2.9 + tall * 1.2, 9.5 + tall * 3), e); eye.lerp(_v.set(x - 1.2, 2.2, -4), e); }
       camera.lookAt(eye); camera.rotation.z += clamp(-vx * 0.0011, -0.03, 0.03); if (Math.abs(fov - camera.fov) > 0.05) { camera.fov = still && state !== 'arrived' && state !== 'over' ? fov : damp(camera.fov, fov, 4, dt); camera.updateProjectionMatrix(); } feel.apply(camera);
     }
@@ -276,10 +300,11 @@ const g = feel.time(dt); if (state === 'run') advance(g); draw(state === 'pause'
       shot(o) { // draws one exact moment without waiting for real time
         frozen = true; if (o.time) { setTime(o.time); } if (o.q) setQuality(+o.q); if (o.car) setCar(o.car); if (o.cast) { meta.setCast(o.cast); dress(); } dest = o.dest || DESTS[0].id; const run = (n) => { for (let i = 0; i < n; i++) draw(1 / 60); };
         const s = { menu: toMenu, cast: toCast, map: toMap }[o.screen]; if (s) { s(); if (o.screen === 'map') { dest = o.dest || dest; ui.map(meta.view(), dest, tod); } if (o.s) menuS = +o.s; run(60); }
-        else if (o.screen === 'licence' || o.screen === 'food' || o.screen === 'garage') { toMenu(); ui[o.screen](meta.view()); run(60); }
+        else if (o.screen === 'garage') { if (o.coins) meta.finish({ coins: +o.coins, picked: 0, time: 1, S: 1, trip: { dest: 'chewjetty', total: 100 }, seen: [], eaten: [], meals: [] }); toGarage(o.car); run(+(o.play ?? 1) * 60); }
+        else if (o.screen === 'licence' || o.screen === 'food') { toMenu(); ui[o.screen](meta.view()); run(60); }
         else if (o.screen === 'intro') { begin(null, true); run(Math.round((+(o.play ?? 1.5)) * 60)); }
         else { begin(o.only || null); trip = makeTrip({ dest, seed: +(o.seed || 7) }); setTrip(trip); street.reset(); const secs = +(o.play ?? 3), at = o.screen === 'arrive' || o.screen === 'won' ? trip.total - 90 : o.s !== undefined ? +o.s : o.leg !== undefined ? trip.legs[+o.leg].start + 60 : 60, n = Math.round(secs * 60);
-          sim = new Sim({ trip, seed: +(o.seed || 7), only, veteran: true, seen: HABITS, startS: Math.max(0, at - (o.screen === 'arrive' || o.screen === 'won' ? 0 : secs * 24)) }); if (o.meals) sim.meals = trip.stops; if (o.notraffic) sim.plan = function () { this.exit = this.F + 1e6; };
+          sim = new Sim({ trip, seed: +(o.seed || 7), only, veteran: true, seen: HABITS, ability: meta.view().ability, startS: Math.max(0, at - (o.screen === 'arrive' || o.screen === 'won' ? 0 : secs * 24)) }); if (o.meals) sim.meals = trip.stops; if (o.notraffic) sim.plan = function () { this.exit = this.F + 1e6; };
           for (let i = 0; i < n && state === 'run'; i++) { drive(); if (o.notraffic) sim.npcs = []; advance(1 / 60); draw(1 / 60); } if (o.screen === 'arrive' || o.screen === 'won') { for (let i = 0; i < 900 && state === 'run'; i++) { advance(1 / 60); draw(1 / 60); } run(o.screen === 'won' ? 260 : 100); }
           if (o.near) { const [r, m] = o.near.split(':'); for (let i = 0; i < 6000 && state === 'run' && !sim.npcs.some((n) => n.role === r && n.state !== 'wait' && n.d > 0 && n.d < +m); i++) { sim.energy = 100; if (!o.idle) drive(); advance(1 / 60); draw(1 / 60); } if (o.idle) { for (let i = 0; i < 400 && state !== 'over'; i++) { if (state === 'run') advance(1 / 60); draw(1 / 60); if (state === 'dying' && endT > +(o.at ?? 1)) break; } } }
           if (o.end) { const n = o.end === 'police' ? { id: 9901, model: 'person', role: 'cross', x: sim.x + 0.6, d: 3, dir: 1, hand: 1, walk: 0, mind: 2, state: 'sit', L: 1, yaw: 0, blink: 0, tint: 1, p: -1 } : null; if (o.end === 'crash' || o.end === 'hit') { const m = { id: 9902, model: o.model || 'sedan', role: 'block', x: sim.x + +(o.dx ?? 0.7), d: +(o.dz ?? 4.3), L: 1, yaw: 0, blink: 0, tint: 2, p: -1, hl: 2, len: 4, still: true }; sim.npcs = [m]; draw(1 / 60); const w = { type: o.end === 'hit' ? 'hit' : 'over', cause: 'crash', habit: 'block', n: m, energy: 60 }; if (o.end === 'hit') onEvent(w); else { sim.over = true; lost(w); } run(Math.round(+(o.at ?? 0.3) * 60)); return { state, S: Math.round(sim.S) }; } sim.npcs = n ? [n] : []; if (o.end === 'empty') sim.energy = 0; sim.over = true; lost({ type: 'over', cause: o.end, habit: n ? 'cross' : 'block', n }); run(Math.round((+(o.at ?? 3)) * 60)); }

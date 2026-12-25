@@ -47,10 +47,16 @@ const mix = (a, b, t) => a + (b - a) * t;
 // Speed climbs steadily from trip to trip, m/s. t = 0..1 through the trip
 const speedAt = (level, t) => 25 + 13 * ((level - 1 + t) / LEVELS) ** 0.7;
 // Tightness at the start of each level (gaps, warning time, double blocks), tuned from arrival rates in test/sim.mjs (part P)
-export const HARD = [1.48, 1.1, 1.88, 1.93, 1.66, 1.06, 1.62, 1.18, 1.0, 1.11, 0.97, 0.92, 0.96, 0.84, 0.925, 0.95];
+export const HARD = [1.17, 1.06, 1.88, 1.93, 1.66, 1.12, 1.5, 1.12, 1.0, 1.12, 1.08, 1.0, 1.3, 0.87, 0.95, 1.5];
 const base = (level) => HARD[level - 1], rise = (level) => mix(0.03, 0.12, (level - 1) / (LEVELS - 1));
 
-const GAP = 150, HOME = 190;
+const GAP = 150; // metres into a street before its food stall
+// How long a trip is: one block of 96 m more per level, 1536 m to 2976 m. Never over 3000.
+const blocks = (L) => 15 + L;
+// How far a full tank (100) takes the ordinary car, as a share of the trip. Always short of the destination, so you have to eat.
+const reach = (L) => (L < 3 ? 0.86 : mix(0.8, 0.76, (L - 3) / (LEVELS - 3)));
+// What a meal gives on top of the dish's own share, by level. Dishes differ by a few points only (40 to 48), so nobody gets a harder trip for what they don't eat. Levels 1 and 2 have one stall only: a big plate, close to a full tank.
+export const PLATE = [60, 60, 50, 50, 40, 25, 20, 15, 15, 15, 15, 15, 13, 20, 14, 5];
 export const BUMP = { at: 38.4, len: 25 }; // where in a 96 m block (between the painted arrows) and how long
 // ease 0..2: a small hidden help after several failures in a row at the same place (meta.ease)
 // avoid = food ids this person doesn't eat. They get another dish on the same street, or a detour through a street that has one
@@ -62,25 +68,23 @@ export function makeTrip({ dest = DESTS[0].id, seed = 1, ease = 0, avoid = [] } 
   const town = ['weld', 'pantai', 'armenian', 'chulia', 'penang'].filter((z) => z !== d.zone && !dry(z)), n = Math.min(4, (L < 3 ? 2 : L < 7 ? 3 : 4) + (dry(d.zone) ? 1 : 0));
   const zones = ['bridge']; while (zones.length < n - 1) zones.push(town.splice(Math.floor(rnd() * town.length), 1)[0]);
   zones.push(d.zone);
-  const secs = mix(58, 128, (L - 1) / (LEVELS - 1)), metres = secs * speedAt(L, 0.5);
-  // something new that can't happen on a bridge? Then the bridge is short, so you meet it early.
-  const share = ZONES.bridge.never.includes(d.intro) ? 0.5 / n : 1 / n;
+  const N = blocks(L), early = ZONES.bridge.never.includes(d.intro); // something new that can't happen on a bridge? Then the bridge is short, so you meet it early
+  const plan = [Math.max(3, Math.round(N * (early ? [0.3, 0.2, 0.15] : [0.31, 0.27, 0.2])[n - 2]))]; // the bridge, then the streets. The last one is the longest: food, a set piece and the way home
+  const last = n === 2 ? N - plan[0] : Math.round(N * (n === 3 ? 0.42 : 0.33));
+  for (let i = 1, rest = N - plan[0] - last; i < n - 1; i++) { const k = Math.ceil(rest / (n - 1 - i)); plan.push(k); rest -= k; }
+  plan.push(last);
   let start = 0;
-  const legs = zones.map((zone, i) => {
-    const extra = i === n - 1 ? HOME : -HOME / (n - 1); // the last street is longer: food, a set piece and a clear run home
-    const len = Math.max(i ? 4 : 3, Math.round((metres * (i ? (1 - share) / (n - 1) : share) + extra) / 96)) * 96, leg = { id: zone, zone, tier: d.tier, len, start };
-    start += len; return leg;
-  });
-  // one famous food place per street leg (two of the three on long trips), in the first half, clear of the junction and the set piece
-  const hungry = n === 4 && !dry(d.zone) ? 1 + Math.floor(rnd() * 3) : 0;
+  const legs = zones.map((zone, i) => { const leg = { id: zone, zone, tier: d.tier, len: plan[i] * 96, start }; start += leg.len; return leg; });
+  // Food: always one on the first street, so a crash on the bridge never means you starve. From level 3 a second one, on the next street or on the last.
+  // Both can be reached on a full tank, so whoever drives past the first still has a chance.
+  const full = Math.round(start * reach(L)), at2 = n === 4 && (dry(d.zone) || rnd() < 0.5) ? 2 : n - 1;
   const stops = [], had = new Set();
-  for (const l of legs) {
-    if (hungry && l === legs[hungry]) continue;
+  for (const l of new Set([legs[1], legs[at2]])) {
     const all = menu(l.zone), un = all.filter((q) => !had.has(q.food)), fresh = un.length ? un : all;
-    const pick = rnd(), into = Math.max(GAP, l.len * (0.24 + 0.12 * rnd()));
-    if (!fresh.length || l.len < 2 * GAP) continue;
+    const pick = rnd(), room = GAP + 0.08 * l.len * rnd(), into = Math.max(GAP, Math.min(room, full * 0.95 - l.start));
+    if (!fresh.length) continue;
     const q = fresh[Math.floor(pick * fresh.length)], f = FOODS[q.food]; had.add(q.food);
-    stops.push({ S: Math.round(l.start + into), zone: l.zone, food: q.food, id: q.id, place: q.place, sign: q.sign, where: q.where, fact: q.fact, award: q.award || null, energy: f.energy || 40, boost: f.boost || null });
+    stops.push({ S: Math.round(l.start + into), zone: l.zone, food: q.food, id: q.id, place: q.place, sign: q.sign, where: q.where, fact: q.fact, award: q.award || null, energy: Math.round(26 + 0.4 * (f.energy || 40)) + PLATE[L - 1], boost: f.boost || null });
   }
   // bumpy patches, one or two a street, never near a food stop, a junction or the way home. Own dice, so the traffic stays the same
   let b = (seed >>> 0) ^ 0x51ed270b; const dice = () => { b = Math.imul(b ^ (b >>> 15), 0x2c1b3c6d) + 0x6d2b79f5 | 0; return ((b ^ (b >>> 13)) >>> 0) / 4294967296; };
@@ -90,7 +94,7 @@ export function makeTrip({ dest = DESTS[0].id, seed = 1, ease = 0, avoid = [] } 
     for (let n = L < 6 ? 1 : 2; n && free.length; n--) { const S = free.splice(Math.floor(dice() * free.length), 1)[0]; bumps.push({ S, len: BUMP.len, kind: dice() < 0.5 ? 'hump' : 'hole' }); }
   }
   bumps.sort((p, q) => p.S - q.S);
-  return { stops, bumps, dest: d.id, level: L, tier: d.tier, intro: d.intro, also: d.also, ease: Math.max(0, Math.min(2, ease | 0)), seed, legs, total: start };
+  return { stops, bumps, dest: d.id, level: L, tier: d.tier, intro: d.intro, also: d.also, ease: Math.max(0, Math.min(2, ease | 0)), seed, legs, total: start, full };
 }
 
 let trip = makeTrip();
@@ -115,6 +119,7 @@ export function levelAt(S) {
   a.never = z.never; a.intro = trip.intro; a.also = trip.also; a.block = mix(6, 1.5, Math.min(1, d * 1.5));
   a.habits = {}; for (const q of DESTS) for (const h of [q.intro, q.also]) if (q.level <= L && WEIGHT[h] && !z.never.includes(h)) a.habits[h] = WEIGHT[h] * (z.likes[h] || 1) * (q.level < L ? 1 : ['gas', 'highbeam', 'cross', 'straddle'].includes(h) ? 1.3 : h === q.also ? 1.6 : 2.2);
   a.mix = {}; for (const m in z.mix) if (L >= (FROM[m] || 1) && !z.never.includes(m)) a.mix[m] = z.mix[m] * (m.startsWith(a.intro) || (a.intro === 'trishaw' && m === 'bicycle') ? 2 : 1);
+  a.lines = L < 3 ? 0.8 : L < 7 || L > 12 ? 0.9 : 0.74; // how often slow traffic comes in a line of two or three: a fuller road, same way out
   a.cars = L > 1 ? ['hatch', 'sedan', 'mpv', 'hatch', 'sedan', 'van'] : ['hatch', 'sedan', 'mpv'];
   // Set pieces only use what you've met. The last one, just before you park, grows with the level.
   const ok = (h) => (h === 'gate' ? L >= 4 : a.habits[h]);

@@ -142,7 +142,15 @@ export const LINES = {
   // just ate at a famous stall
   food: ["Sedap! Gia!", "Shiok!", "Penang wan better!", "Full liao! Gia!", "So nice!", "Thank you, boss!", "Next time come again!", "OK, go go go!"],
   // drove past a famous stall
-  skipfood: ["Eh, never stop ah?", "Aiyo, that one famous!", "Havent eat gok, still dont stop?", "I hungry la!", "The food behind liao!", "You on diet ah?"],
+  skipfood: ["Aiyo, the food!", "Eh, never stop ah?", "Food behind liao!", "I hungry la!", "Havent eat gok!"],
+  // must eat now or the energy finishes before the destination
+  hungry: ["Must eat now!", "Stop and eat first!", "So hungry liao!", "Eat first, {name}!", "Keep left, go eat!"],
+  // many coins in a row
+  coins: ["Wah, so many coins!", "Shiok, coins!", "Take all, take all!", "Huat ah!"],
+  // coins count double after eating
+  rush: ["Coins x2! Faster!", "Double coins liao!", "Huat ah! Coins x2!"],
+  bought: ["Wah, new car!", "Cin sui!", "Eh sai! Gia!", "Huat ah!"],
+  broke: ["Aiyo, {n} more coins!", "{n} more coins only!", "Havent enough coins gok."],
   gostan: ["Gostan! Gostan!", "Paiseh! Paiseh!", "Aiyo, sorry sorry!", "Reverse first!", "Never see, never see..."],
   idle: ["I havent eat gok.", "Lu ciak pa boey?", "Go where today?", "Bridge sure jam.", "Eat laksa or not?", "Dont need signal la.", "Later double park only.", "Ting! Ting! Roti man lai!", "Raining or not?", "Faster la, I hungry.", "Hokkien mee also can.", "先喝咖啡啦。", "In real life please signal ah."],
   stage: ["New road liao!", "Sit tight ah!", "Sure no parking here.", "换条路了!", "Gia! Sambung!"],
@@ -183,7 +191,10 @@ export const UI = {
   energy: 'Energy', lowEnergy: 'Havent eat gok!', extraHealth: 'Extra health', foodAhead: '{food} in {m} m. Keep left!', eaten: 'Eaten', tasted: 'Food tasted', tastedNone: 'Havent taste gok', eating: 'Tan ah, tapau...', boosters: 'Boosters', time: 'Time', hits: 'Hits', best: 'Best time', newBest: 'Fastest so far!', trips: 'Trips', wins: 'Arrived', reached: 'You got this far',
   habits: 'Driver types', garage: 'Cars', newHabit: 'New siao driver!', distance: 'Distance', metres: 'metres', reads: 'dodged', signals: 'signals',
   uncle: 'Uncle chasing!', crash: 'Kena liao!', kopi: '读心术', shield: 'Shield',
-  locked: 'Havent gok', unlock: 'Arrivals needed: {n}', unlocked: 'New car:', use: 'Drive this', using: 'Driving', done: 'Settle!',
+  locked: 'Havent gok', use: 'Drive this', using: 'Driving',
+  coins: 'coins', purse: 'Your coins', buy: 'Buy', need: '{n} more', yours: 'Yours', newCar: 'New car!', prevCar: 'Previous car', nextCar: 'Next car', health: 'Health', tummy: 'Tummy', coinBar: 'Coins', tough: 'Tough',
+  picked: 'Picked', bonus: 'Bonus', moreFor: '{n} more for {car}', canBuy: 'Can buy {car} liao!', allCars: 'All cars are yours liao!',
+  eatNow: 'Eat now or cannot reach!', eatSoon: 'Go and eat first!', keepLeft: 'Keep left', energyLeft: 'Energy left: {n} s', hungry: 'Hungry!', full: 'Full', secs: '{n} s', noEnergy: 'No energy', noEnergyTell: 'Energy finish liao. See food, keep left and eat.', done: 'Settle!',
   sound: 'Sound', mute: 'Quiet', stage: 'Now at', back: 'Back', practise: 'Practise', notMet: 'Havent meet this one gok.',
   helpTouch: 'Swipe left / right: change lane. Swipe up or tap: HORN! Swipe down: brake.',
   helpKeys: 'Left / right: change lane. Up or Space: HORN! Down: brake.',
@@ -363,11 +374,15 @@ export const TRIP = {
   next: ["Now go {place}?", "{place} next, {name}?", "Next, {place}. Gia!", "{place} harder ah. Dare or not?"],
 };
 
+// ability = what the car really does. Numbers live in cars.js: change one, change the other.
 export const CARS = {
-  player: { name: 'KL Tourist Hatch', line: 'Follow GPS only.' },
-  tiny: { name: 'Tiny But Berani', line: 'Small, but can go anywhere.' },
-  sedan: { name: "Ah Pek's Sedan", line: 'Tissue box still at the back.' },
-  mpv: { name: 'Balik Kampung MPV', line: 'Whole family inside.' },
-  taxi: { name: 'Teksi No Meter', line: 'Meter spoil. Sorry ah.' },
-  vintage: { name: 'Grandpa Classic', line: 'No aircond, but got style.' },
+  player: { name: 'KL Tourist Hatch', line: 'Follow GPS only.', ability: 'Normal car. Nothing special.' },
+  tiny: { name: 'Tiny But Berani', line: 'Small, but can go anywhere.', ability: 'Small scratch hurts very little.' },
+  sedan: { name: "Ah Pek's Sedan", line: 'Tissue box still at the back.', ability: 'You get hungry 10% slower.' },
+  taxi: { name: 'Teksi No Meter', line: 'Meter spoil. Sorry ah.', ability: 'You get 50% more coins.' },
+  mpv: { name: 'Balik Kampung MPV', line: 'Whole family inside.', ability: '30% more health.' },
+  vintage: { name: 'Grandpa Classic', line: 'No aircond, but got style.', ability: 'Pulls coins from the next lane.' },
+  ev: { name: 'Quiet EV', line: 'Charge at home only.', ability: 'Food boosters last 70% longer.' },
+  defender: { name: 'Defender', line: 'Big and heavy. Very tahan.', ability: 'Extra health, and hard to break.' },
+  racer: { name: 'Midnight Racer', line: 'Exhaust very loud. Paiseh ah.', ability: 'Pulls coins, and starts with Turbo.' },
 };

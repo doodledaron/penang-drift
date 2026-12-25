@@ -104,6 +104,36 @@ for (const z of ZONES) {
   assert.ok(left < 10, `road leaves ${left} links`); assert.equal(c.sources.filter((s) => s.t1 === undefined).length <= 2, true, 'road keeps running after the calls stop');
   const x = createAudio(); x.world({ time: 'noon', zone: 'weld', speed: 1 }); x.traffic(cars); x.talk();
 }
+// 9. Coins: 200 in 5 s over the busiest tune, one voice each, never closer than 40 ms, pitch climbs then stays put and in key.
+{
+  const NEW = ['coin', 'coin_big', 'rush', 'rush_end', 'hungry', 'skipped', 'buy', 'broke', 'count'], cold = createAudio(); for (const n of NEW) { assert.ok(SOUNDS.includes(n), `${n} missing`); cold.play(n, { row: 3, step: 2 }); } cold.hungry(1); cold.rush(true); cold.hungry(0);
+  const { c, a, base } = rig(); a.music('siao'); a.setIntensity(1); a.rush(true); let max = 0, played = 0, at = -1;
+  for (let i = 0; i < 200; i++) {
+    a._.pump(c.currentTime + 0.12); a.hungry(1); const k = c.sources.length; a.play('coin', { row: i + 1 }); const n = c.sources.length - k;
+    assert.ok(n <= 1, `a coin uses ${n} voices`); if (n) { assert.ok(c.currentTime - at >= 0.04, 'coins too close'); at = c.currentTime; played++; }
+    c.advance(0.025); max = Math.max(max, a._.liveAt(c.currentTime));
+  }
+  console.log(`200 coins in 5 s: ${played} heard, ${max} voices at once with music, rush and hunger`); assert.ok(played >= 60, 'coins get lost'); assert.ok(max <= 22, `coins: ${max} voices`);
+  a.hungry(0); a.music(null); c.advance(3); assert.equal(c.links(), base, 'coins leave nodes');
+  for (const n of [null, ...Object.keys(TRACKS)]) { // read the notes back from the fake oscillators
+    const { c, a } = rig(), seen = []; a.music(n); c.advance(0.1); const mk = c.createOscillator; c.createOscillator = () => { const o = mk(), set = o.frequency.setValueAtTime; o.frequency.setValueAtTime = (x, t) => { set(x, t); seen.push(69 + 12 * Math.log2(x / 440)); }; return o; };
+    const T = TRACKS[n] || {}, home = (T.key || 0) + (T.tr || 0), top = []; for (let row = 1; row <= 40; row++) { seen.length = 0; a.play('coin', { row }); c.advance(0.2); top.push(Math.round(seen[seen.length - 1])); assert.ok([0, 2, 4, 7, 9].includes((top[row - 1] - home + 120) % 12), `${n}: coin note off key`); }
+    for (let i = 1; i < 12; i++) assert.ok(top[i] > top[i - 1], `${n}: row ${i + 1} does not climb`); assert.ok(Math.max(...top) <= 101 && Math.min(...top.slice(12)) >= top[8], `${n}: coin does not settle`);
+  }
+}
+// 10. Hunger: one set of nodes however often it is called; stops on 0, on mute, on the menu tune and when the calls stop.
+for (const [why, end] of [['0', (a) => a.hungry(0)], ['mute', (a) => a.setMuted(true)], ['menu', (a) => { a.music('menu'); a.music(null); }], ['silence', () => {}]]) {
+  const { c, a, base } = rig(); let max = 0; a.music('easy');
+  for (let i = 0; i < 600; i++) { a.hungry(0.3 + i / 1000); a._.pump(c.currentTime + 0.12); c.advance(1 / 60); max = Math.max(max, c.sources.filter((s) => s.t1 === undefined).length); }
+  assert.ok(max <= 2, `hunger stacks: ${max}`); if (why !== 'menu') a.music(null); end(a); for (let i = 0; i < 80; i++) { a._.pump(c.currentTime + 0.12); c.advance(0.025); }
+  assert.equal(c.sources.length, 0, `hunger never stops: ${why}`); assert.equal(c.links(), base, `hunger leaves nodes: ${why}`);
+}
+{ const { c, a, base } = rig(); for (let i = 0; i < 100; i++) { a.hungry(i % 2); a._.pump(c.currentTime + 0.12); c.advance(0.02); } a.hungry(NaN); c.advance(2); assert.equal(c.links(), base, 'flicker leaves nodes'); }
+// 11. Rush: 4% faster while on, back after, freed, forgotten on the menu.
+{
+  const steps = (on) => { const { c, a, base } = rig(); a.rush(on); a.music('mid'); let n = 0, max = 0; const mk = c.createOscillator; c.createOscillator = () => { n++; return mk(); }; while (c.currentTime < 20) { a.rush(on); a._.pump(c.currentTime + 0.12); c.advance(0.025); max = Math.max(max, a._.liveAt(c.currentTime)); } a.music(null); c.advance(3); assert.equal(c.links(), base, 'rush leaves nodes'); assert.ok(max <= 16, `rush: ${max} voices`); return n; };
+  assert.ok(steps(true) > steps(false) * 1.1, 'rush adds nothing');
+}
 console.log('audio checks passed');
 
 // ---- real render in Chrome ----
@@ -118,6 +148,11 @@ else if (process.argv.includes('--render')) {
     await p.addScriptTag({ content: `(()=>{${src}\n;globalThis.A={createAudio,TRACKS,SOUNDS,ZONES,TIMES};})()` });
     const out = await p.evaluate(async () => {
       const { createAudio, TRACKS, SOUNDS, ZONES, TIMES } = globalThis.A, sr = 44100;
+      // Loudest 100 ms in a band around f, in dB: is a coin louder than the music at its own pitch?
+      const band = (x, f) => { const w = 2 * Math.PI * f / sr, al = Math.sin(w) / 6, a0 = 1 + al, c = Math.cos(w); let x1 = 0, x2 = 0, y1 = 0, y2 = 0, s = 0, best = 0; for (let i = 0; i < x.length; i++) { const y = (al * x[i] - al * x2 + 2 * c * y1 - (1 - al) * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = y; s += y * y; if (i % 4410 === 4409) { best = Math.max(best, s / 4410); s = 0; } } return 10 * Math.log10(best || 1e-12); };
+      const wave = async (secs, fn) => { const ctx = new OfflineAudioContext(2, sr * secs, sr), a = createAudio({ ctx, manual: true }); a.unlock(); await fn(a, ctx); return (await ctx.startRendering()).getChannelData(0); };
+      const pitch = (x) => { let n = 0, a = -1, b = 0; for (let i = Math.floor(sr * 0.555); i < sr * 0.61; i++) if (x[i] <= 0 && x[i + 1] > 0) { const z = i - x[i] / (x[i + 1] - x[i]); if (a < 0) a = z; else n++; b = z; } return n ? Math.round(n * sr / (b - a)) : 0; };
+      const later = (fn) => (a, ctx) => { ctx.suspend(0.5).then(() => { fn(a); ctx.resume(); }); }; // Chrome's compressor needs a moment to settle: at t = 0 short sounds read far too quiet
       const go = async (secs, fn, opt = {}) => {
         const ctx = new OfflineAudioContext(2, sr * secs, sr), a = createAudio({ ctx, manual: true, ...opt }); a.unlock(); await fn(a, ctx);
         const b = await ctx.startRendering(), e = []; let pk = 0, nan = false; const L = b.getChannelData(0), R = b.getChannelData(1);
@@ -127,7 +162,7 @@ else if (process.argv.includes('--render')) {
       };
       const jobs = [], r = {}, add = (k, ...args) => { r[k] = null; jobs.push(go(...args).then((x) => { r[k] = x; })); };
       for (const n of Object.keys(TRACKS)) for (const i of [0.4, 1]) add(`${n} @${i}`, 30, (a) => { a.setIntensity(i); a.music(n); a._.pump(30); });
-      for (const n of SOUNDS) add('fx ' + n, 2, (a) => a.play(n));
+      for (const n of SOUNDS) add('fx ' + n, 2.5, later((a) => a.play(n)));
       add('fx siren', 5, (a) => a.siren(true)); add('siren+music', 5, (a) => { a.music('siao'); a._.pump(5); a.siren(true); a.play('wasted'); });
       for (const z of TIMES) add('sky ' + z, 6, (a) => a.world({ time: z }));
       // a real drive: 20 s of traffic passing, everything on, a crash and a horn; also the CPU estimate
@@ -143,13 +178,27 @@ else if (process.argv.includes('--render')) {
       add('fx engine', 2, (a) => a.engine(0.7, true));
       for (const z of ZONES) add('bed ' + z, 4, (a) => a.ambience(z));
       add('WORST siao+all', 4, (a) => { a.setIntensity(1); a.music('siao'); a._.pump(4); a.engine(1, true); a.ambience('bridge'); for (const n of ['superhorn', 'crash', 'horn', 'caught', 'coin', 'stage', 'bump', 'newbest']) a.play(n); });
+      const every = (n, dt, fn) => async (a, ctx) => { fn(a, 0); for (let i = 1; i < n; i++) ctx.suspend(i * dt).then(() => { fn(a, i); ctx.resume(); }); };
+      add('fx horn (other car)', 2.5, later((a) => a.play('horn', { pitch: 0.9 })));
+      add('coins: 200 in 5 s', 5, every(200, 0.025, (a, i) => a.play('coin', { row: i + 1 })));
+      add('coins: normal trail', 5, every(25, 0.2, (a, i) => a.play('coin', { row: i + 1 })));
+      add('coins+siao+rush+hungry', 5, every(200, 0.025, (a, i) => { if (!i) { a.setIntensity(1); a.rush(true); a.music('siao'); } a._.pump(i * 0.025 + 0.12); a.hungry(1); a.play('coin', { row: i + 1 }); if (i === 80) a.play('horn'); }));
+      for (const l of [0.2, 0.6, 1]) add('hunger ' + l, 6, every(240, 0.025, (a, i) => { a.hungry(l); a._.pump(i * 0.025 + 0.12); }));
+      for (const on of [false, true]) add('mid rush ' + on, 20, (a) => { a.setIntensity(0.8); a.rush(on); a.music('mid'); a._.pump(20); });
       await Promise.all(jobs);
+      r.coins = {}; const rows = [1, 4, 8, 12, 13, 40];
+      for (const row of rows) { const x = await wave(0.9, later((a) => a.play('coin', { row }))); r.coins[row] = { hz: pitch(x) }; for (const n of ['easy', 'mid', 'hard', 'siao']) { // coin and music rendered apart, compared at the coin's own pitch in that key
+        const mus = await wave(6, (a) => { a.setIntensity(0.8); a.music(n); a._.pump(6); }), c = await wave(0.9, later((a) => { a.music(n); a.play('coin', { row }); })), f = pitch(c); r.coins[row][n] = +(band(c, f) - band(mus, f)).toFixed(1); } }
       const t0 = performance.now(); await go(20, drive()); r.cpu = (performance.now() - t0) / 200; return r;
     });
-    const cpu = out.cpu; delete out.cpu; console.table(out); console.log(`busiest drive: about ${cpu.toFixed(1)}% of one core on this machine`);
+    const cpu = out.cpu, coins = out.coins; delete out.cpu; delete out.coins; console.log('coin pitch by row, and dB above the loudest moment of each tune at that pitch'); console.table(coins); console.table(out); console.log(`busiest drive: about ${cpu.toFixed(1)}% of one core on this machine`);
     const m = Object.entries(out).filter(([k]) => k.endsWith('@0.4')).map(([, v]) => v.rms), spread = Math.max(...m) - Math.min(...m);
     console.log('loudness spread between tracks:', spread.toFixed(1), 'dB');
     for (const [k, v] of Object.entries(out)) { assert.ok(!v.nan, k); assert.ok(v.peak < 1, `${k} clips: ${v.peak}`); assert.ok(v.peak > (/^(bed|sky)/.test(k) ? 0.0005 : 0.01), `${k} is silent`); }
+    for (const k of ['fx coin', 'fx coin_big', 'coins: 200 in 5 s', 'coins: normal trail', 'fx count']) assert.ok(out[k].top < out['fx horn'].top - 3, `${k} is not 3 dB under the horn: ${out[k].top} against ${out['fx horn'].top}`);
+    for (const [k, v] of Object.entries(out)) assert.ok(v.peak <= 0.951, `${k} passes the limiter: ${v.peak}`);
+    assert.ok(coins[1].hz < coins[12].hz && coins[40].hz <= coins[12].hz && coins[12].hz < 2700, 'coin pitch');
+    for (const [k, v] of Object.entries(coins)) for (const n of ['easy', 'mid', 'hard', 'siao']) assert.ok(v[n] > 0, `coin row ${k} is buried in ${n}: ${v[n]} dB`);
     assert.ok(spread < 2, 'tracks differ by 2 dB or more');
   } finally { await br.close(); }
   console.log('render checks passed');

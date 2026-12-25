@@ -2,16 +2,17 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder, bendy, canvasTex, hash, lifeT, paintMat } from './lib.js';
 import { motion, road, spring } from './motion.js';
-import { PART, addHead, addPerson, addDriver, makeOfficer, Walker, WALKERS, TRAVELLERS, SKIN } from './characters.js';
+import { PART, addHead, addPerson, addDriver, makeOfficer, Walker, WALKERS, TRAVELLERS, SKIN, TONE, fixLook } from './characters.js';
 import { DIM as HIT } from './sim.js';
 
 // Toy cars: soft hull, thin pillars, big clear windows and a big-headed driver. Every design is generic, no badges.
 const RUB = '#2a262c', TRIM = '#4a4650', CREAM = '#fff3dc', STEEL = '#c9ccd2', TUB = '#a58873', WOOD = '#a8703f', TOMATO = '#e8402c';
 const PAINT = ['#4b8fd0', '#f1ead8', '#93a3b0', '#2f9a86', '#a9c56a', '#8f5fb0', '#e79bb4', '#7a8fc9']; // no orange, yellow or red: those belong to the lamps and the player
-const SIZE = { ...HIT, player: [0.85, 1.78], uncle: HIT.moto, tiny: [0.78, 1.6], taxi: [0.88, 2.08], vintage: [0.86, 1.86], bicycle: HIT.bicycle || [0.34, 0.9] };
+const SIZE = { ...HIT, player: [0.85, 1.78], uncle: HIT.moto, tiny: [0.78, 1.6], taxi: [0.88, 2.08], vintage: [0.86, 1.86], ev: [0.85, 1.76], defender: [0.89, 1.84], racer: [0.9, 1.98], bicycle: HIT.bicycle || [0.34, 0.9] };
 const KIDS = ['uncle', 'auntie', 'student', 'makcik', 'boss', 'hawker', 'nenek', 'tourist'];
 const BIKE = new Set(['moto', 'uncle', 'bicycle']);
-export const PLAYER_CARS = ['player', 'tiny', 'sedan', 'mpv', 'taxi', 'vintage'];
+export const PLAYER_CARS = ['player', 'tiny', 'sedan', 'mpv', 'taxi', 'vintage', 'ev', 'defender', 'racer'];
+const OWN = { sedan: '#2f6cc0', mpv: '#7a55a8' }; // your own ones; traffic keeps the PAINT colours
 // npc.variant picks the look; the first one is the default
 export const VARIANTS = { moto: ['rider', 'delivery', 'family', 'uncle', 'gas'], bicycle: ['uncle', 'tourist', 'student'], trishaw: ['tourists', 'empty'] };
 const kindOf = (model, v) => (VARIANTS[model] ? (VARIANTS[model].includes(v) ? v : VARIANTS[model][0]) : v === 'boot' || v === 'empty' ? v : ''); // cars: 'boot' = boot open, 'empty' = nobody inside
@@ -21,6 +22,7 @@ function wheels(b, w, zs, r = 0.33, wide = 0.28) {
   b.wheelR = r;
 }
 function wire(b, x, z, r) { b.wheelR = r; b.tag(x < 0 || (!x && z < 0) ? PART.wheelL : x > 0 ? PART.wheelR : PART.wheelB, [x, r, z], () => { b.ring(r - 0.05, 0.05, x, r, z, RUB, 0, Math.PI / 2, 18); b.ring(r - 0.1, 0.018, x, r, z, STEEL, 0, Math.PI / 2, 14); b.cyl(0.06, 0.12, x, r, z, STEEL, 'x', 8); for (let i = 0; i < 3; i++) b.box(0.014, (r - 0.1) * 2, 0.014, x, r, z, STEEL, i * 1.047); }); }
+function discs(b, w, zs, r, c, dot) { zs.forEach((z, i) => { for (const s of [-1, 1]) b.tag(i ? PART.wheelB + i - 1 : s < 0 ? PART.wheelL : PART.wheelR, null, () => { b.cyl(r * 0.78, 0.05, s * (w + 0.055), r, z, c, 'x', 14); for (let k = 0; k < 4; k++) b.box(0.02, r * 0.34, 0.05, s * (w + 0.078), r + Math.cos(k * 1.571) * r * 0.46, z + Math.sin(k * 1.571) * r * 0.46, dot, k * 1.571); }); }); } // flush wheel covers
 // glass: a tapered block, bottom corners and top corners given separately
 function pane(w0, w1, y0, y1, zf0, zf1, zr0, zr1) {
   const g = new THREE.BoxGeometry(2, 1, 2), p = g.attributes.position;
@@ -170,6 +172,46 @@ const BUILD = {
     cabin(b, G, k, { hw: 0.8, belt: 0.99, top: 1.62, zf: -0.7, zft: -0.3, zrt: 0.98, zr: 1.36, mid: [0.35], taper: 0.15, roof: CREAM, pil: 0.07 }); b.orb(0.56, 0.16, 0.7, 0, 1.68, 0.34, CREAM, 14); crew(b, [[0.31, 0.6, 'nenek', 0], [-0.31, 0.6, 'uncle', 1]], 1.33, 0.28);
     wheels(b, 0.85, [-1.1, 1.12], 0.34, 0.2); tail(b, 0.76, 1.8, 0.4, 0.6); face(b, 0.88, 1.7, 0.66);
   },
+  ev(b, c, i, G) { // one smooth pebble: closed nose, dark glass roof, a light bar from side to side
+    const k = '#f3f6f0', mint = '#6fd6bd', ink = '#2c3440';
+    b.loft([[-1.76, 0.78, 0.32, 0.76, 0.2], [-1.25, 0.86, 0.26, 0.95, 0.28], [-0.6, 0.87, 0.24, 1.0, 0.3], [0.6, 0.86, 0.24, 1.06, 0.3], [1.74, 0.79, 0.3, 1.06, 0.26]], k, 0.2, 4);
+    b.loft([[-1.5, 0.79, 0.2, 0.36, 0.06], [1.5, 0.82, 0.2, 0.36, 0.06]], ink, 0.08, 1); for (const s of [-1, 1]) b.rbox(0.04, 0.035, 2.1, s * 0.85, 0.44, 0.02, mint, 0.015);
+    cabin(b, G, k, { hw: 0.85, belt: 1.0, top: 1.64, zf: -1.12, zft: -0.34, zrt: 1.1, zr: 1.6, mid: [0.42], roof: ink, taper: 0.17, pil: 0.05 }); crew(b, [[0.35, 0.9, 'student', 1]], 1.3, 0.29);
+    b.loft([[1.02, 0.6, 1.68, 1.76, 0.03], [1.42, 0.57, 1.64, 1.7, 0.03]], k, 0.03, 1); b.prof([[-0.98, 1.74], [-0.72, 1.74], [-0.94, 1.88]], 0.05, k, 0, 0.012);
+    b.rbox(1.5, 0.3, 0.06, 0, 0.84, 1.75, ink, 0.05); b.rbox(1.26, 0.1, 0.05, 0, 0.6, -1.755, ink, 0.04); b.rbox(1.16, 0.045, 0.05, 0, 0.6, -1.775, '#ffffff', 0.02); b.rbox(0.8, 0.08, 0.05, 0, 0.42, -1.745, ink, 0.035); // nose: a thin smile of light, no grille
+    for (const s of [-1, 1]) { b.rbox(0.05, 0.25, 0.27, s * 0.845, 0.72, -0.56, ink, 0.02); b.rbox(0.05, 0.19, 0.21, s * 0.855, 0.72, -0.56, mint, 0.02); for (const [y, z] of [[0.76, -0.6], [0.76, -0.52], [0.68, -0.56]]) b.cyl(0.022, 0.05, s * 0.87, y, z, ink, 'x', 6); }
+    wheels(b, 0.84, [-1.1, 1.1], 0.34, 0.26); discs(b, 0.84, [-1.1, 1.1], 0.34, k, mint); tail(b, 0.82, 1.7, 0.42, 0.56);
+  },
+  defender(b, c, i, G) { // the strong one: square, upright, spare wheel on the back door
+    const k = '#76876a', roof = '#f7f3e6', ink = '#33323a', R = 0.4;
+    b.box(1.3, 0.24, 3.4, 0, 0.46, 0, ink); b.loft([[-0.8, 0.84, 0.5, 1.12, 0.09], [1.74, 0.84, 0.5, 1.12, 0.09]], k, 0.07, 2); b.loft([[-1.72, 0.62, 0.56, 1.08, 0.08], [-0.7, 0.64, 0.56, 1.1, 0.08]], k, 0.06, 2); b.rbox(0.8, 0.04, 0.8, 0, 1.1, -1.18, '#87977a', 0.02);
+    for (const s of [-1, 1]) { b.rbox(0.36, 0.34, 1.08, s * 0.7, 0.78, -1.2, k, 0.07); for (const z of [-1.16, 1.14]) { b.box(0.13, 0.13, 1.06, s * 0.84, 0.86, z, ink); for (const e of [-1, 1]) b.box(0.13, 0.32, 0.12, s * 0.84, 0.7, z + e * 0.49, ink, e * -0.3); }
+      b.box(0.16, 0.07, 1.16, s * 0.84, 0.42, 0, ink); b.box(0.3, 0.36, 0.04, s * 0.73, 0.32, 1.64, ink); b.box(0.2, 0.05, 0.05, s * 0.73, 0.24, 1.65, '#e8402c'); // step and mud flaps
+      b.cap(0.035, [s * 0.86, 0.98, -0.62], [s * 0.98, 1.1, -0.66], ink, 5); b.box(0.07, 0.2, 0.05, s * 0.99, 1.2, -0.66, ink); }
+    b.loft([[-0.74, 0.848, 1.03, 1.075, 0.02], [1.72, 0.848, 1.03, 1.075, 0.02]], roof, 0.01, 1);
+    cabin(b, G, k, { hw: 0.87, belt: 1.12, top: 1.88, zf: -0.72, zft: -0.6, zrt: 1.6, zr: 1.68, mid: [0.2, 1.0], roof, taper: 0.05, pil: 0.06 }); crew(b, [[0.38, 0.62, 'uncle', 2]], 1.46, 0.3);
+    for (const s of [-1, 1]) b.cap(0.03, [s * 0.66, 2.13, -0.35], [s * 0.66, 2.13, 1.45], ink, 6); for (let q = 0; q < 5; q++) b.box(1.3, 0.04, 0.04, 0, 2.12, -0.35 + q * 0.45, ink); for (const s of [-1, 1]) for (const z of [-0.3, 1.4]) b.cap(0.024, [s * 0.66, 1.98, z], [s * 0.66, 2.13, z], ink, 5);
+    b.cap(0.13, [-0.42, 2.28, 0.98], [0.2, 2.28, 0.98], '#c9955c', 10); for (const x of [-0.3, 0.08]) b.cyl(0.138, 0.05, x, 2.28, 0.98, '#6b4a33', 'x', 10); b.box(0.2, 0.34, 0.3, 0.46, 2.31, 0.98, '#e8402c'); b.cyl(0.035, 0.07, 0.46, 2.5, 0.9, ink, 'y', 7); // rolled mat and a jerrycan
+    b.cap(0.05, [0.8, 1.06, -0.86], [0.8, 1.96, -0.66], ink, 7); b.box(0.14, 0.14, 0.16, 0.8, 2.0, -0.68, ink); // breathing pipe for banjir
+    b.cyl(0.36, 0.22, 0, 0.98, 1.86, RUB, 'z', 16); b.cyl(0.21, 0.05, 0, 0.98, 1.97, roof, 'z', 14); b.cyl(0.08, 0.05, 0, 0.98, 2.0, ink, 'z', 8); for (let q = 0; q < 4; q++) b.cyl(0.026, 0.04, Math.sin(q * 1.571 + 0.785) * 0.14, 0.98 + Math.cos(q * 1.571 + 0.785) * 0.14, 2.0, ink, 'z', 6);
+    b.box(1.72, 0.17, 0.18, 0, 0.44, 1.78, ink); b.box(0.6, 0.18, 0.05, 0, 0.45, 1.875, '#17151a'); for (let q = 0; q < 6; q++) b.box(0.05, 0.085, 0.02, -0.2 + q * 0.075 + (q > 2 ? 0.03 : 0), 0.45, 1.905, '#f7f5ee');
+    b.box(1.76, 0.18, 0.2, 0, 0.5, -1.82, ink); b.box(1.12, 0.3, 0.05, 0, 0.85, -1.73, ink); for (const s of [-1, 1]) { b.cyl(0.125, 0.07, s * 0.4, 0.85, -1.76, '#fff6da', 'z', 14); b.box(0.16, 0.1, 0.05, s * 0.72, 0.86, -1.75, '#ff9d2e'); b.cap(0.035, [s * 0.36, 0.5, -1.92], [s * 0.36, 0.72, -1.92], ink, 6); b.cyl(0.05, 0.05, s * 0.6, 0.5, -1.93, '#e8402c', 'z', 8); } b.cap(0.035, [-0.36, 0.72, -1.92], [0.36, 0.72, -1.92], ink, 6);
+    wheels(b, 0.9, [-1.16, 1.14], R, 0.32); for (const [q, z] of [[0, -1.16], [1, 1.14]]) for (const s of [-1, 1]) b.tag(q ? PART.wheelB : s < 0 ? PART.wheelL : PART.wheelR, null, () => { for (let m = 0; m < 10; m++) b.box(0.3, 0.05, 0.09, s * 0.76, R + Math.cos(m * 0.6283) * R, z + Math.sin(m * 0.6283) * R, RUB, m * 0.6283); }); // knobbly tread
+  },
+  racer(b, c, i, G) { // the neighbour's boy's car: wing, stripes, two big pipes
+    const k = '#ffc81e', ink = '#2b2830', hot = '#ff4d2e';
+    b.loft([[-1.98, 0.82, 0.24, 0.62, 0.14], [-1.3, 0.87, 0.2, 0.74, 0.16], [-0.6, 0.87, 0.2, 0.84, 0.16], [0.8, 0.88, 0.2, 0.88, 0.16], [1.9, 0.83, 0.26, 0.92, 0.15]], k, 0.13);
+    for (const s of [-1, 1]) for (const z of [-1.24, 1.2]) b.orb(0.17, 0.4, 0.56, s * 0.76, 0.46, z, k, 12); for (const s of [-1, 1]) { b.loft([[-0.78, 0.07, 0.16, 0.3, 0.03], [0.74, 0.07, 0.16, 0.3, 0.03]], ink, 0.02, 1); b.parts.at(-1).translate(s * 0.86, 0, 0); }
+    cabin(b, G, k, { hw: 0.84, belt: 0.86, top: 1.42, zf: -0.78, zft: -0.16, zrt: 0.8, zr: 1.42, mid: [0.38], roof: k, taper: 0.17, pil: 0.055 }); crew(b, [[0.33, 0.62, 'student', 1]], 1.14, 0.27);
+    for (const s of [-1, 1]) for (const list of [[[-1.84, 0.12, 0.56, 0.645, 0.01], [-1.3, 0.12, 0.7, 0.762, 0.01], [-0.7, 0.12, 0.78, 0.85, 0.01]], [[-0.2, 0.12, 1.46, 1.522, 0.02], [0.32, 0.12, 1.5, 1.562, 0.02], [0.86, 0.12, 1.46, 1.522, 0.02]]]) { b.loft(list, ink, 0, 1); b.parts.at(-1).translate(s * 0.18, 0, 0); }
+    b.box(1.66, 0.06, 0.4, 0, 0.22, -1.82, ink); b.box(1.0, 0.15, 0.06, 0, 0.37, -1.975, ink); b.box(0.44, 0.09, 0.4, 0, 0.8, -1.12, ink); // chin, mouth, bonnet scoop
+    for (const s of [-1, 1]) { b.rbox(0.36, 0.13, 0.08, s * 0.54, 0.54, -1.93, '#fff6da', 0.05, 1, 0, 0, s * 0.22); b.box(0.4, 0.05, 0.1, s * 0.54, 0.625, -1.9, ink, 0, 0, s * 0.22); b.cyl(0.11, 0.05, s * 0.89, 0.6, 0.52, CREAM, 'x', 12); }
+    b.box(1.56, 0.3, 0.06, 0, 0.7, 1.9, ink); b.box(1.6, 0.2, 0.2, 0, 0.32, 1.86, ink); for (let q = -2; q < 3; q++) b.box(0.035, 0.18, 0.14, q * 0.13, 0.25, 1.96, '#4a4650');
+    b.box(0.5, 0.15, 0.05, 0, 0.5, 1.94, '#17151a'); for (let q = 0; q < 6; q++) b.box(0.042, 0.075, 0.02, -0.165 + q * 0.062 + (q > 2 ? 0.025 : 0), 0.5, 1.97, '#f7f5ee');
+    for (const s of [-1, 1]) for (const x of [0.46]) { b.cyl(0.115, 0.26, s * x, 0.31, 1.96, STEEL, 'z', 14); b.cyl(0.08, 0.03, s * x, 0.31, 2.085, '#1a171c', 'z', 12); }
+    for (const s of [-1, 1]) { b.box(0.06, 0.5, 0.2, s * 0.5, 1.12, 1.66, ink, -0.2); b.rbox(0.06, 0.32, 0.56, s * 0.88, 1.4, 1.74, hot, 0.028); } b.box(1.74, 0.07, 0.46, 0, 1.4, 1.74, ink, 0.14); b.rbox(1.72, 0.05, 0.12, 0, 1.47, 1.93, hot, 0.02); // the wing
+    wheels(b, 0.89, [-1.24, 1.2], 0.35, 0.32); for (const [q, z] of [[0, -1.24], [1, 1.2]]) for (const s of [-1, 1]) b.tag(q ? PART.wheelB : s < 0 ? PART.wheelL : PART.wheelR, null, () => b.ring(0.235, 0.028, s * 0.925, 0.35, z, hot, 0, Math.PI / 2, 16));
+  },
   player(b, c, i, G) {
     BUILD.hatch(b, TOMATO, 0, G, { roof: CREAM, crew: [[0.36, 0.95, 'student', 1]] });
     for (const z of [0.05, 0.95]) b.cap(0.03, [-0.62, 1.83, z], [0.62, 1.83, z], TRIM, 6); // balik kampung luggage from KL
@@ -203,6 +245,9 @@ function lampSpec(model) {
   if (model === 'trishaw') return { z: 1.34, ind: [0.25, 0.62, 0.2, 0.18], brk: [[0, 0.62, 0.22, 0.16]], rev: [], g: 1.4 };
   if (model === 'bus') return { z: hl, ind: [0.93, 1.38, 0.34, 0.34], brk: [[0.9, 0.86, 0.4, 0.4]], rev: [[0.5, 0.74, 0.24, 0.2]], g: 2.9 };
   if (model === 'lorry') return { z: hl + 0.06, ind: [0.86, 0.98, 0.32, 0.3], brk: [[0.84, 0.64, 0.36, 0.26]], rev: [[0.46, 0.64, 0.22, 0.2]], g: 2.7 };
+  if (model === 'ev') return { z: 1.77, ind: [0.6, 0.77, 0.28, 0.13], brk: [[0, 0.92, 1.5, 0.08]], rev: [[0.28, 0.77, 0.24, 0.1, undefined, 0.6]], g: 2.2 };
+  if (model === 'defender') return { z: 1.74, ind: [0.69, 1.0, 0.22, 0.2], brk: [[0.69, 0.75, 0.24, 0.22], [0, 1.94, 0.5, 0.08, 1.67]], rev: [[0.46, 0.68, 0.14, 0.17]], g: 2.2 };
+  if (model === 'racer') return { z: 1.91, ind: [0.68, 0.7, 0.2, 0.2], brk: [[0.42, 0.7, 0.24, 0.2], [0, 1.4, 0.7, 0.06, 1.95]], rev: [[0.17, 0.7, 0.16, 0.12, undefined, 0.5]], g: 2.2 };
   const up = model === 'van' ? 0.12 : model === 'mpv' ? 0.06 : 0; // the third brake lamp sits on the roof edge
   const [ry, rz] = { van: [2.04, 2.1], mpv: [1.9, 1.82], sedan: [1.6, 0.94], tiny: [1.72, 1.3], taxi: [1.62, 1.09], vintage: [1.64, 1.07] }[model] || [1.69, 1.41];
   return { z, ind: [hw - 0.17, 0.85 + up, 0.29, 0.25], brk: [[hw - 0.2, 0.6 + up, 0.34, 0.21], [0, ry, 0.5, 0.08, rz]], rev: [[hw - 0.5, 0.6 + up, 0.2, 0.19]], g: 2.2 };
@@ -211,7 +256,8 @@ const lampGeos = new Map();
 function lampGeo(model) {
   if (lampGeos.has(model)) return lampGeos.get(model);
   const L = lampSpec(model), bulb = ([x, y, w, h, z]) => { const b = new Builder(); b.rbox(w, h, 0.13, x, y, (z ?? L.z) + 0.02, '#fff', 0.05); return b.parts[0]; };
-  const halo = ([x, y, , , z], s) => { const g = new THREE.PlaneGeometry(s, s * 0.9); g.translate(x, y, (z ?? L.z) + 0.16); return g; };
+  const halo = ([x, y, w, , z, k = 1], s) => { const g = w > 1 ? new THREE.PlaneGeometry(w * 1.8, s * 0.75) : new THREE.PlaneGeometry(s * k, s * 0.9 * k); // a light bar glows along its whole length
+    g.translate(x, y, (z ?? L.z) + 0.16); return g; };
   const flip = (a, s) => [a[0] * s, ...a.slice(1)], both = (list) => list.flatMap((a) => (a[0] ? [flip(a, 1), flip(a, -1)] : [a]));
   const mk = (list, s) => (list.length ? [mergeGeometries(list.map(bulb)), mergeGeometries(list.map((a) => halo(a, a[4] ? s * 0.7 : s)))] : null);
   const r = { bl: mk([flip(L.ind, -1)], L.g), br: mk([L.ind], L.g), brk: mk(both(L.brk), L.g * 0.68), rev: mk(both(L.rev), L.g * 0.55) }; lampGeos.set(model, r); return r;
@@ -238,9 +284,9 @@ const _m = new THREE.Matrix4(), _w = new THREE.Matrix4(), _p = new THREE.Vector3
 const geos = new Map();
 export function vehicleGeo(model, tint = 0, variant, noDriver = false) {
   variant = kindOf(model, variant);
-  const fixed = ['bus', 'trishaw', 'player', 'uncle', 'tiny', 'lorry', 'taxi', 'vintage', 'bicycle'].includes(model), n = PAINT.length, t = fixed ? 0 : tint % n, key = model + t + variant + (noDriver ? '!' : '');
+  const fixed = ['bus', 'trishaw', 'player', 'uncle', 'tiny', 'lorry', 'taxi', 'vintage', 'ev', 'defender', 'racer', 'bicycle'].includes(model), n = PAINT.length, t = fixed ? 0 : tint % n, key = model + t + variant + (noDriver ? '!' : '');
   if (!geos.has(key)) {
-    const b = new Builder(), G = []; ghost = noDriver; nobody = variant === 'empty' || variant === 'boot'; (BUILD[model] || BUILD.hatch)(b, model === 'lorry' ? '#3f86c0' : PAINT[t], t, G, undefined, variant); ghost = nobody = false; if (variant === 'boot') openBoot(b, model, PAINT[t]);
+    const b = new Builder(), G = []; ghost = noDriver; nobody = variant === 'empty' || variant === 'boot'; (BUILD[model] || BUILD.hatch)(b, model === 'lorry' ? '#3f86c0' : (ghost && OWN[model]) || PAINT[t], t, G, undefined, variant); ghost = nobody = false; if (variant === 'boot') openBoot(b, model, PAINT[t]);
     const L = lampSpec(model), dull = (a, col) => { for (const s of a[0] ? [-1, 1] : [0]) b.rbox(a[2], a[3], 0.1, a[0] * s, a[1], (a[4] ?? L.z) + 0.01, col, 0.04); };
     dull(L.ind, '#b8732c'); L.brk.forEach((a) => dull(a, '#a3231f')); L.rev.forEach((a) => dull(a, '#d9d6d0'));
     const g = b.build(); rigged(g, b); g.userData.seat = b.seat; geos.set(key, [g, G.length ? mergeGeometries(G) : null]);
@@ -250,8 +296,8 @@ export function vehicleGeo(model, tint = 0, variant, noDriver = false) {
 const quad = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.frustumCulled = false; return m; };
 
 // driver's door: [side x, bottom, belt, front hinge z, rear edge z, window top]
-const DOORS = { player: [0.86, 0.36, 0.95, -0.7, 0.5, 1.6], hatch: [0.86, 0.36, 0.95, -0.7, 0.5, 1.6], tiny: [0.78, 0.36, 0.94, -0.74, 0.36, 1.64], sedan: [0.89, 0.36, 0.92, -0.84, 0.28, 1.52], mpv: [0.91, 0.38, 1.05, -1.1, 0.06, 1.8], taxi: [0.89, 0.36, 0.92, -0.78, 0.28, 1.54], vintage: [0.75, 0.38, 0.97, -0.56, 0.42, 1.56], van: [0.93, 0.4, 1.2, -1.75, -0.68, 1.94] };
-const DOOR_C = { player: TOMATO, tiny: '#7fcdbb', taxi: '#35313c', vintage: '#8cc4dc' };
+const DOORS = { player: [0.86, 0.36, 0.95, -0.7, 0.5, 1.6], hatch: [0.86, 0.36, 0.95, -0.7, 0.5, 1.6], tiny: [0.78, 0.36, 0.94, -0.74, 0.36, 1.64], sedan: [0.89, 0.36, 0.92, -0.84, 0.28, 1.52], mpv: [0.91, 0.38, 1.05, -1.1, 0.06, 1.8], taxi: [0.89, 0.36, 0.92, -0.78, 0.28, 1.54], vintage: [0.75, 0.38, 0.97, -0.56, 0.42, 1.56], van: [0.93, 0.4, 1.2, -1.75, -0.68, 1.94], ev: [0.86, 0.38, 1.0, -0.66, 0.42, 1.56], defender: [0.85, 0.5, 1.1, -0.66, 0.2, 1.82], racer: [0.88, 0.34, 0.86, -0.64, 0.38, 1.36] };
+const DOOR_C = { player: TOMATO, tiny: '#7fcdbb', taxi: '#35313c', vintage: '#8cc4dc', ev: '#f3f6f0', defender: '#76876a', racer: '#ffc81e' };
 export class Vehicle extends THREE.Group {
   constructor(model, variant) {
     super(); this.model = model; this.rotation.order = 'YXZ'; this.variant = kindOf(model, variant);
@@ -307,6 +353,8 @@ export class Vehicle extends THREE.Group {
   setDriver(look) { // the chosen character sits behind the wheel
     if (!PLAYER_CARS.includes(this.model)) return; if (this.driver) { this.body.remove(this.driver); this.driver.geometry.dispose(); }
     const [x, y, z, r] = vehicleGeo(this.model, 0)[0].userData.seat, b = new Builder(); addDriver(b, look, { x, y, z, r });
+    const k = new Builder(), tone = TONE[fixLook(look).skin] || SKIN[0], dark = '#3a2a30'; // a small face, for the showroom and the arrival camera in front of the car
+    for (const e of [-1, 1]) { k.orb(r * 0.15, r * 0.06, r * 0.05, e * r * 0.36, 0, r * 0.92, dark, 6, 0, e * 0.38); k.cap(r * 0.04, [e * r * 0.15, -r * 0.39, r * 0.9], [0, -r * 0.44, r * 0.9], '#7d3a38', 4); } k.orb(r * 0.13, r * 0.12, r * 0.12, 0, -r * 0.15, r * 0.98, tone, 6); b.put(k, { x, y, z, ry: Math.PI });
     this.driver = quad(b.build(), paintMat); this.body.add(this.driver); this.paint(0);
   }
   setSignal(dir) { this.signal = Math.sign(dir || 0); } // the player's own blinker; lights(0, ...) then keeps showing it
@@ -314,7 +362,7 @@ export class Vehicle extends THREE.Group {
   setDoor(k, out = 0, side = -1) { // side = 1: parked at the right kerb, so the LEFT door opens instead, towards the traffic
     const D = DOORS[this.model]; if (!D || (!k && !out && !this.door)) return; const [x, y0, y1, z0, z1, top] = D;
     if (!this.door) {
-      const c = DOOR_C[this.model] || PAINT[(this.tint || 0) % PAINT.length], h = new Builder(), b = new Builder(), L = z1 - z0; h.rbox(0.05, y1 - y0, L, x - 0.005, (y0 + y1) / 2, (z0 + z1) / 2, '#4a3a40', 0.02); h.rbox(0.05, 0.1, L * 0.8, x + 0.01, y0 + 0.03, (z0 + z1) / 2, '#c9ccd2', 0.02);
+      const c = DOOR_C[this.model] || (this.driver && OWN[this.model]) || PAINT[(this.tint || 0) % PAINT.length], h = new Builder(), b = new Builder(), L = z1 - z0; h.rbox(0.05, y1 - y0, L, x - 0.005, (y0 + y1) / 2, (z0 + z1) / 2, '#4a3a40', 0.02); h.rbox(0.05, 0.1, L * 0.8, x + 0.01, y0 + 0.03, (z0 + z1) / 2, '#c9ccd2', 0.02);
       b.rbox(0.09, y1 - y0, L, 0, (y0 + y1) / 2, L / 2, c, 0.04); b.rbox(0.05, (y1 - y0) * 0.7, L * 0.8, -0.04, (y0 + y1) / 2, L / 2, '#c9a88c', 0.03); b.cap(0.03, [0, y1, 0.06], [-0.1, top, 0.34], c, 6); b.cap(0.03, [-0.1, top, 0.34], [-0.1, top, L - 0.04], c, 6); b.cap(0.03, [-0.1, top, L - 0.04], [0, y1, L - 0.05], c, 6); b.rbox(0.04, 0.05, 0.16, 0.055, y1 - 0.12, L - 0.2, '#e9e6df', 0.018);
       this.door = quad(b.build(), paintMat); this.door.position.set(x + 0.02, 0, z0); this.hole = quad(h.build(), paintMat); this.body.add(this.door, this.hole);
     }

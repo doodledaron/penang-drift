@@ -5,11 +5,13 @@ import { DESTS } from './levels.js';
 import { createMap } from './map.js';
 import * as FOOD from './food.js';
 import { dish } from './foodart.js';
-import { title, ICON } from './title.js';
+import { title, ICON, COIN } from './title.js';
+import { CARS as SHOP } from './cars.js';
 const { HABIT, UI, STAGE, CARS, DEST } = COPY;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const I = {
   pause: '<path d="M8 5v14M16 5v14"/>', on: '<path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/>', off: '<path d="M4 9v6h4l5 4V5L8 9H4zM17 9l5 6M22 9l-5 6"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', tick: '<path d="M4 13l5 5L20 7"/>',
   left: '<path d="M14 5l-8 7 8 7v-4h6V9h-6z"/>', right: '<path d="M10 5l8 7-8 7v-4H4V9h6z"/>', back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', rise: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v5M9 7l3-3 3 3"/>', sun: '<circle cx="12" cy="12" r="4.500"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', dusk: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v6M9 7l3 3 3-3"/>', moon: '<path d="M19 14.500A8 8 0 1 1 9.500 5a6.500 6.500 0 0 0 9.500 9.500z"/>', note: '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>', bowl: '<path d="M3 11h18a9 9 0 0 1-6 8.5V21H9v-1.500A9 9 0 0 1 3 11z"/><path d="M12 10l7-7M9 10l6-7"/>', flag: '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>',
 };
 const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
@@ -26,19 +28,29 @@ const newThing = (k) => HABIT[k]?.name || { moto: 'Motorbikes', bicycle: 'Bicycl
 const tierTag = (t) => `<span class="tier ${t}">${'<i></i>'.repeat(TIERS.indexOf(t) + 1)}${esc(tierName(t))}</span>`;
 const nice = (id) => { const s = String(id).replace(/^baju(?=[a-z])/, 'baju ').replace(/[-_]/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().replace(/^baju (.)/, (m, c) => 'baju ' + c.toUpperCase()); return s[0].toUpperCase() + s.slice(1); };
 
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const again = (e, c) => { e.classList.remove(c); void e.offsetWidth; e.classList.add(c); }; // play a CSS animation once more
+// the four bars, straight from the ability numbers in cars.js. 40% = the normal car, 100% = the best car we sell
+const POWER = { health: (a) => a.hp, tummy: (a) => 1 - a.hunger, coinBar: (a) => a.coin - 1 + a.magnet * 0.5, tough: (a) => 1 - a.crash + (1 - a.scrape) * 0.3 + (a.rough ? 0.1 : 0) };
+const TOP = Object.fromEntries(Object.entries(POWER).map(([k, f]) => [k, Math.max(...SHOP.map((c) => f(c.ability)))]));
+const pct = (v) => `${Math.round(v * 100)}%`;
+// what the one sentence leaves out
+const extras = (id, a) => [a.hp && id !== 'mpv' && `+${a.hp}% health`, a.crash < 1 && `Crash hurts ${pct(1 - a.crash)} less`, a.hunger < 1 && id !== 'sedan' && `Hungry ${pct(1 - a.hunger)} slower`, a.coin > 1 && id !== 'taxi' && `${pct(a.coin - 1)} more coins`, a.rough && 'Bumpy road OK', a.boost > 1 && id !== 'ev' && `Boosters ${pct(a.boost - 1)} longer`].filter(Boolean);
 const award = (k) => (k === 'sel' ? FOOD.AWARD.sel : `Michelin ${k === 'star' ? 'star' : FOOD.AWARD[k]}`);
 
 export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
   const ui = document.getElementById('ui'), fx = document.getElementById('fx');
-  ui.innerHTML = `<div id="danger"></div>
-  <section id="menu"><h1>${title(UI.sub)}</h1><div class="pill" id="places"></div><p id="idle"></p><div class="floor"></div>
-   <div class="dock"><button class="btn go" data-a="play"><b>${esc(UI.play)}</b><small id="nextup"></small></button><div class="row">${[['cast', T('character', 'Character')], ['garage', UI.garage], ['licence', 'Drivers'], ['food', 'Food']].map(([k, l]) => `<button class="tile ${k}" data-a="${k}">${ICON[k]}<span>${esc(l)}</span></button>`).join('')}</div></div></section>
+  ui.innerHTML = `<div id="danger"></div><div id="hunger"></div>
+  <section id="menu"><h1>${title(UI.sub)}</h1><div class="pill" id="places"></div><button class="purse" id="purse" data-a="garage"></button><p id="idle"></p><div class="floor"></div>
+   <div class="dock"><button class="btn go" data-a="play"><b>${esc(UI.play)}</b><small id="nextup"></small></button><div class="row">${[['cast', T('character', 'Character')], ['garage', UI.garage], ['licence', 'Drivers'], ['food', 'Food']].map(([k, l]) => `<button class="tile ${k}" data-a="${k}">${ICON[k]}<span>${esc(l)}</span>${k === 'garage' ? `<em id="newcar" hidden>${esc(UI.newCar)}</em>` : ''}</button>`).join('')}</div></div></section>
   <section id="cast" hidden><div class="panel"><div class="who"><button class="ico dark" data-a="castprev" aria-label="Previous person">${svg('back')}</button><div class="nm"><input id="name" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="${esc(UI.nameTitle)}"><p id="cline"></p></div><button class="ico dark" data-a="castnext" aria-label="Next person">${svg('next')}</button></div>
     <div class="tabs" id="tabs" role="tablist"></div><div class="opts" id="opts"></div>
     <div class="acts"><button class="btn alt" data-a="menu">${esc(UI.back || 'Back')}</button><button class="btn" data-a="castok">${esc(UI.nameOk || 'This one')}</button></div></div></section>
   <section id="map" hidden><div id="mapbox"></div><header><button class="ico dark" data-a="mapback" aria-label="${esc(UI.back || 'Back')}">${svg('back')}</button><h2>${esc(T('mapTitle', 'Where to?'))}</h2><b id="mapn"></b></header><div class="card" id="card"></div></section>
-  <section id="hud" hidden><div class="top"><div class="energy" id="energy" role="meter" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(T('energy', 'Energy'))}">${svg('bowl')}<b><i id="ebar"></i><u id="xbar"></u></b></div><div class="mid"><div class="dest cap" id="dest"></div><div class="route"><b><i id="sbar"></i></b><s id="far" hidden></s><u id="dot"></u>${svg('flag')}</div><div class="togo cap" id="togo"></div></div><button class="ico right" data-a="pause" aria-label="${esc(UI.paused)}">${svg('pause')}</button></div>
-   <div class="chips"><div class="chip un" id="cun" hidden><span>${esc(UI.uncle || 'Uncle!')}</span><b><i></i></b></div><div class="chip" id="cfood" hidden></div><div id="boosts"></div></div>
+  <section id="garage" hidden><header><button class="ico dark" data-a="garageback" aria-label="${esc(UI.back || 'Back')}">${svg('back')}</button><h2>${esc(UI.garage)}</h2><div class="purse" id="gpurse"></div></header>
+   <button class="arr l" data-a="carprev" aria-label="${esc(UI.prevCar)}">${svg('back')}</button><button class="arr r" data-a="carnext" aria-label="${esc(UI.nextCar)}">${svg('next')}</button><div id="yay" aria-live="polite"></div><div class="panel" id="show"></div></section>
+  <section id="hud" hidden><div class="top"><div class="lft"><div class="energy" id="energy" role="meter" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(T('energy', 'Energy'))}">${ICON.food}<b><i id="ebar"></i><u id="xbar"></u><span id="etxt"></span></b><em id="egain"></em></div><div class="money" id="money" hidden>${COIN}<b id="cn">0</b></div></div><div class="mid"><div class="dest cap" id="dest"></div><div class="route"><b><i id="sbar"></i><i id="dry" hidden></i></b><s id="far" hidden></s><q id="marks"></q><s id="dryx" hidden></s><u id="dot"></u>${svg('flag')}</div><div class="togo cap" id="togo"></div></div><button class="ico right" data-a="pause" aria-label="${esc(UI.paused)}">${svg('pause')}</button></div>
+   <div class="chips"><div class="chip rush" id="crush" hidden>${COIN}<strong>x2</strong><span></span></div><div class="chip un" id="cun" hidden><span>${esc(UI.uncle || 'Uncle!')}</span><b><i></i></b></div><div class="chip" id="cfood" hidden></div><div id="boosts"></div></div>
    <button class="sig l" id="sl" data-a="sig" data-v="-1" aria-label="Signal left">${svg('left')}</button><button class="sig r" id="sr" data-a="sig" data-v="1" aria-label="Signal right">${svg('right')}</button></section>
   <button class="skip" id="skip" data-a="skip" hidden>${esc(T('skip', 'Skip'))}</button>
   <button class="ico corner" id="mute" data-a="mute" aria-label="Sound"></button>
@@ -46,22 +58,27 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
   const $ = (id) => document.getElementById(id), show = (e, b) => { if (e.hidden === b) e.hidden = !b; };
   const last = {}; const text = (id, v) => { if (last[id] !== v) { last[id] = v; $(id).textContent = v; } }; const bar = (el, v) => { el.style.transform = `scaleX(${Math.max(0, Math.min(1, v)).toFixed(3)})`; };
   const say = (b) => { if (b.dataset.a !== 'opt' || b.getAttribute('aria-pressed') !== 'true') on(b.dataset.a, b.dataset.v, b.dataset.k); };
-  ui.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.dataset.a === 'sig') return; e.preventDefault(); b.blur(); say(b); });
+  ui.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.dataset.a === 'sig') return; e.preventDefault(); if (e.detail || !b.closest('#garage')) b.blur(); say(b); });
   ui.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-a=sig]'); if (b) { e.preventDefault(); say(b); } }); // no click delay while driving
   $('name').addEventListener('focus', (e) => setTimeout(() => e.target.select(), 30)); $('name').addEventListener('input', (e) => on('name', e.target.value)); $('name').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.target.blur(); on('castok'); } });
-  let peak = {}, tellT = 0, tab = LOOK.top ? 'top' : Object.keys(LOOK)[0], map = null, mapKey = ''; const bubbles = [], P = { x: 0, y: 0, ok: false };
-  const sheet = (html, id = '') => { const s = $('sheet'); s.innerHTML = html; s.dataset.k = id; show(s, true); show($('scrim'), true); s.style.animation = 'none'; void s.offsetWidth; s.style.animation = ''; };
+  let peak = {}, tellT = 0, tab = LOOK.top ? 'top' : Object.keys(LOOK)[0], map = null, mapKey = ''; let cur = null, dry = null, counting = 0, buyT = 0; const bubbles = [], P = { x: 0, y: 0, ok: false };
+  const sheet = (html, id = '') => { clearInterval(counting); const s = $('sheet'); s.innerHTML = html; s.dataset.k = id; show(s, true); show($('scrim'), true); s.style.animation = 'none'; void s.offsetWidth; s.style.animation = ''; };
   const wrap = (id, html) => ($('hud').inert = true) && sheet(`<div id="${id}" style="display:contents">${html}</div>`, id);
-  const scr = { menu: 1, cast: 1, map: 1, hud: 1 };
+  const scr = { menu: 1, cast: 1, map: 1, garage: 1, hud: 1 };
+  const purse = (e, n) => { e.innerHTML = `${COIN}<b>${fmt(n || 0)}</b>`; e.setAttribute('aria-label', `${UI.purse}: ${fmt(n || 0)}`); };
+  // showroom: swipe anywhere on the picture to see the next car
+  let sw = null; const G = $('garage'); G.addEventListener('pointerdown', (e) => { sw = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; });
+  addEventListener('pointerup', (e) => { if (!sw || G.hidden) return; const dx = e.clientX - sw.x, dy = e.clientY - sw.y; sw = null; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { on(dx < 0 ? 'carnext' : 'carprev'); swiped = performance.now(); } }); addEventListener('pointercancel', () => { sw = null; });
+  let swiped = -1e9; G.addEventListener('click', (e) => { if (e.detail && performance.now() - swiped < 300) { e.stopPropagation(); e.preventDefault(); } }, true); // a swipe that started on a button doesn't press it
   const api = {
     // which full screen is up: menu, cast, map, hud, skip (opening scene) or null
     screen(name) { for (const k in scr) show($(k), k === name); show($('skip'), name === 'skip'); show($('mute'), name === 'menu' || name === 'cast'); if (name !== 'cast') $('name').blur(); },
     get free() { return $('tell').hidden; },
     lost(b) { show($('gone'), b); },
-    closeSheet() { $('hud').inert = false; show($('sheet'), false); show($('scrim'), false); }, get sheetOpen() { return !$('sheet').hidden; },
+    closeSheet() { clearInterval(counting); $('hud').inert = false; show($('sheet'), false); show($('scrim'), false); }, get sheetOpen() { return !$('sheet').hidden; },
     mute(m) { $('mute').innerHTML = svg(m ? 'off' : 'on'); $('mute').setAttribute('aria-pressed', m); },
     idle(t) { const e = $('idle'); e.textContent = t; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; },
-    home(v, next) { const n = v.visited.length; $('places').innerHTML = `${ICON.pin}<b>${n}<i>/${DESTS.length}</i></b><span>places</span>`; $('nextup').textContent = next ? `${n ? 'Next' : 'First'}: ${placeName(next)}` : 'All places reached!'; },
+    home(v, next) { const n = v.visited.length; $('places').innerHTML = `${ICON.pin}<b>${n}<i>/${DESTS.length}</i></b><span>places</span>`; $('places').setAttribute('aria-label', `${n} of ${DESTS.length} places reached`); purse($('purse'), v.coins); show($('newcar'), (v.cars || []).some((c) => !c.owned && c.afford)); $('nextup').textContent = next ? `${n ? 'Next' : 'First'}: ${placeName(next)}` : 'All places reached!'; },
     homeAt(o, w) { const e = $('idle'), half = e.offsetWidth / 2; e.style.left = `${Math.max(half + 10, Math.min(w - half - 10, o.x)).toFixed(1)}px`; e.style.top = `${o.y.toFixed(1)}px`; e.style.setProperty('--tip', `${(o.x - Math.max(half + 10, Math.min(w - half - 10, o.x))).toFixed(0)}px`); },
     cast(v, who, look = {}) { // v = meta view, who = CAST entry
       if (document.activeElement !== $('name')) $('name').value = v.name || who?.name || ''; $('cline').textContent = who?.line || '';
@@ -82,25 +99,39 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
         <div class="tod" role="group" aria-label="${esc(T('time', 'Time of day'))}">${[['morning', 'Morning', 'rise'], ['noon', 'Noon', 'sun'], ['evening', 'Evening', 'dusk'], ['night', 'Night', 'moon']].map(([k, n, i]) => `<button data-a="tod" data-v="${k}" aria-pressed="${tod === k}">${svg(i)}<span>${esc(T(k, n))}</span></button>`).join('')}</div>
         <div class="acts"><button class="btn alt" data-a="surprise">${esc(T('surprise', 'Surprise me'))}</button><button class="btn" data-a="go" ${open ? '' : 'disabled'}>${esc(open ? T('go', 'Gia!') : UI.locked)}</button></div>`;
     },
-    begin(id, far = 0) { const n = { mural: 'Armenian Murals', kapitan: 'Kapitan Keling', chendul: 'Penang Rd Cendol', bluemansion: 'Blue Mansion', ckt: 'Chulia Stalls', peranakan: 'Peranakan', clocktower: 'Clock Tower', chowrasta: 'Chowrasta' }[id] || placeName(id); show($('far'), far > 0.03); $('far').style.left = `calc((100% - 24px) * ${far.toFixed(3)} + 5px)`; text('dest', n); api.sig(0); last.e = last.boost = null; api.foodAhead(null); },
-    energy(sim) { const e = sim.energy; bar($('ebar'), e / 100); bar($('xbar'), (e - 100) / 30); const k = Math.round(e); if (last.e !== k) { $('energy').classList.toggle('low', !!sim.low); if (last.e - k > 5 || k - last.e > 5) { const c = k < last.e ? 'hurt' : 'fed'; $('energy').classList.remove('hurt', 'fed'); void $('energy').offsetWidth; $('energy').classList.add(c); } last.e = k; $('energy').setAttribute('aria-valuenow', k); } },
+    begin(id, far = 0) { const n = { mural: 'Armenian Murals', kapitan: 'Kapitan Keling', chendul: 'Penang Rd Cendol', bluemansion: 'Blue Mansion', ckt: 'Chulia Stalls', peranakan: 'Peranakan', clocktower: 'Clock Tower', chowrasta: 'Chowrasta' }[id] || placeName(id); show($('far'), far > 0.03); $('far').style.left = `calc((100% - 24px) * ${far.toFixed(3)} + 5px)`; text('dest', n); api.sig(0); last.e = last.boost = last.coins = last.marks = last.dry = last.rush = null; cur = null; $('egain').textContent = ''; $('energy').classList.remove('fed', 'hurt'); api.foodAhead(null); },
+    energy(sim) { // reads as hunger: full, getting empty, hungry
+      const e = sim.energy, full = sim.startEnergy || 100, max = sim.maxEnergy || 130; bar($('ebar'), e / full); bar($('xbar'), (e - full) / Math.max(1, max - full)); const k = Math.round(e); if (last.e === k) return;
+      const el = $('energy'), d = last.e == null ? 0 : k - last.e, mood = sim.low ? 'low' : e < full * 0.55 ? 'half' : 'ok'; el.dataset.h = mood; el.classList.toggle('low', !!sim.low); text('etxt', sim.low ? UI.hungry : e > full * 0.95 ? UI.full : '');
+      if (Math.abs(d) > 5) { el.classList.remove('hurt', 'fed'); again(el, d < 0 ? 'hurt' : 'fed'); $('egain').textContent = d > 0 ? `+${d}` : `${d}`; again($('egain'), 'go'); }
+      last.e = k; el.setAttribute('aria-valuemax', max); el.setAttribute('aria-valuenow', k); el.setAttribute('aria-valuetext', `${k}${sim.low ? `, ${UI.hungry}` : ''}`); },
+    coins(sim) { // coins this trip, and the seconds of double coins left
+      const n = sim.only || !Number.isFinite(sim.coins) ? null : sim.coins; show($('money'), n !== null); if (n !== null && last.coins !== n) { if (n > (last.coins ?? n)) again($('money'), 'pop'); last.coins = n; $('cn').textContent = fmt(n); }
+      const r = Math.ceil(sim.rush || 0); if (last.rush !== r) { last.rush = r; show($('crush'), r > 0); $('money').classList.toggle('x2', r > 0); $('crush').querySelector('span').textContent = fill(UI.secs, { n: r }); } },
+    route(sim) { // a bowl at every stall still ahead, red from the place where your energy finishes
+      const t = sim.trip, all = sim.only || !t ? [] : (t.stops || []).filter((q) => q.S > sim.S), at = (S) => `calc((100% - 24px) * ${(S / t.total).toFixed(3)})`, must = !sim.only && !!sim.mustEat, key = all.map((q) => q.S).join() + must;
+      if (last.marks !== key) { last.marks = key; $('marks').innerHTML = all.map((q, i) => `<i class="${must && !i ? 'must' : ''}" style="left:${at(q.S)}">${ICON.food}</i>`).join(''); }
+      const d = must ? sim.dryAt?.() : null, k = Number.isFinite(d) && d < t.total ? Math.round(Math.max(d, sim.S) / 8) * 8 : null; if (last.dry !== k) { last.dry = k; show($('dry'), k !== null); show($('dryx'), k !== null); if (k !== null) { $('dry').style.left = `${((k / t.total) * 100).toFixed(1)}%`; $('dryx').style.left = at(k); } } },
     boosts(sim) { // one chip per booster that is running
       const on = Object.entries(sim.boosts || {}).filter(([, v]) => v > 0), key = on.map(([k]) => k).join(); if (last.boost !== key) { last.boost = key; $('boosts').innerHTML = on.map(([k]) => `<div class="chip b-${k}"><span>${esc(FOOD.BOOST?.[k]?.name || nice(k))}</span>${k === 'shield' ? '' : `<b><i data-k="${k}"></i></b>`}</div>`).join(''); peak = {}; }
       for (const [k, v] of on) { peak[k] = Math.max(peak[k] || 0, v); const el = $('boosts').querySelector(`[data-k=${k}]`); if (el) bar(el, v / peak[k]); }
     },
-    foodAhead(f, m) { // the next stall: dish, street, how far. Keep left and the car stops by itself
+    // the next stall: dish, street, how far. must = without it you will not arrive. secs = real seconds of energy left
+    foodAhead(f, m, { must = false, secs = null, more = false } = {}) {
       const e = $('cfood'); show(e, !!f); if (!f) return;
-      if (last.fa !== f) { last.fa = f; last.fm = null; e.innerHTML = `${dish(f.food)}<div><h3>${esc(FOOD.FOODS[f.food]?.name || f.sign)}</h3><p>${esc(f.where || f.place)}</p>${f.award ? `<i>${esc(award(f.award))}</i>` : ''}</div><strong>${svg('left')}<span></span></strong>`; }
-      const s = `${Math.ceil(m / 10) * 10} m`; if (last.fm !== s) { last.fm = s; e.querySelector('strong span').textContent = s; } },
+      if (last.fa !== f || last.must !== must) { last.fa = f; last.must = must; last.fm = last.fs = null; e.classList.toggle('must', must); const nm = esc(FOOD.FOODS[f.food]?.name || f.sign), st = esc(f.where || f.place);
+        e.innerHTML = `${dish(f.food)}<div>${must ? `<h3>${esc(more ? UI.eatSoon : UI.eatNow)}</h3><p>${nm}, ${st}</p><p class="es"></p>` : `<h3>${nm}</h3><p>${st}</p>${f.award ? `<i>${esc(award(f.award))}</i>` : ''}`}</div><strong>${svg('left')}<span></span><small>${esc(UI.keepLeft)}</small></strong>`; }
+      const s = `${Math.ceil(m / 10) * 10} m`; if (last.fm !== s) { last.fm = s; e.querySelector('strong span').textContent = s; }
+      if (must) { const k = Number.isFinite(secs) ? Math.max(0, Math.ceil(secs)) : null; if (last.fs !== k) { last.fs = k; e.querySelector('.es').textContent = k === null ? '' : fill(UI.energyLeft, { n: k }); } } },
     eat(food) { // the dish slides in while the car stops for tapau
-      show($('tell'), false); tellT = 0;
-      const f = FOOD.FOODS[food.food] || { name: food.food }, b = FOOD.BOOST?.[f.boost]; $('big').innerHTML = `<div class="dish">${dish(food.food)}<h3>${esc(f.name)} <span>${esc(f.zh || '')}</span></h3><p><b>${esc(food.place || '')}</b></p>${food.where ? `<p class="st">${esc(food.where)}</p>` : ''}${food.fact ? `<p class="fact">${esc(food.fact)}</p>` : ''}<p class="tags">${food.award ? `<i>${esc(award(food.award))} ${FOOD.GUIDE_YEAR}</i>` : ''}${food.energy ? `<em>+${food.energy} energy</em>` : ''}${b ? `<em>${esc(b.name)}</em>` : ''}</p></div>`; },
+      show($('tell'), false); tellT = 0; const got = cur && last.e != null ? Math.round(cur.energy) - last.e : 0, plus = got > 0 ? got : food.energy; // the tank has a top, so show what you really got
+      const f = FOOD.FOODS[food.food] || { name: food.food }, b = FOOD.BOOST?.[f.boost]; $('big').innerHTML = `<div class="dish">${dish(food.food)}<h3>${esc(f.name)} <span>${esc(f.zh || '')}</span></h3><p><b>${esc(food.place || '')}</b></p>${food.where ? `<p class="st">${esc(food.where)}</p>` : ''}${food.fact ? `<p class="fact">${esc(food.fact)}</p>` : ''}<p class="tags">${food.award ? `<i>${esc(award(food.award))} ${FOOD.GUIDE_YEAR}</i>` : ''}${plus ? `<em>+${plus} energy</em>` : ''}${cur && !cur.only ? `<em class="x2">${COIN}x2</em>` : ''}${b ? `<em>${esc(b.name)}</em>` : ''}</p></div>`; },
     sig(d) { $('sl').classList.toggle('on', d === -1); $('sr').classList.toggle('on', d === 1); },
     hud(sim, st) {
-      api.energy(sim); api.boosts(sim); bar($('sbar'), st.progress); $("dot").style.left = `calc((100% - 24px) * ${st.progress.toFixed(4)})`; text('togo', `${fmt(Math.ceil(st.toGo / 10) * 10)} m ${UI.toGo || 'to go'}`);
-      const u = sim.uncleT > 0 && sim.uncleArmed; show($('cun'), u); if (u) bar($('cun').querySelector('i'), sim.uncleT / 7.5); $('danger').classList.toggle('on', u);
+      cur = sim; api.energy(sim); api.coins(sim); api.route(sim); api.boosts(sim); bar($('sbar'), st.progress); $("dot").style.left = `calc((100% - 24px) * ${st.progress.toFixed(4)})`; text('togo', `${fmt(Math.ceil(st.toGo / 10) * 10)} m ${UI.toGo || 'to go'}`);
+      const u = sim.uncleT > 0 && sim.uncleArmed; show($('cun'), u); if (u) bar($('cun').querySelector('i'), sim.uncleT / 7.5); $('danger').classList.toggle('on', u); $('hunger').classList.toggle('on', !u && !!sim.low && !sim.stopping);
     },
-    calm() { $('danger').classList.remove('on'); },
+    calm() { $('danger').classList.remove('on'); $('hunger').classList.remove('on'); },
     big(t, small = '', yel = false) { $('big').innerHTML = `<div class="cap${yel ? ' yel' : ''}">${esc(t)}${small ? `<small>${esc(small)}</small>` : ''}</div>`; },
     tell(h) { const t = HABIT[h]; if (!t) return; const e = $('tell'); e.innerHTML = `<h3>${esc(t.name)}<span>${esc(t.zh)}</span></h3><p>${esc(t.tell)}</p>`; show(e, true); e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; tellT = 4.2; },
     hint(t) { const e = $('tell'); e.innerHTML = `<p>${esc(t)}</p>`; show(e, true); tellT = 4.5; },
@@ -120,17 +151,38 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
       const list = (k) => M.filter((m) => m.award === k).map((m) => row(m.name, m.what, m.where, m.stop ? (ate(m.stop) ? 'Eaten' : 'On the road') : '', m.stop, m.food)).join('');
       wrap('fo', `<h2>Penang food guide</h2><p class="help show">You ate at ${v.places.length} of ${F.PLACES.length} famous stops. ${got} of them are Michelin places.</p><div class="scroll"><h3>Old favourites</h3>${F.PLACES.filter((q) => !q.award).map((q) => row(q.place, `${F.FOODS[q.food].name}. ${q.fact}`, q.where, ate(q.id) ? 'Eaten' : 'On the road', q.id, q.food)).join('')}
       ${['bib', 'star', 'sel'].map((k) => `<h3>${esc(F.AWARD[k])} ${F.GUIDE_YEAR} (${M.filter((m) => m.award === k).length})</h3>${list(k)}`).join('')}<p class="help show">From the Michelin Guide ${F.GUIDE_YEAR} list for Penang. This game is not connected to Michelin. Check opening days before you go.</p></div><div class="acts one"><button class="btn" data-a="close">${esc(UI.back || 'Back')}</button></div>`); },
-    garage(v) { wrap('ga', `<h2>${esc(UI.garage)}</h2><div class="scroll">${v.cars.map((c) => `<button class="item ${c.id === v.car ? 'on' : ''} ${c.owned ? '' : 'lock'}" data-a="car" data-v="${c.id}" ${c.owned ? '' : 'disabled'}><h4>${esc(CARS[c.id]?.name || c.id)}</h4><span class="tag">${c.owned ? (c.id === v.car ? esc(UI.using || 'Driving') : esc(UI.use || 'Use')) : ''}</span><p>${esc(c.owned ? CARS[c.id]?.line : fill(UI.unlock, { n: c.need }))}</p></button>`).join('')}</div><div class="acts one"><button class="btn" data-a="close">${esc(UI.back || 'Back')}</button></div>`); },
+    // the showroom. The 3D car stands in the free part above (or beside) the card
+    garage(v, id = v.car) {
+      const i = Math.max(0, v.cars.findIndex((c) => c.id === id)), c = v.cars[i], w = CARS[c.id] || { name: nice(c.id), line: '', ability: '' }, a = c.ability, mine = c.owned && c.id === v.car, short = Math.max(0, c.price - (v.coins || 0));
+      clearTimeout(buyT); $('yay').innerHTML = ''; purse($('gpurse'), v.coins); const ex = a ? extras(c.id, a) : [];
+      const bars = a ? Object.entries(POWER).map(([k, f]) => { const p = Math.max(0, f(a) / (TOP[k] || 1)); return `<div class="pw"><span>${esc(UI[k])}</span><b role="img" aria-label="${Math.round(40 + p * 60)}%"><i style="width:${(40 + p * 60).toFixed(0)}%" class="${p ? 'up' : ''}"></i><u></u></b></div>`; }).join('') : '';
+      $('show').innerHTML = `<div class="ttl"><h3>${esc(w.name)}</h3><span class="tag ${c.owned ? 'own' : ''}">${c.owned ? `${svg('tick')}${esc(UI.yours)}` : `${svg('lock')}${COIN}${fmt(c.price)}`}</span></div><p class="ln">${esc(w.line)}</p>
+        <p class="abl">${esc(w.ability)}</p>${ex.length ? `<p class="ex">${ex.map((t) => `<span>${esc(t)}</span>`).join('')}</p>` : ''}<div class="pws">${bars}</div>
+        ${mine ? `<div class="btn on" role="status">${svg('tick')}${esc(UI.using)}</div>` : c.owned ? `<button class="btn" data-a="car" data-v="${c.id}">${esc(UI.use)}</button>` : short ? `<button class="btn no" data-a="buy" data-v="${c.id}" aria-label="${esc(fill(UI.need, { n: fmt(short) }))} ${esc(UI.coins)}"><i style="transform:scaleX(${((v.coins || 0) / c.price).toFixed(3)})"></i><span>${COIN}${esc(fill(UI.need, { n: fmt(short) }))}</span></button>` : `<button class="btn buy" data-a="buy" data-v="${c.id}"><span>${esc(UI.buy)} ${COIN}${fmt(c.price)}</span></button>`}
+        <div class="dots" role="img" aria-label="${i + 1} of ${v.cars.length}">${v.cars.map((k, j) => `<span data-a="carto" data-v="${k.id}" class="${j === i ? 'at' : ''} ${k.owned ? 'own' : ''}"></span>`).join('')}</div>`;
+    },
+    bought(id) { // two seconds of noise, then back to normal
+      const C = ['#ffc93c', '#e8392b', '#fff', '#35b7bd', '#5fbb63', '#ec6f9d']; $('yay').innerHTML = `<div class="yay"><b>${esc(pick(COPY.LINES.bought))}</b>${Array.from({ length: 22 }, (_, i) => { const a = (i / 22) * 6.283, r = 90 + (i % 4) * 34; return `<i style="--x:${(Math.cos(a) * r * 1.15).toFixed(0)}px;--y:${(Math.sin(a) * r).toFixed(0)}px;--r:${i * 67}deg;background:${C[i % 6]}"></i>`; }).join('')}</div>`;
+      again($('show'), 'won'); again($('gpurse'), 'pop'); clearTimeout(buyT); buyT = setTimeout(() => { $('yay').innerHTML = ''; }, 2400); },
+    broke(short) { const b = $('show').querySelector('.btn.no'); if (b) again(b, 'shake'); again($('gpurse'), 'shake'); $('yay').innerHTML = `<div class="oops">${esc(fill(pick(COPY.LINES.broke), { n: fmt(short) }))}</div>`; clearTimeout(buyT); buyT = setTimeout(() => { $('yay').innerHTML = ''; }, 1900); },
     // won or lost. o = sim.over (lost) or null, r = meta.finish()
     wasted(t) { $('big').innerHTML = `<div class="wst">${esc(t)}</div>`; },
     result(o, r, sim, { title, sub, practice, signals, fails = 0 }) {
-      const t = o && (o.cause === 'empty' ? { name: 'No energy', zh: '没力', tell: 'Energy keeps dropping. See yellow food sign, go left lane to eat.' } : HABIT[o.habit] || HABIT.block), c = DEST[r.dest] || {};
-      wrap('res', `${r.won ? `<p class="stamp">${esc(practice ? UI.practise : UI.arrived)}</p>` : `<p class="stamp bad">${esc(practice ? UI.practise : UI.failed)}</p>`}<h2>${esc(title)}</h2>${sub ? `<p class="mid">${esc(sub)}</p>` : ''}
-      ${practice ? '' : `<div class="trip"><b><i style="transform:scaleX(${(r.progress).toFixed(3)})"></i></b><div><span>${esc(STAGE.bridge.en)}</span><span>${esc(c.name || r.dest)}</span></div></div>`}
+      const t = o && (o.cause === 'empty' ? { name: UI.noEnergy, zh: '没力', tell: UI.noEnergyTell } : HABIT[o.habit] || HABIT.block), c = DEST[r.dest] || {}, $c = practice ? null : r.coins, nc = r.nextCar || (r.nextGoal?.kind === 'car' && r.nextGoal.unit === 'coins' ? r.nextGoal : null), price = nc && (nc.price || SHOP.find((k) => k.id === nc.id)?.price || 1), car = nc && (CARS[nc.id]?.name || nc.id);
+      const was = $c && nc ? Math.max(0, Math.min(1, ($c.purse - $c.total) / price)) : 0, now = nc ? Math.max(0, Math.min(1, (price - nc.left) / price)) : 0;
+      wrap('res', `<div class="hd"><p class="stamp ${r.won ? '' : 'bad'}">${esc(practice ? UI.practise : r.won ? UI.arrived : UI.failed)}</p><h2>${esc(title)}</h2>${sub ? `<p class="mid">${esc(sub)}</p>` : ''}</div><div class="scroll">
+      ${practice || r.won ? '' : `<div class="trip"><b><i style="transform:scaleX(${(r.progress).toFixed(3)})"></i></b><div><span>${esc(STAGE.bridge.en)}</span><span>${esc(c.name || r.dest)}</span></div></div>`}
       ${t ? `<div class="why"><b>${esc(t.name)}</b> ${esc(t.zh)}<br>${esc(t.tell)}</div>` : ''}
-      <div class="stats"><div><b>${clock(sim.time)}</b>${esc(UI.time)}</div><div><b>${sim.reads}</b>${esc(UI.reads)}</div><div><b>${signals}</b>${esc(UI.signals)}</div></div>
-      ${(r.meals || []).length ? `<div class="ate">${r.meals.map((k) => `<div>${dish(k.food)}<p><b>${esc(k.place)}</b>${esc(k.where || '')}</p></div>`).join('')}</div>` : ''}${r.opened ? `<p class="done">${esc(T('opened', 'New place open:'))} ${esc(placeName(r.opened))}</p>` : ''}${(r.unlocked || []).map((k) => `<p class="done">${esc(UI.unlocked)} ${esc(CARS[k]?.name || k)}</p>`).join('')}${r.newBest ? `<p class="done">${esc(UI.newBest)}</p>` : ''}
+      ${$c ? `<div class="cash"><div class="sum">${COIN}<b id="rsum" aria-label="${fmt($c.total)} ${esc(UI.coins)}">0</b></div><div class="prt"><span>${esc(UI.picked)} <b id="rp">0</b></span><span>${esc(UI.bonus)} <b id="rb">+0</b></span></div><div class="have"><span>${esc(UI.purse)}</span><b id="rpurse">0</b></div>
+        ${nc ? `<${nc.left ? 'div' : 'button data-a="garage"'} class="nx"><span>${esc(nc.left ? fill(UI.moreFor, { n: fmt(nc.left), car }) : fill(UI.canBuy, { car }))}</span>${nc.left ? '' : svg('next')}<b><i id="rbar" style="transform:scaleX(${was.toFixed(3)})"></i></b></${nc.left ? 'div' : 'button'}>` : `<p class="nx"><span>${esc(UI.allCars)}</span></p>`}</div>` : ''}
+      ${(r.meals || []).length ? `<div class="ate">${r.meals.map((k) => `<div>${dish(k.food)}<p><b>${esc(FOOD.FOODS[k.food]?.name || k.place)}</b>${esc(k.place)}</p></div>`).join('')}</div>` : ''}${r.opened ? `<p class="done">${esc(T('opened', 'New place open:'))} ${esc(placeName(r.opened))}</p>` : ''}${r.newBest ? `<p class="done">${esc(UI.newBest)}</p>` : ''}
+      <div class="stats"><div><b>${clock(sim.time)}</b>${esc(UI.time)}</div><div><b>${sim.reads}</b>${esc(UI.reads)}</div><div><b>${signals}</b>${esc(UI.signals)}</div></div></div>
       <div class="acts">${o && !practice && o.habit && o.cause !== 'empty' && fails > 2 ? `<button class="btn alt wide" data-a="practise" data-v="${esc(o.habit)}">Practise this one</button>` : ''}${practice && r.won ? `<button class="btn alt" data-a="menu">${esc(UI.menu)}</button><button class="btn" data-a="again">${esc(UI.again)}</button>` : r.won ? `<button class="btn alt" data-a="again">${esc(T('replay', 'Drive again'))}</button><button class="btn" data-a="tomap">${esc(UI.next)}</button>` : `<button class="btn alt" data-a="${practice ? 'menu' : 'tomap'}">${esc(practice ? UI.menu : T('map', 'Map'))}</button><button class="btn" data-a="again">${esc(UI.again)}</button>`}</div>`);
+      if (!$c) return;
+      const A = Math.min(7, $c.picked), B = Math.min(12 - A, 5, $c.bonus), n = A + B, el = (id) => $(id); // picked first, then the bonus on top
+      const put = (i) => { const p = !A ? $c.picked : Math.round($c.picked * Math.min(1, i / A)), b = !B ? $c.bonus : Math.round($c.bonus * Math.max(0, (i - A) / B)); el('rp').textContent = fmt(p); el('rb').textContent = `+${fmt(b)}`; el('rsum').textContent = fmt(p + b); el('rpurse').textContent = fmt($c.purse - $c.total + p + b); if (el('rbar')) bar(el('rbar'), was + (now - was) * ((p + b) / Math.max(1, $c.total))); };
+      if (calm.matches || !n) return put(n); put(0); let i = -4; // a short breath before it starts
+      counting = setInterval(() => { if (++i < 1) return; put(i); again(el('rsum').parentNode, 'pop'); on('count', i); if (i >= n) clearInterval(counting); }, 85);
     },
   };
   return api;

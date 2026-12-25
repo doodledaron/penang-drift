@@ -19,7 +19,7 @@ const FIGHT_R = ['A5.1 A5.1 E5.2 A5.1 A5.1 E5.2 G5.2 E5.2 D5.2 C5.2|F5.1 F5.1 C5
 const TIPSY = ['A4.2 ~D5.6 F5.2 E5.2 D5.4|~A#4.10 -.2 A4.2 G4.2|G4.2 ~C5.6 E5.2 D5.2 C5.4|~A4.12 -.4|D5.2 ~F5.6 G5.2 F5.2 D5.4|~D5.4 A#4.4 ~G4.6 -.2|A4.4 C#5.4 E5.4 ~G5.4|~E5.10 -.6', 'Dm|Gm|C|F|A#|Gm|A|A'];
 const TIPSY_C = ['~A5.6 G5.2 F5.4 C5.4|~G5.8 E5.6 -.2|F5.2 E5.2 D5.4 ~A5.8|~F5.12 -.4|A#5.4 A5.2 G5.2 ~G5.4 D5.4|~F5.6 E5.2 ~D5.8|E5.4 F5.2 E5.2 C#5.4 A4.4|~D5.12 -.4', 'F|C|Dm|A#|Gm|Dm|A|Dm'];
 
-// tr = key change in semitones, vib = vibrato depth in cents, lv = level, matched by measured loudness (test/audio.mjs --render prints it).
+// tr = key change in semitones, key = home note of its happy five-note scale before tr (0 = C; A minor shares C's notes, D minor F's), vib = vibrato depth in cents, lv = level, matched by measured loudness (test/audio.mjs --render prints it).
 export const TRACKS = {
   menu: { bpm: 139, lv: 1, bass: 'bounce', drum: 'party', arp: 2, parts: [ANTHEM, ANTHEM_V, ANTHEM, ANTHEM_C] },
   easy: { bpm: 145, lv: 1, tr: -3, bass: 'euro', drum: 'party', arp: 2, parts: [ANTHEM, ANTHEM_C, ANTHEM, ANTHEM_V] },
@@ -29,11 +29,12 @@ export const TRACKS = {
   mid: { bpm: 152, lv: 1, bass: 'bounce', drum: 'pop', arp: 2, parts: [FIGHT, FIGHT_L, FIGHT] },
   hard: { bpm: 169, lv: 1, tr: 2, bass: 'euro', drum: 'euro', arp: 1, parts: [FIGHT, FIGHT_L, FIGHT_R] },
   siao: { bpm: 194, lv: 1, tr: 3, bass: 'euro', drum: 'siao', arp: 1, parts: [FIGHT_R, FIGHT, FIGHT_R, FIGHT_L] },
-  over: { bpm: 79, lv: 1, vib: 36, bass: 'slow', drum: 'slow', arp: 2, parts: [TIPSY, TIPSY_C] },
+  over: { bpm: 79, lv: 1, key: 5, vib: 36, bass: 'slow', drum: 'slow', arp: 2, parts: [TIPSY, TIPSY_C] },
 };
 import { speak, VISIT } from './voice.js';
 export const SOUNDS = ['horn', 'move', 'coin', 'kopi', 'tri', 'read', 'bump', 'crash', 'gostan', 'rev', 'beep', 'blink', 'stage', 'click', 'newbest', 'caught', 'motor', 'screech', 'eat', 'low', 'turbo', 'superhorn', 'door', 'win', 'signal', 'oi', 'wasted',
-  'crash_light', 'crash_side', 'crash_full', 'door_open', 'seatbelt', 'engine_start', 'wok', 'cup', 'cheer', 'map_pick', 'unlock', 'page', 'rough', 'stall_in', 'stall_eat', 'stall_go'];
+  'crash_light', 'crash_side', 'crash_full', 'door_open', 'seatbelt', 'engine_start', 'wok', 'cup', 'cheer', 'map_pick', 'unlock', 'page', 'rough', 'stall_in', 'stall_eat', 'stall_go',
+  'coin_big', 'rush', 'rush_end', 'hungry', 'skipped', 'buy', 'broke', 'count'];
 export const TIMES = ['morning', 'noon', 'evening', 'night'];
 export const ZONES = ['armenian', 'pantai', 'weld', 'bridge', 'penang', 'chulia', 'gurney', 'airitam'];
 
@@ -83,10 +84,10 @@ const AHEAD = 0.12, TICK = 25, CAP = 22;
 // `test` = { ctx, manual } lets the checks inject a fake or offline context and drive the clock.
 export function createAudio(test = {}) {
   let ctx = test.ctx || null, ready = false, wanted = null, cur = null, timer = 0, inten = 0.4, hidden = false;
-  let master, sfx, dst, duck, tone, echo, noiseBuf, pulse, amb = null, zone = null, eng = null, engAt = -1, engV = -1;
+  let master, sfx, dst, duck, tone, echo, noiseBuf, pulse, chime, amb = null, zone = null, eng = null, engAt = -1, engV = -1;
   let street, sky = null, tod = null, road = null, roadAt = 0, worldAt = -9, trafficAt = -9;
   let hush, sirenOn = false, sir = null;
-  let coinN = 0, coinT = -9;
+  let coinN = 0, coinT = -9, loudT = -9, rushOn = false, gut = null, gutAt = -9;
   const last = {}, voices = [], songs = {};
   const now = () => ctx.currentTime;
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
@@ -104,11 +105,12 @@ export function createAudio(test = {}) {
     src.start(...o); src.stop(end);
   }
   // One effect tone: attack a, optional hold, then exponential fall over d. f may glide to f2, vib wobbles in cents.
-  function beep({ w = 'square', f, f2, t = 0, d = 0.15, v = 0.2, a = 0.004, hold = 0, lp = 0, vib = 0 }) {
+  function beep({ w = 'square', f, f2, hop, t = 0, d = 0.15, v = 0.2, a = 0.004, hold = 0, lp = 0, vib = 0 }) {
     const t0 = now() + t, o = ctx.createOscillator(), g = ctx.createGain(), chain = [g], len = Math.max(d, a + hold + 0.02);
     if (typeof w === 'string') o.type = w; else o.setPeriodicWave(w);
     o.frequency.setValueAtTime(f, t0);
     if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + d);
+    if (hop) o.frequency.setValueAtTime(hop, t0 + 0.035); // two notes from one voice
     if (vib) { o.detune.setValueAtTime(0, t0); for (let i = 1; i * 0.03 < d; i++) o.detune.linearRampToValueAtTime((i % 2 ? vib : -vib) * (1 - (i * 0.03) / d), t0 + i * 0.03); }
     g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + a);
     if (hold) g.gain.setValueAtTime(v, t0 + a + hold);
@@ -171,6 +173,7 @@ export function createAudio(test = {}) {
       const k = (q / T.arp) % 4, idx = pass % 2 ? 3 - k : k;
       mnote(P, t, sp * T.arp * 0.7, 60 + (idx === 3 ? ch.t[0] + 12 : ch.t[idx]), 0.055, 'square', P.arp, { rel: 0.3 });
     }
+    if (rushOn && q % 2 === 0) mnote(P, t, sp * 1.7, 84 + ch.t[[0, 1, 2, 1][(q / 2) % 4]] - (ch.t[0] > 6 ? 12 : 0), 0.06, 'triangle', P.glow, { rel: 0.3 }); // coin rush: a bright layer on top
     const D = DRUM[T.drum], fill = b % 8 === 7 && q >= 12, room = liveAt(t) < CAP - 7;
     if (D.k[q] === 'x') thump(t, 0.42, 190, 52, 0.15, P.drum);
     if ((D.s[q] === 'x' || fill) && room) hiss({ at: t, d: 0.12, v: fill ? 0.12 + 0.03 * (q - 12) : T.drum === 'slow' ? 0.12 : 0.22, f: fill ? 2600 - 350 * (q - 12) : 1900, q: 0.7, out: P.drum });
@@ -179,10 +182,11 @@ export function createAudio(test = {}) {
       if (D.w[q] === 'x') thump(t, 0.13, q % 8 < 4 ? 1080 : 860, q % 8 < 4 ? 1000 : 800, 0.05, P.hat);
     }
   }
+  const pace = (T) => 15 / T.bpm / (rushOn ? 1.04 : 1);
   function start(name) {
-    const T = songs[name] || (songs[name] = compile(name)), P = { T, sp: 15 / T.bpm, s: 0, next: now() + 0.06 }, L = layers(inten);
+    const T = songs[name] || (songs[name] = compile(name)), P = { T, sp: pace(T), s: 0, next: now() + 0.06 }, L = layers(inten);
     P.bus = gain(0, tone); P.bus.gain.setTargetAtTime(T.lv, now(), 0.05);
-    for (const k of ['lead', 'harm', 'bass', 'arp', 'drum', 'hat']) P[k] = gain(L[k] ?? 1, P.bus);
+    for (const k of ['lead', 'harm', 'bass', 'arp', 'drum', 'hat', 'glow']) P[k] = gain(L[k] ?? 1, P.bus);
     P.lead.connect(echo);
     P.lfo = ctx.createOscillator(); P.lfo.frequency.value = 5.6; P.lfo.start(now());
     return P;
@@ -191,12 +195,13 @@ export function createAudio(test = {}) {
     const t = now();
     P.bus.gain.cancelScheduledValues(t); P.bus.gain.setTargetAtTime(0, t, 0.13);
     P.lead.gain.setTargetAtTime(0, t, 0.13); // the echo send bypasses the bus
-    P.lfo.onended = () => { for (const n of [P.lfo, P.bus, P.lead, P.harm, P.bass, P.arp, P.drum, P.hat]) n.disconnect(); };
+    P.lfo.onended = () => { for (const n of [P.lfo, P.bus, P.lead, P.harm, P.bass, P.arp, P.drum, P.hat, P.glow]) n.disconnect(); };
     P.lfo.stop(t + 0.8);
   }
   function pump(until) {
     for (const A of [amb, sky]) if (A && now() >= A.next) { if (!api.muted) spot(A); A.next = now() + A.Z.every[0] + Math.random() * A.Z.every[1]; }
     if (road && now() - roadAt > 0.7) roadOff(); // main.js stopped calling (pause, menu): let the street go quiet
+    if (gut) { if (now() - gutAt > 0.7) gutOff(); else while (gut.next < until) growl(gut); }
     if (!cur) return;
     if (cur.next < now() - 0.02) cur.next = now() + 0.03; // came back from a stall: carry on, don't burst
     while (cur.next < until) {
@@ -206,7 +211,7 @@ export function createAudio(test = {}) {
   }
   function loop() {
     timer = 0;
-    if (!(cur || amb || sky || road) || hidden) return;
+    if (!(cur || amb || sky || road || gut) || hidden) return;
     if (ctx.state === 'running') pump(now() + AHEAD);
     timer = setTimeout(loop, TICK);
   }
@@ -232,6 +237,19 @@ export function createAudio(test = {}) {
       const s = sir; sir = null; s.g.gain.cancelScheduledValues(t); s.g.gain.setTargetAtTime(0, t, 0.12);
       s.o.onended = () => { for (const n of [s.o, s.l, s.k, s.f, s.g]) n.disconnect(); }; s.l.stop(t + 0.9); s.o.stop(t + 0.9);
     }
+  }
+
+  // ---- hunger ---------------------------------------------------------------
+  // A soft double thump that comes faster and louder as the tank empties, with a stomach growl every fourth one.
+  function growl(G) {
+    const l = G.lv, t = Math.max(0.02, G.next - now()), old = dst; if (G.next < now()) G.next = now() + 0.02;
+    dst = G.g; beep({ w: 'triangle', f: 150, f2: 78, t, d: 0.13, v: 0.4, a: 0.006 }); beep({ w: 'triangle', f: 128, f2: 68, t: t + 0.17, d: 0.15, v: 0.28, a: 0.006 });
+    if (G.n++ % 4 === 1) { dst = G.am; beep({ w: 'sawtooth', f: 118, f2: 74, t: t + 0.3, d: 0.42, hold: 0.2, v: 0.3, a: 0.07, lp: 620, vib: 190 }); }
+    dst = old; G.next += 1.15 - 0.5 * l;
+  }
+  function gutOff() { // the flutter oscillator ends last and unplugs everything
+    const G = gut; if (!G) return; const t = now(); gut = null;
+    G.g.gain.cancelScheduledValues(t); G.g.gain.setTargetAtTime(0, t, 0.05); G.o.onended = () => { for (const n of [G.o, G.k, G.am, G.g]) n.disconnect(); }; G.o.stop(t + 0.9);
   }
 
   // ---- street bed ---------------------------------------------------------
@@ -351,6 +369,7 @@ export function createAudio(test = {}) {
     const N = 24, re = new Float32Array(N), im = new Float32Array(N); // 25% pulse, softened at the top
     for (let k = 1; k < N; k++) re[k] = (2 / (k * Math.PI)) * Math.sin(k * Math.PI * 0.25) * (1 - k / (N + 6));
     pulse = ctx.createPeriodicWave(re, im);
+    chime = ctx.createPeriodicWave(new Float32Array(5), new Float32Array([0, 1, 0.3, 0.05, 0.1])); // coin: round, a little glassy
   }
   const wake = () => { if (ctx && !hidden && ctx.state !== 'running' && ctx.state !== 'closed' && ctx.resume) try { const p = ctx.resume(); if (p && p.then) p.then(kickLoop, () => {}); } catch { /* needs a tap */ } };
   function listen() {
@@ -367,7 +386,7 @@ export function createAudio(test = {}) {
 
   // ---- effects ------------------------------------------------------------
   // LV evens out loudness; opts.vol 0..1 and opts.pan -1..1 put a sound on another car.
-  const LV = { coin: 1.8, read: 1.8, move: 2.2, click: 2, screech: 2.4, bump: 1.4, blink: 1.4, tri: 1.2, gostan: 0.85, beep: 0.8, rev: 0.65, signal: 0.8, door: 1.3, low: 1.1, oi: 0.7, crash_light: 1.5, crash_side: 1.6, crash_full: 1.5, cheer: 1.3, page: 1.6, seatbelt: 1.3, map_pick: 0.9 };
+  const LV = { coin: 1, read: 1.8, move: 2.2, click: 2, screech: 2.4, bump: 1.4, blink: 1.4, tri: 1.2, gostan: 0.85, beep: 0.8, rev: 0.65, signal: 0.8, door: 1.3, low: 1.1, oi: 0.7, crash_light: 1.5, crash_side: 1.6, crash_full: 1.5, cheer: 1.3, page: 1.6, seatbelt: 1.3, map_pick: 0.9 };
   function routed(o, fn, to = sfx, lv = 1) {
     const vol = lv * (o.vol === undefined ? 1 : clamp01(o.vol)), pan = Math.max(-1, Math.min(1, +o.pan || 0));
     if (vol === 1 && !pan && to === sfx) { fn(o); return; }
@@ -376,6 +395,9 @@ export function createAudio(test = {}) {
     dst = g; try { fn(o); } finally { dst = sfx; }
   }
   const CLEAR = ['horn', 'superhorn', 'oi', 'wasted', 'crash', 'crash_side', 'crash_full', 'caught'];
+  // Step i of the five-note scale of the tune that is playing, counted up from lo. All coin and money sounds use it, so they never clash.
+  const inKey = (i, lo = 69) => { const T = cur && cur.T, k = T ? (T.key || 0) + (T.tr || 0) : 0; for (let m = lo; ; m++) if (PENTA.includes((m - k + 120) % 12) && i-- <= 0) return m; };
+  const ping = (m, o) => beep({ w: chime, f: hz(m), d: 0.17, v: 0.2, a: 0.002, ...o });
   const seq = (ns, gap, o) => ns.forEach((m, i) => beep({ w: pulse, f: hz(m), t: i * gap, d: 0.16, v: 0.2, ...o }));
   const glass = (t0, n) => { for (let i = 0; i < n; i++) beep({ w: 'sine', f: 2900 + ((i * 1370) % 3100), t: t0 + i * 0.047 + (i % 3) * 0.02, d: 0.11, v: 0.085, a: 0.001 }); };
   const clang = (t, f, v) => { beep({ f, t, d: 0.14, v, lp: 4200 }); beep({ f: f * 1.47, t, d: 0.1, v: v * 0.6, lp: 4200 }); };
@@ -451,10 +473,35 @@ export function createAudio(test = {}) {
     },
     beep(o) { beep({ f: 988 * (o.pitch || 1), d: 0.16, hold: 0.11, v: 0.1, lp: 2300 }); }, // another car's reverse alarm, repeated by main.js
     move() { hiss({ d: 0.13, v: 0.17, a: 0.03, f: 700, f2: 2400, q: 1.4 }); beep({ w: 'triangle', f: 300, f2: 470, d: 0.09, v: 0.09 }); },
-    coin() {
-      const t = now(); coinN = t - coinT < 0.9 ? Math.min(coinN + 1, 10) : 0; coinT = t;
-      const m = 76 + penta(coinN); beep({ f: hz(m), d: 0.07, v: 0.1 }); beep({ f: hz(m + 5), t: 0.055, d: 0.22, v: 0.12 });
+    coin(o) { // one voice, two notes: a quick step up. Climbs 12 steps with row, then rocks near the top
+      const t = now(), gap = t - coinT; coinN = o.row > 0 ? Math.floor(o.row) : gap < 0.9 ? coinN + 1 : 1; coinT = t;
+      const i = coinN <= 12 ? coinN - 1 : [9, 10, 11, 10][(coinN - 13) % 4], w = 1 + (Math.random() - 0.5) * 0.006;
+      const v = (0.25 - 0.005 * i) * (0.9 + Math.random() * 0.2) * (gap < 0.12 ? 0.75 : 1) * (t - loudT < 0.6 ? 0.6 : 1); // low notes a touch stronger, softer in a dense trail, and behind a horn or a crash
+      ping(inKey(i), { f: hz(inKey(i)) * w, hop: hz(inKey(i + 1)) * w, v, d: 0.15 + Math.random() * 0.04 });
     },
+    coin_big() { [4, 6, 8].forEach((i, n) => ping(inKey(i), { t: n * 0.06, d: n === 2 ? 0.42 : 0.14, v: 0.15 })); ping(inKey(10), { t: 0.18, d: 0.36, v: 0.08 }); hiss({ t: 0.1, d: 0.16, v: 0.05, type: 'highpass', f: 6500 }); },
+    rush() { // everything lifts: a run up the scale, a whoosh and an open chord
+      duckTo(0.5, 0.5); for (let i = 0; i < 7; i++) beep({ w: pulse, f: hz(inKey(i, 64)), t: i * 0.055, d: 0.12, v: 0.13 }); hiss({ d: 0.45, v: 0.18, a: 0.32, f: 700, f2: 5200, q: 1.1 });
+      for (const [i, v] of [[5, 0.09], [7, 0.13], [10, 0.09]]) beep({ w: pulse, f: hz(inKey(i, 64)), t: 0.4, d: 0.55, hold: 0.2, v, vib: 20 }); ping(inKey(10), { t: 0.5, d: 0.4, v: 0.1 });
+    },
+    rush_end() { [7, 5, 3].forEach((i, n) => ping(inKey(i, 64), { t: n * 0.11, d: 0.28, v: 0.13 - n * 0.02, a: 0.012 })); },
+    hungry() { // stomach growl, then a spoon knocks on an empty bowl: eat lah
+      duckTo(0.5, 0.8); beep({ w: 'sawtooth', f: 105, f2: 165, d: 0.26, hold: 0.12, v: 0.19, a: 0.05, lp: 800, vib: 230 }); beep({ w: 'sawtooth', f: 160, f2: 82, t: 0.22, d: 0.4, hold: 0.12, v: 0.19, a: 0.04, lp: 700, vib: 230 });
+      for (const t of [0.5, 0.64, 0.78]) { ping(0, { f: 1180, t, d: 0.13, v: 0.17, a: 0.001 }); beep({ w: 'sine', f: 3150, t, d: 0.07, v: 0.05, a: 0.001 }); }
+    },
+    skipped() { // a sung "ai-yo": one buzz through two moving mouth shapes, sinking at the end
+      duckTo(0.6, 0.5); const t = now(), o = ctx.createOscillator(), m = gain(0, dst), chain = [m]; o.type = 'sawtooth';
+      for (const [x, f] of [[0, 250], [0.16, 325], [0.3, 290], [0.78, 165]]) if (x) o.frequency.exponentialRampToValueAtTime(f, t + x); else o.frequency.setValueAtTime(f, t);
+      for (const [a, b, c, v] of [[800, 330, 480, 2.1], [1250, 2200, 850, 1.4]]) { const f = ctx.createBiquadFilter(), g = gain(v, m); f.type = 'bandpass'; f.Q.value = 5; f.frequency.setValueAtTime(a, t); f.frequency.setValueAtTime(a, t + 0.1); f.frequency.exponentialRampToValueAtTime(b, t + 0.25); f.frequency.exponentialRampToValueAtTime(c, t + 0.4); o.connect(f); f.connect(g); chain.push(f, g); }
+      m.gain.setValueAtTime(0, t); m.gain.linearRampToValueAtTime(0.21, t + 0.03); m.gain.linearRampToValueAtTime(0.14, t + 0.27); m.gain.linearRampToValueAtTime(0.21, t + 0.36); m.gain.setValueAtTime(0.21, t + 0.5); m.gain.exponentialRampToValueAtTime(0.0008, t + 0.8); run(o, t, t + 0.82, chain);
+    },
+    buy() { // coins pour on the counter, a proud call, and your new car says hello
+      duckTo(0.25, 1.4); for (let i = 0; i < 9; i++) ping(inKey(9 - (i * 4) % 7), { t: i * 0.048 + (i % 3) * 0.008, d: 0.09, v: 0.12 });
+      [[0, 0.44], [2, 0.55], [3, 0.66]].forEach(([i, t]) => beep({ w: pulse, f: hz(inKey(i, 67)), t, d: 0.11, v: 0.17 })); for (const [i, v] of [[5, 0.17], [3, 0.08], [2, 0.08]]) beep({ w: pulse, f: hz(inKey(i, 67)), t: 0.78, d: 0.6, hold: 0.28, v, vib: 24 });
+      for (const [t, d] of [[1.08, 0.08], [1.21, 0.2]]) for (const f of [415, 523]) beep({ w: pulse, f, t, d: d + 0.03, hold: d - 0.02, v: 0.12, lp: 3000 });
+    },
+    broke() { for (const [m, t] of [[59, 0], [54, 0.15]]) { beep({ w: 'triangle', f: hz(m), f2: hz(m - 1), t, d: 0.2, hold: 0.06, v: 0.14, a: 0.01 }); beep({ w: pulse, f: hz(m), t, d: 0.14, v: 0.035, a: 0.01, lp: 900 }); } },
+    count(o) { ping(inKey(Math.max(0, Math.min(12, Math.floor(+o.step || 0)))), { d: 0.05, v: 0.16, a: 0.001 }); },
     kopi() { // slurp, cup back on the saucer, sparkle
       hiss({ d: 0.3, v: 0.3, a: 0.05, f: 500, f2: 2600, q: 5 }); beep({ w: 'sine', f: 240, f2: 720, d: 0.28, v: 0.13, a: 0.04, vib: 160 });
       beep({ w: 'sine', f: 2350, t: 0.31, d: 0.14, v: 0.12, a: 0.001 }); [84, 88, 91, 96].forEach((m, i) => beep({ w: 'triangle', f: hz(m), t: 0.36 + i * 0.055, d: 0.24, v: 0.16 }));
@@ -491,6 +538,7 @@ export function createAudio(test = {}) {
     },
   };
 
+  const DRIVE = ['easy', 'mid', 'hard', 'siao'];
   const api = {
     muted: false,
     unlock() { // call from a tap or key press; safe to call every time
@@ -507,9 +555,10 @@ export function createAudio(test = {}) {
       }
       wake(); kickLoop();
     },
-    setMuted(b) { api.muted = !!b; if (ready) master.gain.setTargetAtTime(api.muted ? 0 : 1, now(), 0.02); },
+    setMuted(b) { api.muted = !!b; if (api.muted) gutOff(); if (ready) master.gain.setTargetAtTime(api.muted ? 0 : 1, now(), 0.02); },
     music(name) {
       const n = Object.keys(TRACKS).includes(name) ? name : null;
+      if (!DRIVE.includes(n)) { api.rush(false); gutOff(); } // menu, map or trip over: nobody is hungry or rich any more
       if (n === wanted) return;
       wanted = n; route();
     },
@@ -553,6 +602,17 @@ export function createAudio(test = {}) {
     // A speech bubble opened: music and street step back for a moment.
     talk() { if (ready && !api.muted) { duckTo(0.72, 0.9); duckTo(0.75, 0.9, street); } },
     siren(on) { sirenOn = !!on; siren(); }, // police arriving: fades in, music drops back; safe to call every frame
+    // Every frame while driving: 0 = fine, 1 = nearly empty. Stops by itself 0.7 s after the calls stop, and on mute or a menu tune.
+    hungry(level) {
+      const l = clamp01(level); if (!ready || api.muted || hidden) return;
+      if (l < 0.01) { gutOff(); return; }
+      const t = gutAt = now();
+      if (!gut) { const g = gain(0, master), am = gain(0.6, g), o = ctx.createOscillator(), k = gain(0.4, am.gain); o.frequency.value = 13; o.connect(k); o.start(t); gut = { g, am, o, k, lv: -1, n: 0, next: t + 0.05 }; kickLoop(); }
+      if (Math.abs(l - gut.lv) > 0.02) { gut.lv = l; gut.g.gain.setTargetAtTime(0.18 + 0.42 * l, t, 0.2); }
+    },
+    rush(on) { // double coins: the tune runs 4% faster with a bright layer on top; safe to call every frame
+      if (rushOn === !!on) return; rushOn = !!on; if (cur) cur.sp = pace(cur.T);
+    },
     has: (name) => SOUNDS.includes(name),
     warmTalk() { const l = VISIT.flatMap((v) => [...v.in, ...v.eat, ...v.go]); let i = 0; const go = () => { if (ready && i < l.length) { line(l[i][0], l[i][1]); i++; setTimeout(go, 120); } }; setTimeout(go, 300); }, // a few ms each, spread out, so nothing stutters at the stall
     // Very quiet street bed for a zone, or null to stop. Cross-fades, same zone twice is a no-op.
@@ -597,7 +657,7 @@ export function createAudio(test = {}) {
       if (last[name] !== undefined && t - last[name] < 0.045) return; // same sound twice in one frame
       if (liveAt(t) >= CAP && !name.startsWith('crash') && !['crash', 'caught', 'horn', 'superhorn', 'wasted', 'oi'].includes(name)) return;
       last[name] = t;
-      if (CLEAR.includes(name)) duckTo(0.3, 0.55, street); // nothing on the street may cover these
+      if (CLEAR.includes(name)) { loudT = t; duckTo(0.3, 0.55, street); } // nothing on the street may cover these
       const o = opts || {}; routed(name === 'move' && o.dir && o.pan === undefined ? { ...o, pan: o.dir * 0.4 } : o, FX[name], sfx, LV[name]);
     },
   };

@@ -56,6 +56,16 @@ No religious calls or chants are imitated. The morning bed has one plain, distan
 - iPhone: the ring/silent switch may mute game sound. We leave that alone on purpose.
 - Checks: `node test/audio.mjs`, or add `--render` to measure peak and loudness in Chrome.
 
+## Coins, hunger and buying
+All synthesised like the rest: no coin, stomach or voice recordings.
+- `play('coin', { row })`: a two-note ping from one voice. Row 1 to 12 climbs the five-note scale of the tune that is playing (about 520 to 2350 Hz), then rocks between the top notes. Pitch and level vary a little. Coins closer than 45 ms share one ping; a dense trail and a recent horn or crash make it softer. Without `row` it counts by itself.
+- `coin_big`, `rush`, `rush_end`, `hungry` (stomach growl, then a spoon on an empty bowl), `skipped` (a sung "aiyo"), `buy` (coins, fanfare, car horn, 1.5 s), `broke`, `count` (`{ step }` 0..12 rises).
+- `hungry(level)` every frame: 0 = off, 1 = nearly empty. A soft double thump from every 1.15 s to every 0.65 s, with a growl every fourth one. Stops on 0, on mute, on a menu, map or trip-over tune, and 0.7 s after the calls stop.
+- `rush(on)`: the tune runs 4% faster with a bright layer on top. Forgotten when a menu, map or trip-over tune starts.
+
+Measured in Chrome (loudest 100 ms, dB, from `--render`): coin about -19, coin trail -19 to -20, coin_big -19.6, player's horn -14.9, another car's horn -19.4, oi -15.0, crashes -11.6 to -15.6. A coin is 1 to 9 dB above each driving tune's loudest moment at the coin's own pitch. Hunger runs from -27 (0.2) to -19 (1). Highest peak in any render 0.905.
+Not checked: nobody has listened. Whether coins stay pleasant after hundreds, whether "aiyo" and the growl read as that, and whether the hunger thump is heard on small phone speakers all need a human ear.
+
 ## Stall talk
 - `stall_in`, `stall_eat`, `stall_go`: people speaking Penang Hokkien while you stop to eat. Three different visits take turns, with other tables further back. The music dips while they talk.
 - The voices are synthesised in `src/voice.js` (a buzzing source through four moving resonances, plus hiss for consonants). No recordings.
