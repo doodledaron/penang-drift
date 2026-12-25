@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder, bendy, canvasTex, hash, lifeT, paintMat } from './lib.js';
 import { motion, road, spring } from './motion.js';
-import { PART, addHead, addPerson, addDriver, makeOfficer, Walker, WALKERS, SKIN } from './characters.js';
+import { PART, addHead, addPerson, addDriver, makeOfficer, Walker, WALKERS, TRAVELLERS, SKIN } from './characters.js';
 import { DIM as HIT } from './sim.js';
 
 // Toy cars: soft hull, thin pillars, big clear windows and a big-headed driver. Every design is generic, no badges.
@@ -343,7 +343,7 @@ export class VehiclePool {
   get(n) { // called every frame, so doors, headlamps and people follow the sim here
     let v = this.live.get(n.id);
     if (!v) {
-      const who = n.model === 'person', kind = who ? Math.abs(Math.floor(n.mind ?? n.tint ?? 0)) % WALKERS : kindOf(n.model, n.role === 'double' && !n.variant ? ['', 'boot', 'empty'][Math.abs(n.tint || 0) % 3] : n.variant);
+      const who = n.model === 'person', kind = who ? (n.group ? WALKERS + (n.mind % TRAVELLERS) : Math.abs(Math.floor(n.mind ?? n.tint ?? 0)) % WALKERS) : kindOf(n.model, n.role === 'double' && !n.variant ? ['', 'boot', 'empty'][Math.abs(n.tint || 0) % 3] : n.variant);
       v = (this.free[n.model + kind] ||= []).pop() || (who ? Object.assign(new Walker(kind), { model: 'person', variant: kind }) : new Vehicle(n.model, kind)); v.visible = true; v.reset();
       if (!who) { v.paint(n.role === 'gas' ? 5 : n.tint); v.setSignal(0); v.setDoor(0); v.setHeadlamps(0); v.setHazard(n.role === 'double' || n.role === 'door'); } this.scene.add(v); this.live.set(n.id, v);
     }

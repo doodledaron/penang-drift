@@ -109,6 +109,12 @@ export const HABIT = {
     calls: ['Tan ah! Wa walk first!', 'Hand up already, you stop la!', 'My hand is the traffic light!', 'Zebra crossing? Too far la!', 'Slowly, slowly, laksa in hand!', 'Brek! Brek! Good boy.', '手举了,你要停!'],
     dead: ['The hand said stop. You said no.', 'Go behind them, never in front.', 'Swipe down is brek. Free of charge.'],
   },
+  stroll: { // not in the licence book: they are not drivers
+    name: 'Holiday Walkers', zh: '游客走马路',
+    tell: 'Yellow flag ahead: a tour group is walking on the road. Change lane.',
+    calls: [],
+    dead: ['See the flag, change the lane.', 'They came for laksa, not for you.', 'Whole road is a photo spot to them.'],
+  },
 };
 
 // you hit someone crossing: they sit up scolding, unhurt, and the police arrive. {name} works here too.
@@ -116,6 +122,8 @@ export const POLICE = {
   title: 'WASTED!',
   lines: ['The hand was up, {name}. The hand!', 'Trip cancelled. Now you walk also.', 'Not one scratch on them. Your ego, total loss.', 'Polis reach faster than you ever did.', 'Next time brek. It is the other pedal.', '人没事,你有事!'],
   officer: ['Tepi, tepi. Engine off.', 'Lesen mana? IC mana?', 'You never see the hand ah?', 'Brek got, why never use?', 'Havent reach gok? Now sure late.'],
+  walker: ['Excuse me! We are walking here!', 'My holiday! My new hat!', 'Is this the way to the mural?', 'Guide said follow the flag!', 'One star review for you!'],
+  walkerLines: ['Tourists also got feelings, {name}.', 'The flag was very yellow.', 'Three lanes, and you choose that one.', 'Not one scratch on them. Holiday continues.'],
   person: ['Oi! My hand was up!', 'My laksa! All on the road!', 'Wa ok! My selipar not ok!', 'Bak ciu tak stamp ah?!', 'Sit down first. Kek si lang!'],
 };
 

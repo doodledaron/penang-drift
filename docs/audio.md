@@ -1,6 +1,6 @@
 # Audio: music sources, rights and sounds
 
-All sound is synthesised in `src/audio.js`. No recordings, samples or lyrics are used.
+All sound is synthesised in `src/audio.js` and `src/voice.js`. No recordings, samples or lyrics are used.
 
 ## Songs that are not in the game
 一百萬, 爱拼才会赢 and 酒後的心聲 are in copyright. A chiptune version is still the same tune, so it needs permission. No part of them is in the game: no melody, hook, riff or lyric, and their scores were not looked up. The game uses **new tunes** in the same moods.
@@ -55,3 +55,9 @@ No religious calls or chants are imitated. The morning bed has one plain, distan
 - `music`, `ambience` and `setIntensity` work before `unlock()`. `play` before `unlock()` is dropped.
 - iPhone: the ring/silent switch may mute game sound. We leave that alone on purpose.
 - Checks: `node test/audio.mjs`, or add `--render` to measure peak and loudness in Chrome.
+
+## Stall talk
+- `stall_in`, `stall_eat`, `stall_go`: people speaking Penang Hokkien while you stop to eat. Three different visits take turns, with other tables further back. The music dips while they talk.
+- The voices are synthesised in `src/voice.js` (a buzzing source through four moving resonances, plus hiss for consonants). No recordings.
+- Words come from `docs/penang-lang.md`. The tones are our own best effort and have not been checked by a Penang Hokkien speaker.
+- `warmTalk()` prepares the lines a few milliseconds at a time at the start of a trip.

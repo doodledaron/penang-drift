@@ -228,7 +228,15 @@ const STREET = [
   { base: 'petite', skin: 'tan', hair: 'tudung', top: 'bajukurung', color: 'teal', bottom: 'skirt', extra: 'none' },
   { base: 'sturdy', skin: 'deep', hair: 'short', top: 'office', color: 'white', bottom: 'slacks', extra: 'lanyard' },
 ];
-export const WALKERS = STREET.length;
+// A tour group: the guide with a flag on her backpack, so you see them from far, and the people following it.
+const TOUR = [
+  { base: 'petite', skin: 'honey', hair: 'ponytail', top: 'polo', color: 'tomato', bottom: 'slacks', extra: 'backpack' },
+  { base: 'sturdy', skin: 'light', hair: 'strawhat', top: 'batik', color: 'teal', bottom: 'shorts', extra: 'camera' },
+  { base: 'slim', skin: 'deep', hair: 'strawhat', top: 'tee', color: 'yellow', bottom: 'shorts', extra: 'backpack' },
+  { base: 'round', skin: 'light', hair: 'short', top: 'singlet', color: 'pink', bottom: 'shorts', extra: 'backpack' },
+];
+export const WALKERS = STREET.length, TRAVELLERS = TOUR.length;
+const tourFlag = (t) => { t.cap(0.022, [0.1, 0.3, -0.3], [0.1, 1.95, -0.34], '#f3efe6', 6); t.rbox(0.56, 0.34, 0.03, 0.4, 1.76, -0.34, '#ffc93c', 0.012); t.rbox(0.56, 0.11, 0.036, 0.4, 1.76, -0.34, '#e8392b', 0.01); };
 const streetGeo = [];
 // "Stop": palm and fingers spread in the plane across the arm, so the open hand faces whatever the arm points at
 function palmGeo(skin) {
@@ -293,15 +301,15 @@ export function makeAvatar(look) {
   };
   return g;
 }
-const walkerGeo = (i) => (streetGeo[i] ||= rigGeo(wardrobe(STREET[i]), { extra: 'all' }));
+const walkerGeo = (i) => (streetGeo[i] ||= rigGeo(wardrobe(STREET[i] || TOUR[i - WALKERS]), { extra: 'all', dress: i === WALKERS ? tourFlag : undefined }));
 // Has the few members main.js uses on every vehicle (body, lights), so it lives in the same pool.
 export class Walker extends THREE.Group {
   constructor(look = 0) {
-    super(); const i = ((look % WALKERS) + WALKERS) % WALKERS, info = walkerGeo(i), { mesh, b } = rigUp(info); this.long = info.long; this.b = b; this.seed = i; this.body = new THREE.Group(); this.body.scale.setScalar(1.22); this.mesh = mesh; this.body.add(mesh); this.add(this.body, blob(0.56)); this.s = new Float64Array(2); this.reset(); this.pose({});
+    super(); const all = WALKERS + TRAVELLERS, i = ((look % all) + all) % all, info = walkerGeo(i), { mesh, b } = rigUp(info); this.long = info.long; this.b = b; this.seed = i; this.body = new THREE.Group(); this.body.scale.setScalar(1.22); this.mesh = mesh; this.body.add(mesh); this.add(this.body, blob(0.56)); this.s = new Float64Array(2); this.reset(); this.pose({});
   }
   reset() { this.g = -1; this.down = 0; this.was = 0; this.s.fill(0); }
   // dir -1 / 1 = the way they walk along x, walk = distance walked x 3.2, hand 0..1 = how far the stop hand is up, state 'wait' | 'go' | 'sit'. No dt = jump straight to the pose.
-  pose({ dir = 1, walk = 0, hand = 0, state = 'go' }, time = 0, dt) {
+  pose({ dir = 1, walk = 0, hand = 0, state = 'go', face }, time = 0, dt) {
     const b = this.b, [root, torso, head, armL, armR, legL, legR, palm, stars, cross] = b, d = dir < 0 ? -1 : 1, snap = dt === undefined, still = motion.calm ? 0.3 : 1; calmly(b); stars.scale.setScalar(TINY); cross.scale.setScalar(TINY); palm.scale.setScalar(TINY);
     if (state === 'sit') { // a startled hop back, down on the backside, one bounce, then indignation
       this.down = snap || motion.calm ? 9 : this.down + dt; const t = this.down, f = sat((t - 0.14) / 0.3), k = f * f * (3 - 2 * f), hit = t - 0.42, bump = swing(hit, 20, 6), up = t < 0.36 ? 4 * (t / 0.36) * (1 - t / 0.36) : 0, fling = smooth(t / 0.1) * (1 - smooth((t - 0.5) / 0.35)), fist = smooth((t - 0.95) / 0.3), wob = Math.exp(-Math.max(0, hit) * 1.6) * (hit > 0 ? 1 : 0);
@@ -311,7 +319,7 @@ export class Walker extends THREE.Group {
       head.rotation.set(0.05 + bump * 0.3 - 0.2 * fling, (-d * 0.3 + Math.sin(time * 5) * 0.16 * still) * fist, 0.06 + Math.sin(t * 9) * 0.1 * wob); const st = smooth((t - 0.5) / 0.25), cr = smooth((t - 0.9) / 0.15); stars.scale.setScalar(Math.max(TINY, st * (1 + swing(t - 0.6, 16, 7) * 0.3))); cross.scale.setScalar(Math.max(TINY, cr)); stars.rotation.y = time * 2.6 * still; stars.position.y = Math.sin(time * 4) * 0.03; blink(b, time, this.seed, 1 + 1.6 * fling); return;
     }
     this.down = 0; const go = state === 'go' && Math.abs(walk - this.was) > 1e-6, target = snap ? (state === 'go' ? 1 : 0) : go ? 1 : 0; this.was = walk; this.g = snap || this.g < 0 ? target : this.g + (target - this.g) * (1 - Math.exp(-dt * 11)); if (snap) { this.s[0] = smooth(hand); this.s[1] = 0; } else spring(this.s, 0, smooth(hand), 17, 0.48, dt);
-    const k = Math.max(0, this.s[0]), kk = Math.min(1, k), g = this.g; root.rotation.y = d * Math.PI / 2;
+    const k = Math.max(0, this.s[0]), kk = Math.min(1, k), g = this.g; root.rotation.y = face ?? d * Math.PI / 2;
     // body half turned, eyes straight on you
     gait(b, this.long, ((walk / 3.2) / (STEP(this.long) * 1.22 * this.scale.x)) * Math.PI, g, 1 - kk); if (g < 0.98) stand(b, time, this.seed, (1 - g) * (1 - kk * 0.8)); blink(b, time, this.seed, 1 + kk * 0.25);
     torso.rotation.y -= d * (Math.PI / 2 - 0.35) * k; head.rotation.x += 0.08 * k; head.rotation.y -= d * 0.35 * k; armL.rotation.x *= 1 - kk * 0.4;

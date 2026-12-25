@@ -14,7 +14,7 @@ try {
   const p = await b.newPage(); await p.setViewport({ width: w, height: h, deviceScaleFactor: w < 900 ? 2 : 1, isMobile: w < 900, hasTouch: w < 900 });
   p.on('console', (m) => { if (['error', 'warn'].includes(m.type())) { bad++; console.log(m.type(), m.text().slice(0, 600)); } }); p.on('pageerror', (e) => { bad++; console.log('pageerror', e.message, (e.stack || '').slice(0, 500)); });
   await p.evaluateOnNewDocument(() => { for (const k of ['error', 'unhandledrejection']) addEventListener(k, (e) => { window.__bad ||= String(e.message || e.reason?.message || k); }); }); await p.goto(pathToFileURL(resolve(a.html || 'dist/index.html')).href + '#dev'); await p.waitForFunction('window.__pd || window.__bad', { timeout: 20000 }); if (await p.evaluate(() => !window.__pd)) throw new Error('page failed to start: ' + await p.evaluate(() => window.__bad));
-  const info = await p.evaluate((o) => window.__pd.shot(o), a); await new Promise((r) => setTimeout(r, 350));
+  const info = await p.evaluate((o) => window.__pd.shot(o), a); await new Promise((r) => setTimeout(r, a.screen === 'menu' ? 2200 : 350));
   if (a.live) console.log('live', JSON.stringify(await p.evaluate((s) => window.__pd.live(s), +a.live)));
   if (a.out) await p.screenshot({ path: a.out }); console.log(JSON.stringify(info), bad ? `${bad} console problem(s)` : 'console clean');
 } finally { await b.close(); }

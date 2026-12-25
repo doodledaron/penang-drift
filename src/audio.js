@@ -31,8 +31,9 @@ export const TRACKS = {
   siao: { bpm: 194, lv: 1, tr: 3, bass: 'euro', drum: 'siao', arp: 1, parts: [FIGHT_R, FIGHT, FIGHT_R, FIGHT_L] },
   over: { bpm: 79, lv: 1, vib: 36, bass: 'slow', drum: 'slow', arp: 2, parts: [TIPSY, TIPSY_C] },
 };
+import { speak, VISIT } from './voice.js';
 export const SOUNDS = ['horn', 'move', 'coin', 'kopi', 'tri', 'read', 'bump', 'crash', 'gostan', 'rev', 'beep', 'blink', 'stage', 'click', 'newbest', 'caught', 'motor', 'screech', 'eat', 'low', 'turbo', 'superhorn', 'door', 'win', 'signal', 'oi', 'wasted',
-  'crash_light', 'crash_side', 'crash_full', 'door_open', 'seatbelt', 'engine_start', 'wok', 'cup', 'cheer', 'map_pick', 'unlock', 'page', 'rough'];
+  'crash_light', 'crash_side', 'crash_full', 'door_open', 'seatbelt', 'engine_start', 'wok', 'cup', 'cheer', 'map_pick', 'unlock', 'page', 'rough', 'stall_in', 'stall_eat', 'stall_go'];
 export const TIMES = ['morning', 'noon', 'evening', 'night'];
 export const ZONES = ['armenian', 'pantai', 'weld', 'bridge', 'penang', 'chulia', 'gurney', 'airitam'];
 
@@ -378,7 +379,21 @@ export function createAudio(test = {}) {
   const seq = (ns, gap, o) => ns.forEach((m, i) => beep({ w: pulse, f: hz(m), t: i * gap, d: 0.16, v: 0.2, ...o }));
   const glass = (t0, n) => { for (let i = 0; i < n; i++) beep({ w: 'sine', f: 2900 + ((i * 1370) % 3100), t: t0 + i * 0.047 + (i % 3) * 0.02, d: 0.11, v: 0.085, a: 0.001 }); };
   const clang = (t, f, v) => { beep({ f, t, d: 0.14, v, lp: 4200 }); beep({ f: f * 1.47, t, d: 0.1, v: v * 0.6, lp: 4200 }); };
+  // Stall talk (voice.js). Each line is worked out once and kept.
+  const said = new Map(); let visit = -1;
+  function line(k, who) { const id = k + who; if (!said.has(id)) { const w = speak(k, who), b = ctx.createBuffer(1, w.length, 16000); b.getChannelData(0).set?.(w.subarray(0, b.getChannelData(0).length)); said.set(id, { b, s: w.length / 16000 }); } return said.get(id); }
+  function chat(part) {
+    if (part === 'in' || visit < 0) visit = (visit + 1) % VISIT.length; let end = 0;
+    for (const [k, who, at, vol, pan] of VISIT[visit][part]) {
+      const { b, s } = line(k, who), t = now() + at, src = ctx.createBufferSource(), g = ctx.createGain(), chain = [g]; src.buffer = b; g.gain.value = vol * 0.5; src.connect(g); end = Math.max(end, at + s);
+      if (vol < 0.5) { const q = ctx.createBiquadFilter(); q.type = 'lowpass'; q.frequency.value = 1500; g.connect(q); chain.push(q); } // another table, across the shop
+      if (ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; chain[chain.length - 1].connect(p); chain.push(p); }
+      chain[chain.length - 1].connect(dst); run(src, t, t + s, chain);
+    }
+    duckTo(0.4, end); // the music steps back while people talk
+  }
   const FX = {
+    stall_in() { chat('in'); }, stall_eat() { chat('eat'); }, stall_go() { chat('go'); },
     crash_light() { duckTo(0.65, 0.3); beep({ w: 'triangle', f: 230, f2: 95, d: 0.16, v: 0.42 }); hiss({ d: 0.12, v: 0.32, f: 1500, f2: 600, q: 0.8 }); clang(0.03, 690, 0.05); glass(0.1, 2); },
     crash_side() { // door-to-door scrape
       duckTo(0.5, 0.6); beep({ w: 'triangle', f: 190, f2: 70, d: 0.22, v: 0.45 }); hiss({ t: 0.03, d: 0.5, v: 0.42, a: 0.04, f: 2100, f2: 950, q: 2.5 }); beep({ w: 'sawtooth', f: 610, f2: 380, t: 0.05, d: 0.42, v: 0.06, a: 0.03, lp: 2600, vib: 260 }); clang(0.12, 820, 0.06); clang(0.34, 640, 0.05);
@@ -539,6 +554,7 @@ export function createAudio(test = {}) {
     talk() { if (ready && !api.muted) { duckTo(0.72, 0.9); duckTo(0.75, 0.9, street); } },
     siren(on) { sirenOn = !!on; siren(); }, // police arriving: fades in, music drops back; safe to call every frame
     has: (name) => SOUNDS.includes(name),
+    warmTalk() { const l = VISIT.flatMap((v) => [...v.in, ...v.eat, ...v.go]); let i = 0; const go = () => { if (ready && i < l.length) { line(l[i][0], l[i][1]); i++; setTimeout(go, 120); } }; setTimeout(go, 300); }, // a few ms each, spread out, so nothing stutters at the stall
     // Very quiet street bed for a zone, or null to stop. Cross-fades, same zone twice is a no-op.
     ambience(z) {
       const n = ZONES.includes(z) ? z : null;

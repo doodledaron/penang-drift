@@ -95,7 +95,9 @@ function scenery() {
 function plaques() {
   const k = new SignGeo(); k.panel('toll', 0, 9.6, -TOLL + 4.8, 13); for (const [n, x] of [['tTag', -3.2], ['tKad', 0], ['tTag', 3.2], ['tKad', -8.9], ['tTag', 8.9]]) k.panel(n, x, 7.35, -TOLL + 4.7, 2.1);
   k.gantry('gWelcome', -RAMP - 40, 9.8); k.gantry('gIsland', -SHORE + 24);
-  for (const [n, w, y, s, z] of [['sp50', 1.5, 3.2, -1, 12], ['sp80', 1.5, 3.2, -1, RAMP + 12], ['moto', 1.4, 3.2, -1, RAMP + 84], ['jHorn', 2.3, 3.2, 1, RAMP + 70], ['awas', 1.5, 3.1, -1, P1 + 50], ['jKopi', 2.3, 3.2, 1, P2 - 40], ['jSlip', 1.6, 3.2, -1, P2 + 40], ['sp50', 1.5, 3.2, -1, LEN - 30]]) { k.bar(0.11, y, 0.11, s * 6.1, y / 2, -z, 1); k.panel(n, s * 6.25, y, -z + 0.12, w); }
+  for (const [n, w, y, s, z] of [['sp50', 1.5, 3.2, -1, 12], ['sp80', 1.5, 3.2, -1, RAMP + 12], ['moto', 1.4, 3.2, -1, RAMP + 84], ['jHorn', 2.3, 3.2, 1, RAMP + 70], ['awas', 1.5, 3.1, -1, P1 + 50], ['jKopi', 2.3, 3.2, 1, P2 - 40], ['jSlip', 1.6, 3.2, -1, P2 + 40], ['sp50', 1.5, 3.2, -1, LEN - 30],
+    // food on your mind all the way across: the kopi signs get closer together as the island does
+    ...[['jWind', -1, 0.12], ['jBridge', 1, 0.3], ['jSelfie', -1, 0.5], ['jLaksa', 1, 0.72], ['jCkt', 1, 0.9]].map(([n, s, q]) => [n, 2.6, 3.3, s, RAMP + 100 + (SHORE - RAMP - 130) * q])]) { k.bar(0.11, y, 0.11, s * 6.1, y / 2, -z, 1); k.panel(n, s * 6.25, y, -z + 0.12, w); }
   return k.build();
 }
 function lampGlow() { const k = new SignGeo(); for (let z = 16; z < LEN; z += 32) for (const s of [-1, 1]) { const x = s * 4.05, r = 1.15; k.quad([x - r, 8.7 - r, -z + 0.3], [x + r, 8.7 - r, -z + 0.3], [x + r, 8.7 + r, -z + 0.3], [x - r, 8.7 + r, -z + 0.3], [0, 0, 1, 1], 1, 1); } return k.build(); }

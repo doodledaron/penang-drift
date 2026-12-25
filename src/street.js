@@ -5,7 +5,7 @@ import { vehicleGeo, plane, softTex } from './vehicles.js';
 import * as LEVELS from './levels.js';
 import { STAGE } from './copy.js';
 import { addPerson } from './characters.js';
-import { SignGeo, buildSigns, buildMarks, litMat, markGeo, signGeo, signMat, AWAY, HOTEL } from './signs.js';
+import { SignGeo, buildSigns, buildMarks, litMat, markGeo, signGeo, signMat, AWAY, HOTEL, PLATE, SIDE } from './signs.js';
 import { Bridge, ferry } from './bridge.js';
 import { Goal } from './places.js';
 import { streetAtlas } from './shops.js';
@@ -284,7 +284,7 @@ export class Street {
       if (j % 5 === 0) out.push('lamp'); else if (sign) out.push('#' + sign); else if (c !== 2 && q < 0.45) out.push('fisher'); return out;
     }
     if (j === 0 && !(s < 0 && [1, 2].some((q) => this.stops.taken(k + q)))) {
-      out.push('junction'); if (st.into < W || q < 0.45) out.push('n:' + z);
+      out.push('junction'); { const side = SIDE[z]; out.push('n:' + (s < 0 && st.into >= W && side ? side[mod(block, side.length)] : z)); } // left: the side road's own plate. Right: the road you are on
       if (z === 'pantai' && s > 0 && last && this.goal.id !== 'clocktower') out.push('clock'); else if (z === 'chulia' && s > 0 && block % 3 === 1) { if (this.time === 'evening' || this.time === 'night') out.push('getai'); } else if ((z === 'weld' || z === 'penang' || z === 'chulia') && q > 0.5) out.push('durian'); else if (z === 'penang' && q < 0.4) out.push('chingay');
       return out;
     }
@@ -304,7 +304,7 @@ export class Street {
     const M = (g, m) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; return x; };
     const P = (fn, ry = 0) => M(this.#g(fn + s, () => { const b = new Builder(); PROP[fn](b, s); return b.build(); }), paintMat);
     const g = new THREE.Group(); const at = (o, x, z = 0, y = 0.17) => { o.position.set(x, y, z); g.add(o); return o; };
-    if (key.startsWith('n:')) at(M(new SignGeo().panel('n_' + key.slice(2), 0, 3.1, 0, 2.9).bar(0.12, 3.7, 0.1, 0, 1.85, -0.08, 1).build(), signMat), s * 6.1, -W * 1.4, 0);
+    if (key.startsWith('n:')) at(M(new SignGeo().street(key.slice(2)).build(), signMat), s * 6.1, -W * 1.4, 0);
     else if (key.startsWith('condo:')) { const n = key.slice(6), low = HOTEL.ferringhi.includes(n), H = low ? 15 : 30 + (n.length % 4) * 4, x = low ? 21 : 24, w = low ? 11 : 9; // hotel or tower set back from the road
       at(M(this.#g(key, () => { const b = new Builder(), c = ['#f3e6d4', '#e8d3c4', '#dfe5e6', '#f0dcc0'][n.length % 4]; b.box(w, H, 11, 0, H / 2, 0, c); for (let y = 2.4; y < H - 1; y += 2.6) { b.box(w + 0.5, 0.35, 11.6, 0, y, 0, '#fffaf0'); b.box(w - 0.8, 1.2, 0.12, 0, y + 1.3, 5.5, '#6b8ba3'); b.box(0.12, 1.2, 10, -w / 2 - 0.02, y + 1.3, 0, '#6b8ba3'); } b.box(w * 0.6, 1.8, 6, 0, H + 0.9, 0, '#d9d3ca'); return b.build(); }), paintMat), x, -2, 0); at(M(boxWindows(w, 11, H, n.length), winMat), x, -2, 0); at(M(new SignGeo().panel('h_' + n, x, H - 1.3, 5.75 - 2, w + 1.4).build(), litMat), 0, 0, 0); }
     else if (key[0] === '#') { const n = key.slice(1); at(M(this.#g('sg' + n + s, () => signGeo(n, s)), buildSigns()), n === 'lights' || n[0] === 'g' ? 0 : s * 5.72, n === 'lights' ? -W * 1.4 : 0, 0.1); }
@@ -330,7 +330,7 @@ export class Street {
   view(zone) { const d = this.goal.id; return zone === 'gurney' && d === 'ferringhi' ? 'ferringhi' : zone === 'airitam' && d === 'hill' ? 'hill' : zone; } // the last leg takes the name of the road it really is
   #warm() { // flatten every piece once at load; boats move, so they stay real objects and are drawn behind the camera first
     const keys = ['clock', 'sea', 'water', 'beach', 'jetty', 'moto', 'trishaw', 'lanterns', '#lights', '_box', '_zebra', '_slow', '_bas', '_arrows', '_ups', ...Object.keys(PROP)];
-    for (const [z, l] of Object.entries(SIGNS)) keys.push('n:' + z, ...l.map((k) => '#' + k), ...(GANTRY[z] ? ['#' + GANTRY[z]] : [])); for (const n of Object.values(HOTEL).flat()) keys.push('condo:' + n);
+    for (const z in PLATE) keys.push('n:' + z); for (const [z, l] of Object.entries(SIGNS)) keys.push(...l.map((k) => '#' + k), ...(GANTRY[z] ? ['#' + GANTRY[z]] : [])); for (const n of Object.values(HOTEL).flat()) keys.push('condo:' + n);
     for (const k of new Set(keys)) for (const s of ONE[k] || k.startsWith('condo') ? [ONE[k] || 1] : [-1, 1]) this.#tpl(k, s); this.geo = {};
     this.warmed = ['boat', 'ferry'].map((k) => { const o = this.#make(k, -1); o.position.z = 90; this.scene.add(o); return [k + -1, o]; });
   }

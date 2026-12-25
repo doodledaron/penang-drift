@@ -269,22 +269,29 @@ if (!part || part === 'only') {
   }
   function s0(a) { return !!a.s.over; }
   console.log(`X of ${n}. brake / brake early / horn then lane = nobody hit; nothing / shield / turbo = police:\n  ` + row.join('\n  '));
-  let seen = 9, near = 999, through = 0, two = 0, still = 0, drift = 0; const per = {}, by = {};
+  let walk = 0, slide = 0, seen = 9, near = 999, through = 0, two = 0, still = 0, drift = 0; const per = {}, by = {};
   for (const level of LV) for (let seed = 1; seed <= 16; seed++) {
-    const first = new Map(), prev = new Map(), cnt = { double: new Set(), cross: new Set() };
+    const first = new Map(), prev = new Map(), cnt = { double: new Set(), cross: new Set(), stroll: new Set() };
     const w = play({ seed, level, mode: seed % 2 ? 'read' : 'human', delay: 0.3, watch: (s) => {
-      const ppl = s.npcs.filter((v) => v.model === 'person' && v.d > 0); if (ppl.length > 1) two++;
+      const ppl = s.npcs.filter((v) => v.role === 'cross' && v.d > 0); if (ppl.length > 1) two++;
       for (const v of s.npcs) if (v.still && !v.free) {
         cnt[v.role].add(v.p); const S = s.S + v.d, z = stageAt(S).stage.zone; if (v.d > 0 && v.d < 70 && z === 'bridge') need(false, v.role + ' on the bridge');
         if (v.role === 'cross') { if (!first.has(v.id)) first.set(v.id, s.time); if (v.d < 4 && v.d > 0 && first.get(v.id) > 0) { seen = Math.min(seen, s.time - first.get(v.id)); first.set(v.id, -1); } for (const q of s.trip.stops) near = Math.min(near, Math.abs(q.S - S)); }
-        if (prev.has(v.id) && v.d > 0 && v.d < 60 && s.gostanT <= 0) { still++; if (Math.abs(S - prev.get(v.id)) > 0.02) drift++; } prev.set(v.id, S);
+        if (v.role === 'stroll') { const q = prev.get(v.id); if (q !== undefined && v.d > 0 && v.d < 60 && s.gostanT <= 0) { walk++; if (S - q < -0.02 || S - q > 0.045) slide++; }; if (v.d > 0 && v.d < 30) need(Math.abs(v.x - LX[v.L]) < 0.85, 'a tour group leaves its lane'); }
+        else if (prev.has(v.id) && v.d > 0 && v.d < 60 && s.gostanT <= 0) { still++; if (Math.abs(S - prev.get(v.id)) > 0.02) drift++; } prev.set(v.id, S);
         for (const o of s.npcs) if (o !== v && o.d > -3 && o.d < 90 && Math.abs(o.d - v.d) < o.hl + v.hl && Math.abs(o.x - v.x) < o.hw + v.hw) { through++; const k = `${v.role}/${o.role}`; by[k] = (by[k] || 0) + 1; }
       } } });
     for (const k in cnt) (per[k] ??= {})[DESTS[level - 1].tier] = ((per[k][DESTS[level - 1].tier] || 0) + cnt[k].size / 64);
   }
   console.log(`X in whole trips: a person is on show ${seen.toFixed(1)} s or more before you reach them, never closer than ${near.toFixed(0)} m to a stall. Moved while standing still ${drift}/${still} steps. Overlaps with traffic ${through} ${JSON.stringify(by)}`);
   console.log('X per trip:', Object.entries(per).map(([k, v]) => `${k} ` + Object.entries(v).map(([t, c]) => `${t} ${c.toFixed(1)}`).join(' ')).join(', '));
-  need(seen >= 2.2 && near >= 60 && !two, 'crossing rules'); need(!per.double.easy && !per.cross.easy, 'too early'); need(through === 0, 'someone drives through a parked car or a person'); need(drift < still * 0.01, 'parked things move');
+  need(seen >= 2.2 && near >= 60 && !two, 'crossing rules'); need(!per.double.easy && !per.cross.easy, 'too early'); need(through === 0, 'someone drives through a parked car or a person'); need(drift < still * 0.01, 'parked things move'); need(walk > 5000 && slide < walk * 0.001, 'a tour group slides instead of walking'); need(per.stroll.easy > 0.4 && per.stroll.siao < 3, 'tour groups: too few or too many');
+  for (const level of [2, 8, 16]) for (let seed = 1; seed <= 30; seed++) { // tour groups: seeing them 300 ms late is fine in any state, running into one ends the trip
+    const run = (act, boost, energy = 100) => { const s = new Sim({ trip: trip(level, seed), seed, only: 'stroll', pin: 1 }); if (boost) s.boosts[boost] = 2; let met = 0, id = -1, t0 = 0, at = 0;
+      while (s.time < 25 && !s.over) { s.energy = energy; if (boost) s.boosts[boost] = 2; const p = s.patterns.find((q) => !q.done); if (p && p.id !== id && (p.contact - s.F) / s.cN < 4) { id = p.id; t0 = s.time; met++; } if (act && p?.id === id && s.time - t0 > 0.3 && !p.safe.includes(s.lane) && s.time > at) { s.move(Math.sign(p.safe.reduce((a, b) => (Math.abs(b - s.lane) < Math.abs(a - s.lane) ? b : a)) - s.lane)); at = s.time + 0.2; } s.step(DT); s.events.length = 0; } return { s, met }; };
+    for (const b of [null, 'turbo', 'calm']) { const r = run(true, b); need(!r.s.over && r.met > 4, `level ${level}: tour group not fair ${b || ''}`); } need(!run(true, null, 15).s.over, 'tour group not fair when tired');
+    const r = run(false); need(level < 5 || !r.s.over || (r.s.over.cause === 'police' && r.s.over.habit === 'stroll'), 'tour group without police');
+  }
   let min = 9, prac = 0; // a flashing Myvi and you, whatever you do; and no food stops in practice
   for (const what of ['highbeam', 'gas']) for (let seed = 1; seed <= 60; seed++) { const r = rng(seed), s = new Sim({ trip: trip(13 + (seed % 4), seed), seed, only: what }); if (s.nextStop()) prac++;
     while (s.time < 40 && !s.over && !s.won) { s.energy = 100; if (seed % 3 && r() < 0.03) s.move(r() < 0.5 ? -1 : 1); if (seed % 3 === 2 && r() < 0.02) s.brake(); s.step(DT); if (s.stopping) prac++; for (const v of s.npcs) if (v.role === 'beam' && v.state === 'pass') min = Math.min(min, Math.max(Math.abs(v.x - s.x) - v.hw - 0.8, Math.abs(v.d) - v.hl - 1.75)); s.events.length = 0; } }

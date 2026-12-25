@@ -5,6 +5,7 @@ import { DESTS } from './levels.js';
 import { createMap } from './map.js';
 import * as FOOD from './food.js';
 import { dish } from './foodart.js';
+import { title, ICON } from './title.js';
 const { HABIT, UI, STAGE, CARS, DEST } = COPY;
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const I = {
@@ -30,8 +31,8 @@ const award = (k) => (k === 'sel' ? FOOD.AWARD.sel : `Michelin ${k === 'star' ? 
 export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
   const ui = document.getElementById('ui'), fx = document.getElementById('fx');
   ui.innerHTML = `<div id="danger"></div>
-  <section id="menu"><div><h1 class="cap">Penang<br> <span class="yel">Drift</span></h1><p class="sub cap">${esc(UI.sub)}</p><p class="idle cap" id="idle"></p></div>
-   <div class="dock"><button class="btn" data-a="play">${esc(UI.play)}</button><div class="row"><button class="btn alt" data-a="cast">${esc(T('character', 'Character'))}</button><button class="btn alt" data-a="garage">${esc(UI.garage)}</button><button class="btn alt" data-a="licence">${esc(UI.habits)}</button><button class="btn alt" data-a="food">Food</button></div></div></section>
+  <section id="menu"><h1>${title(UI.sub)}</h1><div class="pill" id="places"></div><p id="idle"></p><div class="floor"></div>
+   <div class="dock"><button class="btn go" data-a="play"><b>${esc(UI.play)}</b><small id="nextup"></small></button><div class="row">${[['cast', T('character', 'Character')], ['garage', UI.garage], ['licence', 'Drivers'], ['food', 'Food']].map(([k, l]) => `<button class="tile ${k}" data-a="${k}">${ICON[k]}<span>${esc(l)}</span></button>`).join('')}</div></div></section>
   <section id="cast" hidden><div class="panel"><div class="who"><button class="ico dark" data-a="castprev" aria-label="Previous person">${svg('back')}</button><div class="nm"><input id="name" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="${esc(UI.nameTitle)}"><p id="cline"></p></div><button class="ico dark" data-a="castnext" aria-label="Next person">${svg('next')}</button></div>
     <div class="tabs" id="tabs" role="tablist"></div><div class="opts" id="opts"></div>
     <div class="acts"><button class="btn alt" data-a="menu">${esc(UI.back || 'Back')}</button><button class="btn" data-a="castok">${esc(UI.nameOk || 'This one')}</button></div></div></section>
@@ -59,7 +60,9 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
     lost(b) { show($('gone'), b); },
     closeSheet() { $('hud').inert = false; show($('sheet'), false); show($('scrim'), false); }, get sheetOpen() { return !$('sheet').hidden; },
     mute(m) { $('mute').innerHTML = svg(m ? 'off' : 'on'); $('mute').setAttribute('aria-pressed', m); },
-    idle(t) { $('idle').textContent = t; },
+    idle(t) { const e = $('idle'); e.textContent = t; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; },
+    home(v, next) { const n = v.visited.length; $('places').innerHTML = `${ICON.pin}<b>${n}<i>/${DESTS.length}</i></b><span>places</span>`; $('nextup').textContent = next ? `${n ? 'Next' : 'First'}: ${placeName(next)}` : 'All places reached!'; },
+    homeAt(o, w) { const e = $('idle'), half = e.offsetWidth / 2; e.style.left = `${Math.max(half + 10, Math.min(w - half - 10, o.x)).toFixed(1)}px`; e.style.top = `${o.y.toFixed(1)}px`; e.style.setProperty('--tip', `${(o.x - Math.max(half + 10, Math.min(w - half - 10, o.x))).toFixed(0)}px`); },
     cast(v, who, look = {}) { // v = meta view, who = CAST entry
       if (document.activeElement !== $('name')) $('name').value = v.name || who?.name || ''; $('cline').textContent = who?.line || '';
       const label = (k) => T('look_' + k, UI.look?.[k] || UI[k] || nice(k));

@@ -17,6 +17,12 @@ const disc = (g, x, y, r, fill) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill
 const arrow = (g, x, y, s, a, col = WHITE) => { g.save(); g.translate(x, y); g.rotate(a); poly(g, [[0, -s], [s * 0.72, -s * 0.18], [s * 0.26, -s * 0.18], [s * 0.26, s], [-s * 0.26, s], [-s * 0.26, -s * 0.18], [-s * 0.72, -s * 0.18]], col); g.restore(); };
 const UP = 0, LEFT = -Math.PI / 2, RIGHT = Math.PI / 2;
 
+// Corners bitten out in quarter circles, thin black rim, white line, green face: the plate every Penangite knows
+const notched = (g, x, y, w, h, r, fill) => { g.beginPath(); g.moveTo(x + r, y); g.lineTo(x + w - r, y); g.arc(x + w, y, r, Math.PI, Math.PI / 2, true); g.lineTo(x + w, y + h - r); g.arc(x + w, y + h, r, -Math.PI / 2, Math.PI, true); g.lineTo(x + r, y + h); g.arc(x, y + h, r, 0, -Math.PI / 2, true); g.lineTo(x, y + r); g.arc(x, y, r, Math.PI / 2, 0, true); g.closePath(); g.fillStyle = fill; g.fill(); };
+const street = (g, w, h, name, sub, code) => {
+  notched(g, 0, 0, w, h, 24, '#10231c'); notched(g, 5, 5, w - 10, h - 10, 22, WHITE); notched(g, 12, 12, w - 24, h - 24, 20, '#0b8457');
+  text(g, name.toUpperCase(), w / 2, h * 0.4, w - 64, 84, WHITE, 'center', 900); if (sub) text(g, sub, 40, h * 0.76, w * 0.44, 38, WHITE, 'left', 700); text(g, `${code} P. PINANG`, w - 40, h * 0.77, w * 0.42, 31, WHITE, 'right', 700);
+};
 const gantry = (bg, rows, patch) => (g, w, h) => { // rows: [arrow angle, big, small, green patch]
   plate(g, w, h, bg, WHITE, 26); const n = rows.length, cw = w / n;
   rows.forEach(([a, big, small, green], i) => {
@@ -41,6 +47,13 @@ export const PLACE = Object.fromEntries(Object.entries({ chewjetty: ['Jeti Chew'
 const nm = (z, a, b, c) => { const s = COPY.STAGE?.[z] || {}; return [s.name || a, s.en || b, s.zh || c]; };
 export const ROAD = { ...Object.fromEntries(['armenian', 'pantai', 'weld', 'penang', 'chulia'].map((z) => [z, nm(z, z, z, '')])), gurney: nm('gurney', 'Persiaran Gurney', 'Gurney Drive', '新关仔角'), airitam: nm('airitam', 'Jalan Air Itam', 'Air Itam Road', '亚依淡'),
   ferringhi: ['Jalan Batu Ferringhi', 'Batu Ferringhi Road', '峇都丁宜'], hill: ['Jalan Stesen Bukit Bendera', 'Hill Railway Road', '升旗山'] };
+// George Town street plates: [name, second line, postcode]. The second line is English on the older plates and Chinese, Jawi or Tamil on the newer ones (Jawi and Tamil left out: not checked by a reader).
+// Side streets are ones that really meet or run beside the road you are on. Wording follows photos of the real plates.
+export const PLATE = { armenian: ['Lebuh Armenian', '本頭公巷', '10200'], pantai: ['Lebuh Pantai', 'Beach St', '10300'], weld: ['Pengkalan Weld', 'Weld Quay', '10300'], penang: ['Jalan Penang', 'Penang Rd', '10000'], chulia: ['Lebuh Chulia', 'Chulia St', '10200'],
+  gurney: ['Persiaran Gurney', 'Gurney Drive', '10250'], airitam: ['Jalan Air Itam', 'Air Itam Rd', '11500'], ferringhi: ['Jalan Batu Ferringhi', '', '11100'], hill: ['Jalan Stesen Bukit Bendera', '', '11500'],
+  acheh: ['Lebuh Acheh', 'Acheen St', '10200'], greenhall: ['Jalan Green Hall', '大咯巷', '10200'], lpenang: ['Lebuh Penang', '唐人街', '10200'], victoria: ['Lebuh Victoria', 'Victoria St', '10300'], kimberley: ['Lebuh Kimberley', 'Kimberley St', '10100'],
+  campbell: ['Lebuh Campbell', 'Campbell St', '10100'], macalister: ['Jalan Macalister', 'GEORGE TOWN', '10450'], pheechoon: ['Jalan Phee Choon', 'GEORGE TOWN', '10050'], lovelane: ['Love Lane', '', '10200'], pintaltali: ['Jalan Pintal Tali', '義福街', '10100'], burma: ['Lorong Burma', '', '10250'] };
+export const SIDE = { armenian: ['acheh', 'lpenang'], pantai: ['greenhall', 'lpenang'], weld: ['victoria', 'armenian'], penang: ['kimberley', 'campbell', 'macalister', 'pheechoon'], chulia: ['lovelane', 'pintaltali', 'lpenang'], gurney: ['burma'] };
 // all invented
 export const HOTEL = { gurney: ['PLAZA SENJA', 'HOTEL ANGIN LAUT', 'VISTA OMBAK', 'KONDO CAMAR', 'MENARA RIA'], ferringhi: ['HOTEL OMBAK BIRU', 'TELUK NYIUR', 'RUMAH KETAM', 'NYIUR INN', 'HOTEL SIPUT'] };
 export const AWAY = [1000, 500, 300, 100];
@@ -74,6 +87,11 @@ const ART = {
   jUncleP: [512, 190, board(YEL, 'UNCLE', 'MELINTAS', BLACK, RED, BLACK)],
   jHorn: [512, 256, board(BLUE, 'HON SEKALI = HAI', 'HON 2 KALI = SIAO', WHITE, YEL)],
   jKopi: [512, 256, board(MAROON, 'KOPI O', '200 m · tahan dulu', WHITE, YEL)],
+  jBridge: [512, 256, board(MAROON, 'KOPI PENG', 'Pulau 5 km · sabar dulu', WHITE, YEL)],
+  jLaksa: [512, 256, board(MAROON, 'LAKSA', 'Lepas jambatan', WHITE, YEL)],
+  jWind: [512, 256, board(BLUE, 'ANGIN KUAT', 'Pegang topi anda', WHITE, YEL)],
+  jCkt: [512, 256, board(MAROON, 'CHAR KOAY TEOW', 'Lapar? Lagi sikit', WHITE, YEL)],
+  jSelfie: [512, 256, board(YEL, 'JANGAN SELFIE', 'DI JAMBATAN', BLACK, RED, BLACK)],
   head: [128, 340, (g, w, h) => { rr(g, 0, 0, w, h, 20, WHITE); rr(g, 7, 7, w - 14, h - 14, 15, '#1b1b22'); disc(g, 64, 66, 41, '#5a1a1c'); disc(g, 64, 170, 41, '#5c4412'); disc(g, 64, 274, 44, '#19e07a'); disc(g, 64, 274, 24, '#c9ffe0'); }],
   // hawker lightboxes: [name, Chinese, background]
   ...Object.fromEntries(Object.entries({ ckt: ['CHAR KOAY TEOW', '炒粿条', '#d1362c'], laksa: ['ASAM LAKSA', '亚参叻沙', '#1f7f74'], cendol: ['CHENDOL', '煎蕊', '#2f8f4a'], curry: ['CURRY MEE', '咖喱面', '#d1572f'], hokkien: ['HOKKIEN MEE', '福建面', '#b3262e'], wantan: ['WANTAN MEE', '云吞面', '#c43d3d'], kandar: ['NASI KANDAR', 'BANJIR! 扁担饭', '#2b6d3f'], apom: ['APOM MANIS', '', '#8a5a1f'], lok: ['LOK LOK', '', '#c2247a'], durian: ['DURIAN', '榴莲 · makan sini', '#2d6b2a'], koaykak: ['KOAY KAK', '炒粿角', '#a8431f'], rojak: ['PASEMBUR', 'ROJAK', '#7b3f8f'], getai: ['KO-TAI 歌台', '中元节', '#c4202c'], roti: ['ROTI! ROTI!', 'Ting ting ting', '#b5521f'], tst: ['TAU SAR PNEAH', '豆沙饼', '#b3262e'] })
@@ -86,7 +104,7 @@ const ART = {
   gAiritam: [1020, 280, gantry(BLUE, [[RIGHT, 'Bukit Bendera', 'Penang Hill'], [UP, 'Kek Lok Si', 'Paya Terubong']])],
   gHill: [1020, 280, gantry(BLUE, [[UP, 'Bukit Bendera', 'Stesen Keretapi'], [LEFT, 'Air Itam', 'Kek Lok Si']])],
   sFood: [512, 220, board(MAROON, 'ANJUNG GURNEY', 'Hawker Centre 小贩')], sNight: [512, 220, board(MAROON, 'PASAR MALAM', 'Night Market 夜市')], sKek: [512, 220, board(MAROON, 'KEK LOK SI', '极乐寺')], sHill: [512, 220, board(MAROON, 'BUKIT BENDERA', 'Penang Hill 升旗山')], sBeach: [512, 220, board(MAROON, 'PANTAI', 'Beach 海滩')],
-  ...Object.fromEntries(Object.entries(ROAD).map(([k, [a, e, z]]) => ['n_' + k, [460, 180, (g, w, h) => { plate(g, w, h, '#14513f', '#fff3dc', 10); text(g, a.toUpperCase(), w / 2, h * 0.36, w - 40, 66, '#fff3dc', 'center', 900); text(g, `${e}  ${z}`, w / 2, h * 0.72, w - 40, 44, '#ffc23d'); }]])),
+  ...Object.fromEntries(Object.entries(PLATE).map(([k, q]) => ['n_' + k, [520, 164, (g, w, h) => street(g, w, h, ...q)]])),
   ...Object.fromEntries(Object.values(HOTEL).flat().map((a) => ['h_' + a, [560, 110, (g, w, h) => { rr(g, 0, 0, w, h, 12, '#2a3350'); text(g, a, w / 2, h / 2 + 4, w - 40, 84, '#fff3dc', 'center', 900); }]])),
   toll: [1020, 130, (g, w, h) => { plate(g, w, h, GREEN, WHITE, 18); text(g, 'PLAZA TOL JAMBATAN P. PINANG', w / 2, h / 2 + 3, w - 60, 76, WHITE); }],
   tTag: [250, 120, (g, w, h) => { plate(g, w, h, '#1b1b22', WHITE, 16); text(g, '↓ TAG', w / 2, h / 2 + 3, w - 30, 74, '#39e58a'); }], tKad: [250, 120, (g, w, h) => { plate(g, w, h, '#1b1b22', WHITE, 16); text(g, '↓ KAD', w / 2, h / 2 + 3, w - 30, 74, '#39e58a'); }],
@@ -121,6 +139,10 @@ export class SignGeo {
     for (const y of [7.1, 9.0]) this.bar(11.6, 0.18, 0.18, 0, y, z, STEEL); for (let i = -4; i <= 4; i++) this.bar(0.09, 1.9, 0.09, i * 1.25, 8.05, z, STEEL);
     return this.panel(name, 0, 8.1, z + 0.24, w);
   }
+  street(name) { // on its black pole with the little spear on top
+    const w = 3.3, y = 3.05, h = (w * 164) / 520, top = y + h / 2; this.bar(0.13, top + 0.12, 0.13, 0, (top + 0.12) / 2, -0.09, DARK).bar(0.26, 0.09, 0.26, 0, top + 0.14, -0.09, DARK).bar(0.19, 0.17, 0.19, 0, top + 0.27, -0.09, DARK).bar(0.09, 0.14, 0.09, 0, top + 0.42, -0.09, DARK);
+    return this.panel('n_' + name, 0, y, 0, w);
+  }
   build() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.computeVertexNormals(); return g; }
 }
 // kerbside signs: [panel, width, centre height] stacked on one pole. The top stays under the five-foot-way awnings.
@@ -128,7 +150,7 @@ const POST = {
   sp50: [['sp50', 1.25, 2.4]], sp70: [['sp70', 1.25, 2.4]], stop: [['stop', 1.3, 2.35]], yield: [['yield', 1.3, 2.35]], noentry: [['noentry', 1.2, 2.4]], nopark: [['nopark', 1.1, 2.4]],
   sehala: [['sehala', 1.7, 2.5]], awas: [['awas', 1.3, 2.45], ['awasP', 1.2, 1.55]], cross: [['cross', 1.35, 2.35]], laju: [['laju', 1.7, 2.3]], bas: [['bas', 1.05, 2.3]], basLane: [['basLane', 1.7, 2.5]], moto: [['moto', 1.2, 2.4]], park: [['park', 1.05, 2.4]],
   seni: [['seni', 1.75, 2.45]], jeti: [['jeti', 1.75, 2.45]], jam: [['jam', 1.75, 2.45]], sFood: [['sFood', 1.75, 2.45]], sNight: [['sNight', 1.75, 2.45]], sKek: [['sKek', 1.75, 2.45]], sHill: [['sHill', 1.75, 2.45]], sBeach: [['sBeach', 1.75, 2.45]],
-  jSignal: [['jSignal', 1.75, 2.3]], jSlip: [['jSlip', 1.25, 2.5], ['jSlipP', 1.45, 1.55]], jUncle: [['jUncle', 1.25, 2.5], ['jUncleP', 1.45, 1.55]], jHorn: [['jHorn', 1.75, 2.3]], jKopi: [['jKopi', 1.75, 2.3]],
+  jSignal: [['jSignal', 1.75, 2.3]], jSlip: [['jSlip', 1.25, 2.5], ['jSlipP', 1.45, 1.55]], jUncle: [['jUncle', 1.25, 2.5], ['jUncleP', 1.45, 1.55]], jHorn: [['jHorn', 1.75, 2.3]], jKopi: [['jKopi', 1.75, 2.3]], jBridge: [['jBridge', 1.9, 2.35]], jLaksa: [['jLaksa', 1.9, 2.35]], jWind: [['jWind', 1.9, 2.35]], jCkt: [['jCkt', 1.9, 2.35]], jSelfie: [['jSelfie', 1.9, 2.35]],
 };
 export function signGeo(key, s) {
   const k = new SignGeo();

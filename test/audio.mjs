@@ -114,7 +114,7 @@ else if (process.argv.includes('--render')) {
   const br = await pp.launch({ executablePath: CHROME, headless: true, args: ['--no-first-run'] });
   try {
     const p = await br.newPage(); await p.goto(new URL('../docs/audio.md', import.meta.url).href); // a file page counts as secure, so worklets can load
-    const src = readFileSync(new URL('../src/audio.js', import.meta.url), 'utf8').replace(/^export /gm, '');
+    const src = ['voice', 'audio'].map((f) => readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').replace(/^export /gm, '').replace(/^import .*$/gm, '')).join('\n');
     await p.addScriptTag({ content: `(()=>{${src}\n;globalThis.A={createAudio,TRACKS,SOUNDS,ZONES,TIMES};})()` });
     const out = await p.evaluate(async () => {
       const { createAudio, TRACKS, SOUNDS, ZONES, TIMES } = globalThis.A, sr = 44100;
