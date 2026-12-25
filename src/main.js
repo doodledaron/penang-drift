@@ -73,21 +73,13 @@ async function boot() {
     else if (a === 'again') begin(only); else if (a === 'practise') begin(v); else if (a === 'sig') signal(+v);
     else if (a === 'pause') pause(); else if (a === 'resume') resume(); else if (a === 'menu') toMenu(); else if (a === 'close') ui.closeSheet();
     else if (a === 'mute') { audio.setMuted(!audio.muted); ui.mute(audio.muted); try { store?.setItem('penang-drift-mute', audio.muted ? '1' : ''); } catch {} }
-    else if (a === 'songs') showSongs(); else if (a === 'arcade') { arcade = !arcade; audio.setArcade?.(arcade); try { store?.setItem('penang-drift-arcade', arcade ? '1' : '0'); } catch {} showSongs(); }
-    else if (a === 'song') addSong(v, k, true); else if (a === 'songclear') { audio.clearSong?.(v); delete songName[v]; keep((s) => s.delete(v)); showSongs(); }
     else if (a === 'licence' || a === 'garage' || a === 'food') ui[a](meta.view());
     else if (a === 'car') { if (meta.select(v)) { setCar(v); ui.garage(meta.view()); } }
   }, { LOOK, SWATCH: { ...TONE, ...DYE } });
   try { if (store?.getItem('penang-drift-mute')) audio.setMuted(true); } catch {}
   ui.mute(audio.muted);
 
-  // ---- my songs: files the player picks, kept in this browser only
-  const songName = {}; let arcade = true; try { arcade = store?.getItem('penang-drift-arcade') !== '0'; } catch {} audio.setArcade?.(arcade);
-  const showSongs = (bad) => ui.songs(songName, arcade, bad);
-  const keep = (f, done) => { try { const o = indexedDB.open('penang-drift', 1); o.onupgradeneeded = () => o.result.createObjectStore('songs'); o.onsuccess = () => { const q = f(o.result.transaction('songs', done ? 'readonly' : 'readwrite').objectStore('songs')); if (done && q) q.onsuccess = () => done(q.result); }; o.onerror = () => {}; } catch { /* private mode: the song lasts for this visit */ } };
-  async function addSong(slot, file, fresh) { let ok = false; try { const buf = await file.arrayBuffer(); ok = !!(await audio.setSong?.(slot, buf)); } catch { ok = false; } if (ok) { songName[slot] = file.name || 'Your song'; if (fresh) keep((s) => s.put(file, slot)); } if (fresh) showSongs(ok ? null : slot); }
-  let loaded = false; const loadSongs = () => { if (loaded) return; loaded = true; for (const s of ['main', 'drive', 'sad']) keep((d) => d.get(s), (f) => f && addSong(s, f, false).then(() => ui.songsOpen && showSongs())); };
-  addEventListener('pointerdown', loadSongs, { once: true }); addEventListener('keydown', loadSongs, { once: true });
+  try { indexedDB.deleteDatabase('penang-drift'); store?.removeItem('penang-drift-arcade'); } catch { /* nothing kept */ } // older versions could keep a player's own songs here
 
   function clean() { // back to an empty road
     if (state === 'pause' && sim && !sim.over && !sim.won && !only) meta.finish(sim);

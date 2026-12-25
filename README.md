@@ -21,7 +21,6 @@ Open `dist/index.html` in a modern browser. It is one file and works offline, on
 - **Drivers:** some signal left and go right, some sit on the line, some double-park. Their nose never lies: watch the car, not the signal.
 - **Food:** crashes and time cost energy. Take the left lane at a food sign to stop, eat and get a booster.
 - **People:** if someone steps out with a hand up, brake or go round behind them.
-- **My songs:** play your own music files in the game. They stay on your device.
 
 ## Build
 ```bash

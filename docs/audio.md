@@ -3,17 +3,15 @@
 All sound is synthesised in `src/audio.js`. No recordings, samples or lyrics are used.
 
 ## Songs that are not in the game
-一百萬, 爱拼才会赢 and 酒後的心聲 are in copyright. A chiptune version is still the same tune, so it needs permission. No part of them is in the game: no melody, hook, riff or lyric, and their scores were not looked up. Two things replace that:
-1. **Built-in tracks are new tunes** in the same moods.
-2. **Players can load their own copy** of a song. It stays on their device and plays through a live arcade filter.
+一百萬, 爱拼才会赢 and 酒後的心聲 are in copyright. A chiptune version is still the same tune, so it needs permission. No part of them is in the game: no melody, hook, riff or lyric, and their scores were not looked up. The game uses **new tunes** in the same moods.
 
 ## Tracks
-| Track | BPM | Tune | Slot |
-|---|---|---|---|
-| menu, easy | 139, 145 | Original ANTHEM: loud koh-tai party song, big dreams, gaps to clap in | main |
-| map | 114 | 望春風 (Bāng Chhun-hong), 16 bars, plus an original 8-bar bridge | main |
-| mid, hard, siao | 152, 169, 194 | Original FIGHT: never-give-up song, minor key. Key goes up each tier, runs get wilder | drive |
-| over | 79 | Original TIPSY: slow heartbreak ballad, deep vibrato and bends | sad |
+| Track | BPM | Tune |
+|---|---|---|
+| menu, easy | 139, 145 | Original ANTHEM: loud koh-tai party song, big dreams, gaps to clap in |
+| map | 114 | 望春風 (Bāng Chhun-hong), 16 bars, plus an original 8-bar bridge |
+| mid, hard, siao | 152, 169, 194 | Original FIGHT: never-give-up song, minor key. Key goes up each tier, runs get wilder |
+| over | 79 | Original TIPSY: slow heartbreak ballad, deep vibrato and bends |
 
 Every track is 16 to 32 bars before it loops, with a hook in bars 1-4 and at least one other section.
 
@@ -54,12 +52,6 @@ No religious calls or chants are imitated. The morning bed has one plain, distan
 - Horns, `oi` and crashes push the street down so nothing covers them. A soft limiter keeps output under 0.95.
 - `siren(bool)`: our own two-tone police siren, fades in and lowers the music. `oi` and `wasted` are also original.
 - `ambience(zone | null)`: also gurney (sea, evening crowd) and airitam (bus, hill town).
-- `setSong(slot, arrayBuffer) -> Promise<bool>`, `clearSong(slot)`, `songs()`, `setArcade(bool)`. Slots: main, drive, sad.
-  - False for unreadable, silent, under 1 s or over 15 min files. Never throws.
-  - Kept as 32 kHz mono, about 7.7 MB of memory a minute. Freed on clear.
-  - Position is kept for main and drive. `sad` always starts from the top.
-  - Arcade filter: band-limit, 11 kHz sample-and-hold, square-ish drive, 5-bit steps. If worklets are blocked the sample-and-hold is skipped.
-  - No added beat layer. Tempo detection was not built: a beat that drifts off the song sounds broken.
-- `music`, `ambience`, `setIntensity` and `setSong` work before `unlock()`. `play` before `unlock()` is dropped.
+- `music`, `ambience` and `setIntensity` work before `unlock()`. `play` before `unlock()` is dropped.
 - iPhone: the ring/silent switch may mute game sound. We leave that alone on purpose.
 - Checks: `node test/audio.mjs`, or add `--render` to measure peak and loudness in Chrome.

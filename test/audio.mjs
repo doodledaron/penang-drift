@@ -2,7 +2,7 @@
 // node test/audio.mjs --render   also renders every track and sound in Chrome: peak and loudness
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { createAudio, compile, TRACKS, SOUNDS, ZONES, SLOT, TIMES } from '../src/audio.js';
+import { createAudio, compile, TRACKS, SOUNDS, ZONES, TIMES } from '../src/audio.js';
 
 // ---- fake context: a clock, strict parameters, and a record of every node ----
 function fakeCtx() {
@@ -80,25 +80,8 @@ for (const z of ZONES) {
   // stall (tab switch): must carry on without a burst of notes
   a.setMuted(false); a.music('hard'); a._.pump(c.currentTime + 0.12); c.advance(60); const m = c.sources.length; a._.pump(c.currentTime + 0.12); assert.ok(c.sources.length - m < 20, 'burst after stall');
 }
-// 6. The player's own songs: swap in and out, keep position within a slot, refuse bad files, free everything.
-{
-  const { c, a, base } = rig(), good = new ArrayBuffer(64), song = () => c.sources.filter((s) => s.kind === 'buf' && s.loop && s.buffer?.duration === 20), run = (t) => { for (let i = 0; i < t * 40; i++) { a._.pump(c.currentTime + 0.12); c.advance(0.025); } };
-  a.music('menu'); run(1);
-  for (const [slot, data] of [['main', new ArrayBuffer(2)], ['main', new ArrayBuffer(9)], ['nope', good], ['main', null]]) assert.equal(await a.setSong(slot, data), false, 'accepted a bad file');
-  assert.deepEqual(a.songs(), {}); assert.equal(song().length, 0);
-  assert.equal(await a.setSong('main', good), true); assert.deepEqual(a.songs(), { main: true }); run(2);
-  assert.equal(song().length, 1); assert.equal(a._.voices.length, 0, 'built-in tune still playing under the song');
-  const first = song()[0]; for (const n of ['map', 'easy', 'menu']) { a.music(n); run(1); assert.equal(song()[0], first, 'song restarted inside its slot'); }
-  a.music('mid'); run(2); assert.equal(song().length, 0); assert.ok(a._.voices.length > 0, 'no built-in tune for a slot without a song');
-  a.music('menu'); run(1); assert.equal(song().length, 1); a.setArcade(false); a.setArcade(true); a.setMuted(true); a.setMuted(false);
-  const p = a.setSong('sad', good); a.clearSong('sad'); assert.equal(await p, false, 'cleared song came back');
-  a.clearSong('main'); run(2); assert.equal(song().length, 0); assert.ok(a._.voices.length > 0, 'built-in tune did not return'); assert.deepEqual(a.songs(), {});
-  a.music(null); c.advance(3); assert.equal(c.sources.length, 0, 'song leaks'); assert.ok(c.links() - base <= 12, `song chain leaves ${c.links() - base} links`);
-  // loaded before the first tap
-  const c2 = fakeCtx(), b = createAudio({ ctx: c2, manual: true }); assert.equal(await b.setSong('sad', good), true); b.music('over'); b.unlock(); assert.ok(c2.sources.some((s) => s.buffer?.duration === 20), 'song set before unlock does not play');
-  assert.equal(await createAudio().setSong('main', good), false); // no WebAudio at all
-  for (const s of SOUNDS) assert.ok(a.has(s)); assert.equal(a.has('toString'), false); for (const n of Object.keys(TRACKS)) assert.ok(SLOT[n]);
-}
+// 6. Every sound and tune the game asks for exists.
+{ const { a } = rig(); for (const s of SOUNDS) assert.ok(a.has(s)); assert.equal(a.has('toString'), false); }
 // 7. Siren: repeat calls start one siren, it stops clean, and a call before unlock is remembered.
 {
   const { c, a, base } = rig(), osc = () => c.sources.length; for (let i = 0; i < 50; i++) { a.siren(true); c.advance(0.02); } assert.equal(osc(), 2, 'siren stacks');
@@ -140,39 +123,31 @@ else if (process.argv.includes('--render')) {
         const b = await ctx.startRendering(), e = []; let pk = 0, nan = false; const L = b.getChannelData(0), R = b.getChannelData(1);
         for (let i = 0; i + 4410 <= L.length; i += 4410) { let s = 0; for (let j = i; j < i + 4410; j++) { const x = Math.max(Math.abs(L[j]), Math.abs(R[j])); if (x !== x) nan = true; s += (L[j] ** 2 + R[j] ** 2) / 2; if (x > pk) pk = x; } e.push(s / 4410); }
         const loud = e.filter((x) => x > 1e-5), db = (x) => +(10 * Math.log10(x || 1e-9)).toFixed(1);
-        return { peak: +pk.toFixed(3), rms: db(loud.reduce((x, y) => x + y, 0) / (loud.length || 1)), top: db(Math.max(...e)), nan, crushed: !!a.crushed };
+        return { peak: +pk.toFixed(3), rms: db(loud.reduce((x, y) => x + y, 0) / (loud.length || 1)), top: db(Math.max(...e)), nan };
       };
-      // a loud and a quiet made-up song as WAV files: chords, bass, beat
-      const wav = (vol) => { const n = sr * 12, v = new DataView(new ArrayBuffer(44 + n * 2)), str = (o, t) => [...t].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0)));
-        str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
-        for (let i = 0; i < n; i++) { const t = i / sr, q = t % 0.5; let x = 0.3 * Math.sin(691 * t) ; for (const f of [262, 330, 392, 784]) x += 0.18 * Math.sin(6.2832 * f * t) * (1 - q); x += Math.sin(6.2832 * 60 * q) * Math.exp(-q * 14) * 0.6; v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x * vol)) * 32000, true); } return v.buffer; };
       const jobs = [], r = {}, add = (k, ...args) => { r[k] = null; jobs.push(go(...args).then((x) => { r[k] = x; })); };
-      const own = (vol, arc) => async (a) => { a.setArcade(arc); if (!(await a.setSong('main', wav(vol)))) throw new Error('song refused'); a.music('menu'); };
-      add('song arcade', 8, own(0.8, true)); add('song arcade quiet', 8, own(0.1, true)); add('song arcade no worklet', 8, own(0.8, true), { noWorklet: true }); add('song clean', 8, own(0.8, false));
       for (const n of Object.keys(TRACKS)) for (const i of [0.4, 1]) add(`${n} @${i}`, 30, (a) => { a.setIntensity(i); a.music(n); a._.pump(30); });
       for (const n of SOUNDS) add('fx ' + n, 2, (a) => a.play(n));
       add('fx siren', 5, (a) => a.siren(true)); add('siren+music', 5, (a) => { a.music('siao'); a._.pump(5); a.siren(true); a.play('wasted'); });
       for (const z of TIMES) add('sky ' + z, 6, (a) => a.world({ time: z }));
       // a real drive: 20 s of traffic passing, everything on, a crash and a horn; also the CPU estimate
-      const drive = (own) => async (a, ctx) => {
+      const drive = () => async (a, ctx) => {
         const cars = ['hatch', 'moto', 'bus', 'lorry', 'trishaw', 'van', 'moto', 'sedan'].map((model, id) => ({ id, model, d: 8 + id * 14, x: (id % 3 - 1) * 3.2, v: 8 + id }));
-        if (own) { if (!(await a.setSong('drive', wav(0.8)))) throw new Error('song refused'); } a.setIntensity(0.8); a.music('hard');
+        a.setIntensity(0.8); a.music('hard');
         const tick = (i) => { for (const n of cars) { n.d -= (24 - n.v) / 20; if (n.d < -25) { n.d += 120; n.id += 8; } } a.traffic(cars, 0); a.world({ time: 'night', zone: 'chulia', speed: 0.8, low: i > 200 }); a.engine(0.6 + 0.3 * Math.sin(i / 20), true); a._.pump(i / 20 + 0.12); const e = { 60: 'horn', 120: 'oi', 180: 'crash_side', 240: 'superhorn', 300: 'crash_full', 340: 'cheer' }[i]; if (e) a.play(e); if (i % 50 === 0) a.talk(); };
         tick(0); for (let i = 1; i < 400; i++) ctx.suspend(i / 20).then(() => { tick(i); ctx.resume(); });
       };
       const street = (w) => async (a, ctx) => { const cars = ['hatch', 'bus', 'moto', 'lorry'].map((model, id) => ({ id, model, d: 25 + id * 25, x: 3.2 - (id % 2) * 6.4, v: 8 })), tick = (i) => { if (w) a.world({ time: 'morning', speed: 0.7 }); else { for (const n of cars) n.d -= 0.8; a.traffic(cars, 0); } a._.pump(0); }; tick(0); for (let i = 1; i < 160; i++) ctx.suspend(i / 20).then(() => { tick(i); ctx.resume(); }); };
       add('traffic alone', 8, street(false)); add('wind and tyres alone', 8, street(true));
-      add('drive built-in', 20, drive(false)); add('drive own song', 20, drive(true));
+      add('drive', 20, drive());
       add('fx engine', 2, (a) => a.engine(0.7, true));
       for (const z of ZONES) add('bed ' + z, 4, (a) => a.ambience(z));
       add('WORST siao+all', 4, (a) => { a.setIntensity(1); a.music('siao'); a._.pump(4); a.engine(1, true); a.ambience('bridge'); for (const n of ['superhorn', 'crash', 'horn', 'caught', 'coin', 'stage', 'bump', 'newbest']) a.play(n); });
       await Promise.all(jobs);
-      const t0 = performance.now(); await go(20, drive(false)); r.cpu = (performance.now() - t0) / 200; return r;
+      const t0 = performance.now(); await go(20, drive()); r.cpu = (performance.now() - t0) / 200; return r;
     });
     const cpu = out.cpu; delete out.cpu; console.table(out); console.log(`busiest drive: about ${cpu.toFixed(1)}% of one core on this machine`);
     const m = Object.entries(out).filter(([k]) => k.endsWith('@0.4')).map(([, v]) => v.rms), spread = Math.max(...m) - Math.min(...m);
-    const built = m.reduce((a, b) => a + b) / m.length; for (const [k, v] of Object.entries(out)) if (k.startsWith('song')) assert.ok(Math.abs(v.rms - built) < 3, `${k} is ${(v.rms - built).toFixed(1)} dB off the built-in tracks`);
-    assert.ok(out['song arcade'].crushed && !out['song arcade no worklet'].crushed, 'worklet path not exercised');
     console.log('loudness spread between tracks:', spread.toFixed(1), 'dB');
     for (const [k, v] of Object.entries(out)) { assert.ok(!v.nan, k); assert.ok(v.peak < 1, `${k} clips: ${v.peak}`); assert.ok(v.peak > (/^(bed|sky)/.test(k) ? 0.0005 : 0.01), `${k} is silent`); }
     assert.ok(spread < 2, 'tracks differ by 2 dB or more');

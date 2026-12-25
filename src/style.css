@@ -31,7 +31,6 @@ button:focus-visible{outline:3px solid var(--yel);outline-offset:3px}
 .row{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .row .btn{padding-inline:6px}
 .corner{top:calc(var(--st) + 12px);right:calc(var(--sr) + 12px)}
-.corner.two{right:calc(var(--sr) + 70px)}.pickf{display:grid;place-items:center;cursor:pointer;pointer-events:auto;position:relative}.pickf input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}.pickf:focus-within{outline:3px solid var(--red)}.item .acts{grid-column:1/-1;grid-template-columns:1fr 1.7fr;margin-top:7px}
 .help{font-size:14px;text-shadow:var(--cap)}
 
 /* choose who you are: the 3D person stands above the panel */

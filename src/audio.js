@@ -35,8 +35,6 @@ export const SOUNDS = ['horn', 'move', 'coin', 'kopi', 'tri', 'read', 'bump', 'c
   'crash_light', 'crash_side', 'crash_full', 'door_open', 'seatbelt', 'engine_start', 'wok', 'cup', 'cheer', 'map_pick', 'unlock', 'page', 'rough'];
 export const TIMES = ['morning', 'noon', 'evening', 'night'];
 export const ZONES = ['armenian', 'pantai', 'weld', 'bridge', 'penang', 'chulia', 'gurney', 'airitam'];
-// Which of the player's own songs covers which track.
-export const SLOT = { menu: 'main', map: 'main', easy: 'main', mid: 'drive', hard: 'drive', siao: 'drive', over: 'sad' };
 
 const PC = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
 export const midi = (n) => PC[n.slice(0, -1)] + 12 * (+n.slice(-1) + 1);
@@ -87,8 +85,6 @@ export function createAudio(test = {}) {
   let master, sfx, dst, duck, tone, echo, noiseBuf, pulse, amb = null, zone = null, eng = null, engAt = -1, engV = -1;
   let street, sky = null, tod = null, road = null, roadAt = 0, worldAt = -9, trafficAt = -9;
   let hush, sirenOn = false, sir = null;
-  let songMix = null, songPlay = null, arcade = true, crushLoad = null, wetG, cleanG, pre, shaper, songIn;
-  const mine = {}, token = {}; // slot -> { buf, norm, pos }
   let coinN = 0, coinT = -9;
   const last = {}, voices = [], songs = {};
   const now = () => ctx.currentTime;
@@ -215,60 +211,11 @@ export function createAudio(test = {}) {
   }
   const kickLoop = () => { if (!timer && ready && !test.manual) loop(); };
 
-  // ---- the player's own songs ---------------------------------------------
-  // Held in memory as 32 kHz mono (about 7.7 MB a minute); never uploaded, never written anywhere from here.
   function curve(fn) { const n = 2049, c = new Float32Array(n); for (let i = 0; i < n; i++) c[i] = fn((i / (n - 1)) * 2 - 1); return c; }
-  function songChain() { // clean path, and an arcade path: band-limit -> sample-and-hold (if worklets work) -> drive + 5-bit steps, plus a thin square buzz
-    if (wetG) return;
-    const bq = (type, f, q, to) => { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; b.connect(to); return b; };
-    const shape = (fn, to) => { const w = ctx.createWaveShaper(); w.curve = curve(fn); w.connect(to); return w; };
-    cleanG = gain(arcade ? 0 : 1, songMix); wetG = gain(arcade ? 1 : 0, songMix);
-    const soft = bq('lowpass', 6800, 0.5, wetG);
-    shaper = shape((x) => Math.round(Math.tanh(1.9 * x) * 20) / 20 * 0.62, soft);
-    pre = bq('lowpass', 5200, 0.7, shaper);
-    const buzz = shape((x) => (Math.abs(x) < 0.04 ? 0 : Math.sign(x) * 0.11 * Math.min(1, (Math.abs(x) - 0.04) * 12)), soft);
-    songIn = bq('highpass', 190, 0.6, pre); const mid = bq('bandpass', 1300, 1.1, buzz);
-    songIn.connect(mid);
-  }
-  const CRUSH = `registerProcessor('pd-crush',class extends AudioWorkletProcessor{constructor(){super();this.p=1;this.h=0}process(i,o){const a=i[0][0],b=o[0][0],k=11025/sampleRate;if(!a)return true;for(let n=0;n<b.length;n++){this.p+=k;if(this.p>=1){this.p-=1;this.h=a[n]}b[n]=this.h}return true}});`;
-  function loadCrush() { // best effort: needs a secure page (https or a local file); without it the other stages still give the sound
-    if (crushLoad || !ctx || !wetG) return crushLoad || Promise.resolve();
-    if (!ctx.audioWorklet || test.noWorklet || typeof AudioWorkletNode === 'undefined' || typeof Blob === 'undefined') return (crushLoad = Promise.resolve());
-    let url;
-    crushLoad = Promise.resolve().then(() => { url = URL.createObjectURL(new Blob([CRUSH], { type: 'text/javascript' })); return ctx.audioWorklet.addModule(url); })
-      .catch(() => ctx.audioWorklet.addModule('data:text/javascript,' + encodeURIComponent(CRUSH))) // opened as a local file: blob is blocked, data is not
-      .then(() => { const w = new AudioWorkletNode(ctx, 'pd-crush', { channelCount: 1, channelCountMode: 'explicit', outputChannelCount: [1] }); w.connect(shaper); pre.connect(w); pre.disconnect(shaper); api.crushed = true; })
-      .catch(() => {}).then(() => { if (url) URL.revokeObjectURL(url); });
-    return crushLoad;
-  }
-  async function decode(ab) {
-    const Off = globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext, c = ctx || new Off(1, 1, 44100);
-    const full = await new Promise((ok, no) => { const p = c.decodeAudioData(ab.slice(0), ok, no); if (p && p.then) p.then(ok, no); });
-    if (!full || !(full.duration >= 1) || full.duration > 900) return null;
-    let buf = full;
-    try { const o = new Off(1, Math.ceil(full.duration * 32000), 32000), s = o.createBufferSource(); s.buffer = full; s.connect(o.destination); s.start(0); buf = await o.startRendering(); } catch { /* keep the original rate */ }
-    const d = buf.getChannelData(0), w = Math.floor(buf.sampleRate / 10), e = [];
-    for (let i = 0; i + w <= d.length; i += w) { let q = 0; for (let j = i; j < i + w; j += 2) q += d[j] * d[j]; e.push(q / (w / 2)); }
-    const loud = e.filter((x) => x > 1e-5), rms = Math.sqrt(loud.reduce((a, b) => a + b, 0) / (loud.length || 1));
-    return loud.length ? { buf, norm: Math.min(8, 0.2 / rms), pos: 0 } : null; // silent file: refuse it
-  }
-  function songStart(slot) {
-    songChain(); loadCrush();
-    const S = mine[slot], s = ctx.createBufferSource(), g = gain(0), t = now(), off = slot === 'sad' ? 0 : S.pos % S.buf.duration;
-    s.buffer = S.buf; s.loop = true; s.connect(g); g.connect(cleanG); g.connect(songIn); g.gain.setTargetAtTime(S.norm, t, 0.06); s.start(t, off);
-    return { slot, S, s, g, t0: t - off };
-  }
-  function songStop(p) {
-    const t = now(); p.S.pos = Math.max(0, t - p.t0) % p.S.buf.duration;
-    p.g.gain.cancelScheduledValues(t); p.g.gain.setTargetAtTime(0, t, 0.13);
-    p.s.onended = () => { p.s.disconnect(); p.g.disconnect(); }; p.s.stop(t + 0.8);
-  }
-  function route() { // one place decides what plays: the player's song for this track, else the built-in tune
+  function route() { // one place decides what plays
     if (!ready) return;
-    const slot = SLOT[wanted], S = slot && mine[slot];
-    if (songPlay && songPlay.S !== S) { songStop(songPlay); songPlay = null; }
-    if (cur && (S || cur.T.name !== wanted)) { stop(cur); cur = null; }
-    if (S) { if (!songPlay) songPlay = songStart(slot); } else if (wanted && !cur) { cur = start(wanted); kickLoop(); }
+    if (cur && cur.T.name !== wanted) { stop(cur); cur = null; }
+    if (wanted && !cur) { cur = start(wanted); kickLoop(); }
   }
 
   function siren() { // brings the siren in line with sirenOn; one slow square oscillator flips the pitch, so no timer is needed
@@ -396,7 +343,7 @@ export function createAudio(test = {}) {
     safe.curve = curve((x) => { const a = Math.abs(x * 2); return Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.25 * Math.tanh((a - 0.7) / 0.25)); }); safe.connect(ctx.destination); // untouched below 0.7, then bends: can never pass 0.95
     comp.threshold.value = -14; comp.knee.value = 12; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.16; comp.connect(out);
     master = gain(api.muted ? 0 : 1, comp); dst = sfx = gain(0.95, master); hush = gain(1, master); duck = gain(1, hush); street = gain(1, master);
-    tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = cutoff(inten); tone.Q.value = 0.3; const mus = gain(0.42, duck); tone.connect(mus); songMix = gain(0.62, mus);
+    tone = ctx.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = cutoff(inten); tone.Q.value = 0.3; const mus = gain(0.42, duck); tone.connect(mus);
     const fb = gain(0.26); echo = ctx.createDelay(0.5); echo.delayTime.value = 0.21; echo.connect(fb); fb.connect(echo); echo.connect(gain(0.2, tone));
     noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const d = noiseBuf.getChannelData(0); let r = 1234567; for (let i = 0; i < d.length; i++) { r = (r * 16807) % 2147483647; d[i] = r / 1073741823.5 - 1; }
@@ -592,24 +539,6 @@ export function createAudio(test = {}) {
     talk() { if (ready && !api.muted) { duckTo(0.72, 0.9); duckTo(0.75, 0.9, street); } },
     siren(on) { sirenOn = !!on; siren(); }, // police arriving: fades in, music drops back; safe to call every frame
     has: (name) => SOUNDS.includes(name),
-    // The player's own audio file for a slot: main, drive or sad. Resolves false if it can't be used; never throws.
-    async setSong(slot, data) {
-      if (!Object.values(SLOT).includes(slot) || !data) return false;
-      const id = token[slot] = (token[slot] || 0) + 1;
-      try {
-        const S = await decode(data);
-        if (!S || token[slot] !== id) return false; // replaced or cleared while decoding
-        mine[slot] = S;
-        if (ready) { songChain(); await Promise.race([loadCrush(), new Promise((ok) => setTimeout(ok, 1500))]); route(); }
-        return mine[slot] === S;
-      } catch { return false; }
-    },
-    clearSong(slot) { token[slot] = (token[slot] || 0) + 1; delete mine[slot]; route(); },
-    songs: () => Object.fromEntries(Object.keys(mine).map((k) => [k, true])),
-    setArcade(b) {
-      arcade = !!b;
-      if (wetG) { wetG.gain.setTargetAtTime(arcade ? 1 : 0, now(), 0.05); cleanG.gain.setTargetAtTime(arcade ? 0 : 1, now(), 0.05); }
-    },
     // Very quiet street bed for a zone, or null to stop. Cross-fades, same zone twice is a no-op.
     ambience(z) {
       const n = ZONES.includes(z) ? z : null;

@@ -40,7 +40,6 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
    <div class="chips"><div class="chip un" id="cun" hidden><span>${esc(UI.uncle || 'Uncle!')}</span><b><i></i></b></div><div class="chip" id="cfood" hidden></div><div id="boosts"></div></div>
    <button class="sig l" id="sl" data-a="sig" data-v="-1" aria-label="Signal left">${svg('left')}</button><button class="sig r" id="sr" data-a="sig" data-v="1" aria-label="Signal right">${svg('right')}</button></section>
   <button class="skip" id="skip" data-a="skip" hidden>${esc(T('skip', 'Skip'))}</button>
-  <button class="ico corner two" id="songs" data-a="songs" aria-label="My songs">${svg('note')}</button>
   <button class="ico corner" id="mute" data-a="mute" aria-label="Sound"></button>
   <div id="gone" role="alert" hidden><p>The picture stopped. Wait a while, or reload. Your places are saved.</p><button class="btn" onclick="location.reload()">Reload</button></div><div id="big" aria-live="polite"></div><div id="tell" hidden></div><div class="scrim" id="scrim" hidden></div><section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>`;
   const $ = (id) => document.getElementById(id), show = (e, b) => { if (e.hidden === b) e.hidden = !b; };
@@ -48,7 +47,6 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
   const say = (b) => { if (b.dataset.a !== 'opt' || b.getAttribute('aria-pressed') !== 'true') on(b.dataset.a, b.dataset.v, b.dataset.k); };
   ui.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.dataset.a === 'sig') return; e.preventDefault(); b.blur(); say(b); });
   ui.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-a=sig]'); if (b) { e.preventDefault(); say(b); } }); // no click delay while driving
-  ui.addEventListener('change', (e) => { const f = e.target.dataset.song && e.target.files[0]; if (f) on('song', e.target.dataset.song, f); });
   $('name').addEventListener('focus', (e) => setTimeout(() => e.target.select(), 30)); $('name').addEventListener('input', (e) => on('name', e.target.value)); $('name').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.target.blur(); on('castok'); } });
   let peak = {}, tellT = 0, tab = LOOK.top ? 'top' : Object.keys(LOOK)[0], map = null, mapKey = ''; const bubbles = [], P = { x: 0, y: 0, ok: false };
   const sheet = (html, id = '') => { const s = $('sheet'); s.innerHTML = html; s.dataset.k = id; show(s, true); show($('scrim'), true); s.style.animation = 'none'; void s.offsetWidth; s.style.animation = ''; };
@@ -56,8 +54,8 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
   const scr = { menu: 1, cast: 1, map: 1, hud: 1 };
   const api = {
     // which full screen is up: menu, cast, map, hud, skip (opening scene) or null
-    screen(name) { for (const k in scr) show($(k), k === name); show($('skip'), name === 'skip'); show($('mute'), name === 'menu' || name === 'cast'); show($('songs'), name === 'menu'); if (name !== 'cast') $('name').blur(); },
-    get free() { return $('tell').hidden; }, get songsOpen() { return !$('sheet').hidden && !!$('so'); },
+    screen(name) { for (const k in scr) show($(k), k === name); show($('skip'), name === 'skip'); show($('mute'), name === 'menu' || name === 'cast'); if (name !== 'cast') $('name').blur(); },
+    get free() { return $('tell').hidden; },
     lost(b) { show($('gone'), b); },
     closeSheet() { $('hud').inert = false; show($('sheet'), false); show($('scrim'), false); }, get sheetOpen() { return !$('sheet').hidden; },
     mute(m) { $('mute').innerHTML = svg(m ? 'off' : 'on'); $('mute').setAttribute('aria-pressed', m); },
@@ -112,10 +110,6 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
         const x = Math.max(8, Math.min(w - b.w - 8, p.x - b.w / 2)), y = Math.max(h * 0.2, Math.min(h - b.h - 90, p.y - b.h - 12)); b.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) scale(${k})`; b.el.style.opacity = Math.min(1, b.life / 0.2); }
     },
     paused() { wrap('pz', `<h2>${esc(UI.paused)}</h2><p class="help">${esc(touch ? UI.helpTouch : UI.helpKeys)}</p><p class="help">${esc(T('helpSignal', touch ? 'Arrow buttons: your signal. Nobody forces you.' : 'Q / E: your signal. Nobody forces you.'))}</p><div class="acts"><button class="btn alt" data-a="menu">${esc(UI.menu)}</button><button class="btn" data-a="resume">${esc(UI.resume)}</button></div>`); },
-    songs(have, arcade, bad) { // the player's own audio files. They stay on this device
-      const S = { main: ['Main song', 'Menu, map and easy roads'], drive: ['Driving song', 'Medium roads and worse'], sad: ['Sad song', 'When you havent arrive gok'] };
-      wrap('so', `<h2>My songs</h2><p class="help">Pick songs you have on this device. The game plays them arcade style. They never leave your device.</p><div class="scroll">${Object.entries(S).map(([k, [n, w]]) => `<div class="item"><h4>${n}</h4><span class="tag">${have[k] ? esc(typeof have[k] === 'string' ? have[k].slice(0, 22) : 'Your song') : 'Built-in tune'}</span><p>${bad === k ? '<b style="color:var(--red)">Cannot play that file. Try an MP3 or M4A.</b>' : w}</p><div class="acts"><button class="btn alt" data-a="songclear" data-v="${k}" ${have[k] ? '' : 'disabled'}>Remove</button><label class="btn alt pickf">Choose a song<input type="file" accept="audio/*,.mp3,.m4a,.wav,.ogg,.aac" data-song="${k}"></label></div></div>`).join('')}</div>
-      <div class="acts"><button class="btn alt" data-a="arcade" aria-pressed="${arcade}">Arcade ${arcade ? 'on' : 'off'}</button><button class="btn" data-a="close">${esc(UI.back || 'Back')}</button></div>`); },
     licence(v) { wrap('li', `<h2>${esc(UI.habits)} ${v.seen.length}/${HABITS.length}</h2><div class="scroll">${HABITS.map((k) => v.seen.includes(k) && HABIT[k] ? `<button class="item" data-a="practise" data-v="${k}"><h4>${esc(HABIT[k].name)}</h4><span class="tag">${esc(UI.practise || 'Practise')}</span><p>${esc(HABIT[k].tell)}</p></button>` : `<div class="item lock"><h4>???</h4><p>${esc(UI.notMet || 'You have not met this driver yet.')}</p></div>`).join('')}</div><div class="acts one"><button class="btn" data-a="close">${esc(UI.back || 'Back')}</button></div>`); },
     food(v) { // every famous stop on the road, then the whole Penang Michelin list
       const F = FOOD, ate = (id) => v.places.includes(id), M = F.MICHELIN, got = M.filter((k) => ate(k.stop)).length;
