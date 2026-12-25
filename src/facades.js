@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bendy, canvasTex, hash } from './lib.js';
+import { bendy, canvasTex, hash, wear } from './lib.js';
 import { SHOPS } from './copy.js';
 // Every shophouse is one 512x640 painted canvas: upper floor, five-foot-way wall, blade sign, roof tiles, colour swatches.
 // Depth is painted as soft light and shadow, never as outlines, so it sits with the rounded 3D toys.
@@ -123,7 +123,8 @@ export function buildFacades() {
   const out = {};
   for (const [zone, list] of Object.entries(PAL)) out[zone] = list.map(([style, wall, trim, shutter, signBg, signCol], i) => {
     seed = 1 + facadeMats.length * 977; const shops = SHOPS?.[zone]?.length ? SHOPS[zone] : SPARE, s = shops[i % shops.length], o = { wall, trim, shutter, signBg, signCol, sign: s.sign, zh: s.zh, shop: s.kind, lit: [] };
-    const map = canvasTex(512, 640, (g) => style(o)(g));
+    const map = canvasTex(512, 640, (g) => { style(o)(g); // old lime plaster: pores, damp patches and rain marks
+      wear(g, 512, 640, { stones: 5200, stains: 20, k: 0.6, seed: 50 + i }); for (let j = 0; j < 34; j++) { const x = hash(j + i * 91) * 384, y = hash(j + i * 91 + 40) * 300, l = 24 + hash(j + 7) * 90, q = g.createLinearGradient(0, y, 0, y + l); q.addColorStop(0, 'rgba(62,44,52,.17)'); q.addColorStop(1, 'rgba(62,44,52,0)'); g.fillStyle = q; g.fillRect(x, y, 1.5 + hash(j + 9) * 4, l); } });
     if (o.shop !== 'roll') o.lit.push(...(o.shop === 'door' ? [[22, 436, 88, 92, 0.75], [274, 436, 88, 92, 0.75]] : [[14, 416, 356, 192, 0.7]])); o.lit.push([28, 340, 328, 48, 0.95], [395, 11, 106, 378, 0.85]);
     const em = canvasTex(256, 320, (e) => { e.fillStyle = '#000'; e.fillRect(0, 0, 256, 320); e.scale(0.5, 0.5); for (const [x, y, w, h, a] of o.lit) { e.globalAlpha = a; e.drawImage(map.image, x, y, w, h, x, y, w, h); } });
     const m = bendy(new THREE.MeshLambertMaterial({ map, emissiveMap: em, emissive: 0xffffff, emissiveIntensity: 0 })); facadeMats.push(m); return m;

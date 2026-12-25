@@ -17,8 +17,8 @@ export const DIM = {
   person: [0.28, 0.25], // smaller than the body
 };
 const HORIZON = 125;
-// One collision costs one amount, by level: 5 collisions on easy trips, 4 on medium, 3 on hard. A light scrape costs `bump`, but the next collision while the uncle chases you counts in full.
-export const ENERGY = { start: 100, max: 130, low: 30, bump: 8, drain: { easy: 0.12, mid: 0.5, hard: 0.42, siao: 0.4 }, hit: [18, 18, 18, 18, 23, 24, 24, 24, 26, 27, 28, 29, 30, 30, 30, 30] }; // hit: by level, no jumps
+// One collision costs one amount, by level: 4 collisions on easy and medium trips, 3 on hard. A light scrape costs `bump`, but the next collision while the uncle chases you counts in full.
+export const ENERGY = { start: 100, max: 130, low: 30, bump: 8, drain: { easy: 0.35, mid: 0.5, hard: 0.42, siao: 0.4 }, hit: [22, 22, 23, 23, 24, 24, 25, 25, 27, 28, 29, 30, 31, 32, 32, 32] }; // hit: by level, no jumps
 const SAFE = 2.6; // seconds of protection after any collision, on top of the time spent reversing
 const BOOST = { turbo: 8, shield: 1, calm: 16, minds: 26, horn: 18 }; // seconds; shield = one hit
 const RATE = { low: 0.88, calm: 0.72, turbo: 1.35 }; // how fast the whole road plays. Slower = the same tells last longer
@@ -182,6 +182,15 @@ export class Sim {
     if ((n.model === 'bus' || n.model === 'lorry') && p.h > 0.6 && small.length && this.rnd() < 0.45) {
       const m = this.pick(small);
       this.npc(p, m, lane, contact + 2 * n.hl + 1.2).hidden = true;
+    } else if (!this.only && (!n.flav || kind === 'bicycle') && this.rnd() < 0.6) this.queueUp(p, n, lane, contact);
+  }
+  // Nobody drives alone here: one or two more ahead of him in the same lane. The way out doesn't change, the road is just fuller.
+  queueUp(p, n, lane, contact) {
+    const mix = this.lv.mix, kinds = n.flav ? ['bicycle'] : [...this.lv.cars, 'moto', 'moto', 'moto', 'van'].filter((m) => mix[m] || this.lv.cars.includes(m));
+    let at = contact, last = n;
+    for (let i = 0, k = this.rnd() < 0.35 ? 2 : 1; i < k; i++) {
+      const m = this.pick(kinds); at += 2 * last.hl + (m === 'bicycle' ? 1.2 : 1.6);
+      last = this.npc(p, m, lane, at); if (m === 'bicycle' && last.model === m) last.flav = 'wobble';
     }
   }
   driveFlavour(n) {
@@ -215,7 +224,7 @@ export class Sim {
     if (taken(s)) { if (bridge || taken(-s)) return; s = -s; }
     const n = this.npc(p, 'moto', s < 0 ? 0 : 2, 0, { role: 'split', free: true, s, line: open, fast: open, state: 'pass' });
     p.exit = exit; n.d = -17; n.T = 0; n.x = s * (open ? LANE / 2 : EDGE);
-    this.splitT = 5 + this.rnd() * 5;
+    this.splitT = 2.5 + this.rnd() * 3;
     this.emit('split', { n, side: s, line: open });
   }
   driveSplit(n, dt) {
@@ -224,9 +233,9 @@ export class Sim {
     // he only filters past on your empty side: if you're in the lane beyond his line, or heading there, he hangs back
     const blocked = n.line && n.d < -(n.hl + P.hl) && (tx === n.s * LANE || Math.abs(this.x - n.x) < gap + 0.2);
     // someone is using the edge up ahead (or is still in the way): sit behind them
-    const stuck = this.npcs.some((o) => o !== n && !o.free && o.d > n.d && o.d - n.d < o.hl + n.hl + 14 && Math.abs(o.x - n.x) < o.hw + n.hw + 0.05);
+    const stuck = this.npcs.find((o) => o !== n && !o.free && o.d > n.d && o.d - n.d < o.hl + n.hl + 14 && Math.abs(o.x - n.x) < o.hw + n.hw + 0.05);
     const cruise = n.fast ? 14 : 10;
-    n.v = approach(n.v ?? cruise, stuck ? -this.cN * 1.25 : blocked ? 0 : cruise, dt * 90);
+    n.v = approach(n.v ?? cruise, stuck ? -this.cN * (stuck.role === 'door' ? 1.5 : 1.25) : blocked ? 0 : cruise, dt * 90);
     n.d += n.v * dt; if (blocked) n.d = Math.min(n.d, -(n.hl + P.hl + 0.3));
     n.brake = blocked;
     // swing out to the edge once he's clear of you and before he meets the next lot
@@ -237,12 +246,13 @@ export class Sim {
     if (beside && Math.abs(n.x - this.x) < gap) { // you moved across while he was alongside: he gets shoved out to the edge, never hit
       n.x = clamp(this.x + n.s * gap, -EDGE, EDGE); n.line = false;
     }
-    for (let i = 0; i < 3; i++) { // squeezed against someone: tuck in behind them instead of through them
+    for (let i = 0; i < 9; i++) { // squeezed against someone (cars queue, so there may be several): tuck in behind them instead of through them
       const o = this.npcs.find((k) => k !== n && !k.free && Math.abs(k.x - n.x) < k.hw + n.hw && Math.abs(k.d - n.d) < k.hl + n.hl);
       if (!o) break; n.d = o.d - o.hl - n.hl - 0.5; n.v = -this.cN * 1.25;
+      if (Math.abs(n.d) < n.hl + P.hl + 0.1 && Math.abs(n.x - this.x) < n.hw + P.hw + 0.05) { n.d = -(n.hl + P.hl + 0.3); n.v = 0; } // no room beside you either: wait behind
     }
     n.yaw = approach(n.yaw, clamp((n.x - x0) / dt * 0.05, -0.4, 0.4), dt * 3); n.roll = -n.yaw;
-    n.dead = n.d > HORIZON * 0.8 || n.d < -18.5;
+    n.dead = n.d > HORIZON * 0.8 || n.d < -18.5 || (n.d > 60 && this.npcs.some((o) => o.role === 'cross' && Math.abs(o.d - n.d) < 9)); // turned off before someone waiting at the kerb
   }
 
   bigModel() { // for gates: something you can't miss
@@ -285,7 +295,7 @@ export class Sim {
 
   nextStop() { return this.pin === null && !this.only ? this.trip.stops?.find((q) => q.S > this.S) : undefined; }
   // Empty road around a food stop: time to see the bay, cross two lanes and brake. [from, to] in trip metres.
-  quiet(q) { return [q.S - 2.1 * this.level(q.S).speed - BRAKE, q.S + 8]; }
+  quiet(q) { return [q.S - 2 * this.level(q.S).speed - BRAKE, q.S + 8]; }
   quietLen(q) { return q.S - this.quiet(q)[0] - 4; }
   roadAt(f) { return this.S + (f - this.F) / (1 - FLOW); } // where on the trip you'll be when F reaches f
 

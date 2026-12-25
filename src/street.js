@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Builder, bend, bendy, canvasTex, hash, lerp, paintMat } from './lib.js';
+import { Builder, bend, bendy, canvasTex, hash, lerp, paintMat, wear } from './lib.js';
 import { R, buildFacades, buildMurals } from './facades.js';
 import { vehicleGeo, plane, softTex } from './vehicles.js';
 import * as LEVELS from './levels.js';
@@ -205,13 +205,19 @@ export class Street {
   }
   #road() {
     const strip = (x0, x1, y, mat, rep, seg = 70) => { const len = 170, g = new THREE.PlaneGeometry(x1 - x0, len, 1, seg); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, mat); m.position.set((x0 + x1) / 2, y, -len / 2 + 18); m.frustumCulled = false; mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping; mat.map.repeat.set(1, len / rep); this.scene.add(m); return { mat, rep }; };
-    const road = canvasTex(512, 512, (g) => {
-      g.fillStyle = '#67636f'; g.fillRect(0, 0, 512, 512); for (let i = 0; i < 2600; i++) { g.fillStyle = hash(i) < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(20,10,30,.09)'; g.fillRect(hash(i + 9e3) * 512, hash(i + 2e4) * 512, 3, 3); }
-      g.fillStyle = 'rgba(30,24,40,.16)'; g.fillRect(320, 90, 110, 160); g.strokeStyle = 'rgba(30,24,40,.35)'; g.lineWidth = 3; g.beginPath(); [[60, 0], [84, 90], [70, 160], [100, 260]].forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y))); g.stroke();
+    const crack = (g, x, y, n, len, seed) => { g.strokeStyle = 'rgba(26,18,32,.42)'; let r = seed * 131; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < n; i++) { x += (hash(r++) - 0.5) * len * 1.1; y += len * (0.35 + hash(r++) * 0.6); g.lineTo(x, y); if (hash(r++) < 0.3) { g.lineTo(x + (hash(r++) - 0.5) * len * 1.8, y + hash(r++) * len * 0.5); g.moveTo(x, y); } } g.stroke(); };
+    const road = canvasTex(1024, 1024, (g) => { // tar with small stones, tyre-polished tracks, a patched hole, hairline cracks and chipped paint
+      g.fillStyle = '#6a6671'; g.fillRect(0, 0, 1024, 1024); g.save(); g.scale(2, 2);
+      for (const x of [58, 122, 224, 288, 390, 454]) { const t = g.createLinearGradient(x - 24, 0, x + 24, 0); t.addColorStop(0, 'rgba(26,18,32,0)'); t.addColorStop(0.5, 'rgba(26,18,32,.2)'); t.addColorStop(1, 'rgba(26,18,32,0)'); g.fillStyle = t; g.fillRect(x - 24, 0, 48, 512); }
+      g.fillStyle = 'rgba(30,24,40,.2)'; g.fillRect(352, 90, 92, 150); g.strokeStyle = 'rgba(20,14,28,.4)'; g.lineWidth = 2; g.strokeRect(352, 90, 92, 150); crack(g, 72, 20, 9, 26, 3); crack(g, 246, 300, 6, 24, 8); crack(g, 408, 330, 7, 20, 5);
       g.fillStyle = '#fbf3df'; for (const x of [171, 341]) { g.fillRect(x - 5, 40, 10, 190); g.fillRect(x - 5, 296, 10, 190); }
-      g.fillStyle = '#ffc23d'; for (const x of [8, 22, 484, 498]) g.fillRect(x, 0, 6, 512); });
-    const pave = canvasTex(128, 128, (g) => { g.fillStyle = '#c9a994'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(60,30,40,.35)'; g.lineWidth = 3; for (let i = 0; i < 4; i++) { g.strokeRect(i * 32, 0, 32, 64); g.strokeRect(i * 32 - 16, 64, 32, 64); } });
-    const kerb = canvasTex(16, 128, (g) => { g.fillStyle = '#fff3dc'; g.fillRect(0, 0, 16, 64); g.fillStyle = '#26202e'; g.fillRect(0, 64, 16, 64); });
+      g.fillStyle = '#ffc23d'; for (const x of [8, 22, 484, 498]) g.fillRect(x, 0, 6, 512); g.restore();
+      for (let i = 0; i < 520; i++) { const x = [342, 682, 22, 50, 974, 1002][i % 6] + (hash(i + 31) - 0.5) * 24; g.fillStyle = 'rgba(96,90,100,.5)'; g.fillRect(x, hash(i + 77) * 1024, 1 + hash(i + 5) * 4, 1 + hash(i + 6) * 5); } // paint worn by tyres
+      wear(g, 1024, 1024, { stones: 15000, stains: 16, seed: 4, wrap: true }); });
+    const pave = canvasTex(256, 256, (g) => { g.fillStyle = '#c9a994'; g.fillRect(0, 0, 256, 256); // each tile fired a little differently, with a lit edge and dark joints
+      for (let i = 0; i < 9; i++) for (const y of [0, 128]) { const x = i * 64 - (y ? 32 : 0), t = hash((i % (y ? 4 : 4)) + y * 3 + 11); g.fillStyle = t < 0.5 ? `rgba(110,60,50,${(0.5 - t) * 0.42})` : `rgba(255,236,210,${(t - 0.5) * 0.4})`; g.fillRect(x, y, 64, 128); g.fillStyle = 'rgba(255,244,225,.3)'; g.fillRect(x + 3, y + 3, 58, 3); g.fillRect(x + 3, y + 3, 3, 122); }
+      wear(g, 256, 256, { stones: 2600, stains: 7, k: 0.8, seed: 9, wrap: true }); g.strokeStyle = 'rgba(60,30,40,.5)'; g.lineWidth = 5; for (let i = 0; i < 5; i++) { g.strokeRect(i * 64, 0, 64, 128); g.strokeRect(i * 64 - 32, 128, 64, 128); } });
+    const kerb = canvasTex(32, 256, (g) => { g.fillStyle = '#fff3dc'; g.fillRect(0, 0, 32, 128); g.fillStyle = '#2b2533'; g.fillRect(0, 128, 32, 128); wear(g, 32, 256, { stones: 420, stains: 6, k: 1.2, seed: 6 }); for (let i = 0; i < 46; i++) { g.fillStyle = 'rgba(140,128,130,.55)'; g.fillRect(hash(i + 400) * 32, hash(i + 500) * 256, 1 + hash(i) * 4, 1 + hash(i + 3) * 3); } });
     this.bay = { value: new THREE.Vector2(1e6, 1e6) }; this.cut = { value: new THREE.Vector2(1e6, 1e6) }; // stretch of road (metres ahead) that Penang Bridge draws itself
     const L = (map) => { const m = bendy(new THREE.MeshLambertMaterial({ map })), base = m.onBeforeCompile; m.customProgramCacheKey = () => 'strip'; m.onBeforeCompile = (q, r) => { base(q, r); q.uniforms.uCut = this.cut; q.uniforms.uBay = this.bay; Object.assign(q.uniforms, SUN);
       q.vertexShader = SHADE_V + 'varying float vAhead, vSide;\n' + q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGp = (modelMatrix * vec4(position, 1.0)).xyz; vAhead = -(modelMatrix * vec4(position, 1.0)).z; vSide = (modelMatrix * vec4(position, 1.0)).x;');

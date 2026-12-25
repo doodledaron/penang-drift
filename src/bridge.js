@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { makeWater } from './effects.js';
-import { Builder, bendy, canvasTex, hash, paintMat } from './lib.js';
+import { Builder, bendy, canvasTex, hash, paintMat, wear } from './lib.js';
 import { SignGeo, buildSigns } from './signs.js';
 // Penang Bridge, built once at load and only moved after that. Real figures are in docs/geography.md; lengths here are squeezed.
 // It starts on the mainland (toll plaza, welcome gantry) and lands on the island. The leg length comes from the trip.
@@ -107,7 +107,9 @@ export class Bridge {
       g.fillStyle = '#6d6873'; g.fillRect(0, 0, 512, 1024); for (let i = 0; i < 3600; i++) { g.fillStyle = hash(i) < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(20,10,30,.08)'; g.fillRect(hash(i + 9e3) * 512, hash(i + 2e4) * 1024, 3, 3); }
       g.fillStyle = 'rgba(30,24,40,.13)'; for (const x of [50, 118, 220, 288, 392, 460]) g.fillRect(x - 14, 0, 30, 1024);
       g.fillStyle = '#fffaf0'; for (const x of [171, 341]) for (const y of [60, 572]) g.fillRect(x - 5, y, 10, 240); for (const x of [10, 494]) g.fillRect(x, 0, 9, 1024);
-      g.fillStyle = '#ffe08a'; for (const x of [171, 341]) for (const y of [430, 942]) g.fillRect(x - 5, y, 10, 14); });
+      g.fillStyle = '#ffe08a'; for (const x of [171, 341]) for (const y of [430, 942]) g.fillRect(x - 5, y, 10, 14);
+      for (let i = 0; i < 260; i++) { g.fillStyle = 'rgba(100,94,104,.5)'; g.fillRect([171, 341, 14, 498][i % 4] + (hash(i + 31) - 0.5) * 12, hash(i + 77) * 1024, 1 + hash(i + 5) * 2, 1 + hash(i + 6) * 4); }
+      wear(g, 512, 1024, { stones: 11000, stains: 14, seed: 12, wrap: true }); });
     this.road = road; road.wrapS = road.wrapT = THREE.RepeatWrapping; this.roadMat = bendy(new THREE.MeshLambertMaterial({ map: road })); this.spanMat = farMat(130, 330, { emissive: 0x5c4c42 }); this.sceneMat = farMat(110, 380);
     this.sea = makeWater({ sunA: -0.05, sunW: 1.1, scale: 2, mirror: 0.16, fog: [70, 420] }); this.seaMat = this.sea.material;
   }

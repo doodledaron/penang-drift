@@ -9,35 +9,36 @@ The last six columns are arrival rates for human-like bots. "Improving" goes fro
 
 | # | Place | Tier | New thing | Legs | Metres | Speed | Tight | Traffic | Hit | Stops | Seconds | slow 700 ms | casual 600 | average 500 | good 350 | sharp 250 | improving |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | chewjetty | easy | nosig | 2 | 1152 | 19 to 21 | 0 | 11 | 18 | 1 | 63 | 100% | 100% | 100% | 100% | 100% | 100% |
-| 2 | clocktower | easy | fake (+ decor) | 2 | 1344 | 21 to 23 | 0.38 | 23 | 18 | 1 | 67 | 100% | 100% | 100% | 100% | 100% | 100% |
-| 3 | cornwallis | easy | straddle | 3 | 1440 | 23 to 24 | 0.75 | 22 | 18 | 2 | 72 | 100% | 100% | 100% | 100% | 100% | 100% |
-| 4 | peranakan | easy | moto | 3 | 1728 | 24 to 25 | 1.1 | 39 | 18 | 2 | 81 | 100% | 100% | 100% | 100% | 100% | 100% |
-| 5 | mural | mid | trishaw | 3 | 2016 | 25 to 26 | 1.16 | 40 | 23 | 2 | 89 | 73% | 92% | 97% | 100% | 100% | 87% |
-| 6 | khookongsi | mid | wrong | 3 | 2208 | 26 to 27 | 1.04 | 44 | 24 | 2 | 93 | 57% | 78% | 90% | 100% | 100% | 80% |
-| 7 | kapitan | mid | double | 4 | 2496 | 27 to 28 | 1.19 | 49 | 24 | 2 | 101 | 42% | 65% | 85% | 100% | 100% | 73% |
-| 8 | chowrasta | mid | cross | 4 | 2592 | 28 to 29 | 1.17 | 44 | 24 | 2 | 101 | 23% | 50% | 80% | 98% | 100% | 69% |
-| 9 | chendul | hard | hog | 4 | 2784 | 29 to 30 | 1.05 | 51 | 26 | 2 | 105 | 25% | 50% | 76% | 100% | 100% | 77% |
-| 10 | komtar | hard | snake | 4 | 2880 | 30 to 31 | 1.18 | 61 | 27 | 2 | 105 | 23% | 53% | 70% | 98% | 100% | 80% |
-| 11 | bluemansion | hard | maybe | 4 | 3264 | 31 to 31 | 0.95 | 54 | 28 | 2 | 115 | 8% | 37% | 61% | 98% | 100% | 74% |
-| 12 | ckt | hard | insta (+ follow) | 4 | 3360 | 31 to 32 | 0.93 | 56 | 29 | 2 | 116 | 13% | 27% | 58% | 95% | 100% | 80% |
-| 13 | gurney | siao | gas | 4 | 3744 | 32 to 33 | 1.03 | 53 | 30 | 2 | 127 | 8% | 25% | 51% | 97% | 100% | 82% |
-| 14 | keklok | siao | door | 4 | 3840 | 33 to 34 | 0.945 | 55 | 30 | 2 | 125 | 2% | 15% | 42% | 93% | 100% | 83% |
-| 15 | hill | siao | gostan | 4 | 4224 | 34 to 34 | 0.96 | 52 | 30 | 2 | 134 | 3% | 12% | 40% | 97% | 100% | 86% |
-| 16 | ferringhi | siao | highbeam | 4 | 4512 | 34 to 35 | 1.01 | 46 | 30 | 2 | 142 | 2% | 10% | 32% | 87% | 100% | 88% |
+| 1 | chewjetty | easy | nosig | 2 | 1536 | 25 to 27 | 1.5 | 53 | 22 | 1 | 64 | 67% | 70% | 89% | 98% | 100% | 68% |
+| 2 | clocktower | easy | fake (+ decor) | 2 | 1728 | 27 to 28 | 1.12 | 59 | 22 | 1 | 68 | 72% | 83% | 94% | 100% | 100% | 75% |
+| 3 | cornwallis | easy | straddle | 3 | 2016 | 28 to 29 | 1.9 | 54 | 23 | 2 | 81 | 77% | 90% | 98% | 100% | 100% | 87% |
+| 4 | peranakan | easy | moto | 3 | 2016 | 29 to 30 | 1.95 | 58 | 23 | 2 | 78 | 92% | 93% | 98% | 100% | 100% | 91% |
+| 5 | mural | mid | trishaw | 3 | 2304 | 30 to 31 | 1.85 | 56 | 24 | 2 | 86 | 53% | 70% | 90% | 97% | 100% | 72% |
+| 6 | khookongsi | mid | wrong | 3 | 2592 | 31 to 32 | 1.4 | 57 | 24 | 2 | 93 | 30% | 43% | 75% | 100% | 100% | 48% |
+| 7 | kapitan | mid | double | 4 | 2784 | 32 to 32 | 1.65 | 60 | 25 | 2 | 97 | 30% | 52% | 77% | 95% | 100% | 63% |
+| 8 | chowrasta | mid | cross | 4 | 2880 | 32 to 33 | 1.2 | 53 | 25 | 2 | 98 | 23% | 58% | 75% | 100% | 100% | 65% |
+| 9 | chendul | hard | hog | 4 | 3168 | 33 to 34 | 1.05 | 59 | 27 | 2 | 105 | 20% | 53% | 74% | 97% | 100% | 72% |
+| 10 | komtar | hard | snake | 4 | 3456 | 34 to 34 | 1.13 | 68 | 28 | 2 | 111 | 28% | 42% | 66% | 95% | 100% | 74% |
+| 11 | bluemansion | hard | maybe | 4 | 3648 | 34 to 35 | 0.98 | 61 | 29 | 2 | 115 | 2% | 23% | 58% | 97% | 100% | 66% |
+| 12 | ckt | hard | insta (+ follow) | 4 | 3744 | 35 to 36 | 0.95 | 64 | 30 | 2 | 115 | 8% | 30% | 56% | 97% | 100% | 80% |
+| 13 | gurney | siao | gas | 4 | 4128 | 36 to 36 | 1.02 | 64 | 31 | 2 | 127 | 7% | 13% | 44% | 88% | 100% | 84% |
+| 14 | keklok | siao | door | 4 | 4416 | 36 to 37 | 0.91 | 62 | 32 | 2 | 130 | 3% | 15% | 36% | 92% | 100% | 84% |
+| 15 | hill | siao | gostan | 4 | 4512 | 37 to 37 | 0.94 | 58 | 32 | 2 | 131 | 7% | 15% | 33% | 85% | 97% | 87% |
+| 16 | ferringhi | siao | highbeam | 4 | 4896 | 37 to 38 | 1 | 57 | 32 | 2 | 141 | 0% | 7% | 30% | 83% | 100% | 84% |
 
 Trips per number: average 600, improving 120, sharp 30, the others 60, so those are good to about 13 points at worst.
 Speed climbs steadily. `HARD` doesn't: some drivers are easier to read than others, so it is tuned per level to keep the average player's curve smooth.
 Bracketed habits are close cousins of the new thing (same trick, same way out). They come alone the first time too.
-Vans start at level 2, buses and lorries at 3, single motorbikes at 4, motorbike pairs, trishaws and bicycles at 5.
+Cars, vans, motorbikes and bicycles are there from level 1. Motorbike pairs, buses and lorries start at level 2, trishaws at 5. Level 4 is still the motorbike lesson: it has twice as many.
+Most slow traffic comes in lines of two or three in the same lane, so the road is full but the way out never changes.
 
 ## Rules
 - Every trip starts on the bridge. Nothing reverses, parks, weaves in packs, crosses on foot or pedals there.
 - The new thing appears alone, twice, as early as the street allows. Nothing from later levels shows up.
 - Sitting in one lane is not a plan: after a while the slow ones end up in front of you. A car that never steers never arrives.
-- Traffic comes in waves, then a gap. From level 4 on, no quiet stretch is longer than 6 s (longest measured 5.7 s). Every trip has a set piece. The last 250 m are clear.
-- Energy: start 100, max 130. A light scrape costs 8. A collision costs one amount: 5 are survived from full on easy, 4 on medium, 3 on hard and very hard. After any collision you are safe for 2.6 s, and whoever you hit drives off.
-- Drain per second: easy 0.12, mid 0.5, hard 0.42, siao 0.4. Under 30 the whole road plays at 88% speed, so slower steering is still enough.
+- Traffic comes in waves, then a gap. No quiet stretch is longer than 6 s (longest measured 5.9 s). Every trip has a set piece. The last 250 m are clear.
+- Energy: start 100, max 130. A light scrape costs 8. A collision costs one amount: 4 are survived from full on easy and medium, 3 on hard and very hard. After any collision you are safe for 2.6 s, and whoever you hit drives off.
+- Drain per second: easy 0.35, mid 0.5, hard 0.42, siao 0.4. Under 30 the whole road plays at 88% speed, so slower steering is still enough.
 - Boosters: turbo 8 s, calm 16 s, thoughts 26 s, super horn 18 s, shield one hit.
 - `double`: 2 to 4 parked cars with hazards on in a kerb lane, sometimes a second row on the other side. There is always a clear lane.
 - `cross`: someone waits at the kerb, then walks out with a palm up. Brake or change lane. A horn makes them stop and stare. Hitting them ends the trip whatever your energy or booster; nobody is hurt. Not on the bridge, not within 60 m of a stall, one person at a time.
@@ -48,11 +49,11 @@ Vans start at level 2, buses and lorries at 3, single motorbikes at 4, motorbike
 - A reader with a 300 ms reaction arrives untouched on every level (640 of 640 trips). With 400 ms, levels 1 to 12 (480 of 480).
 - Each habit alone, 4 levels, 40 tries each: no hits.
 - The same reader stays untouched on low energy, with calm, with super horn, and with turbo coming and going (levels 6, 11, 16), and at 30, 144 and uneven frame rates.
-- A person crossing is on show at least 2.4 s ahead. Braking alone always clears them, also when tired or on a booster. No parked car or person overlaps traffic.
+- A person crossing is on show at least 3.2 s ahead. Braking alone always clears them, also when tired or on a booster. No parked car or person overlaps traffic.
 - All 360 food stops tested can be reached, also from the far lane. Driving past is always possible.
 - 300 random-input trips, and 300 more with every button and booster at once, each end exactly once.
-- never eats: level 1 average 100% good 100%, level 8 average 9% good 55%, level 12 average 6% good 50%, level 16 average 0% good 25%
-- Level 12, 470 ms, the same meal with each booster, 600 trips each: none 56%, turbo 74%, shield 77%, calm 65%, thoughts 65%, super horn 76%.
+- never eats: level 1 average 57% good 99%, level 8 average 4% good 54%, level 12 average 4% good 43%, level 16 average 1% good 33%
+- Level 12, 470 ms, the same meal with each booster, 600 trips each: none 51%, turbo 64%, shield 77%, calm 57%, thoughts 64%, super horn 66%.
 
 ## About the bots
 The human-like bot looks at one pattern at a time, with a varying reaction, and sometimes picks a wrong lane and has to correct:

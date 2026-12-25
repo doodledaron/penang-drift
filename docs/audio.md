@@ -10,10 +10,10 @@ All sound is synthesised in `src/audio.js`. No recordings, samples or lyrics are
 ## Tracks
 | Track | BPM | Tune | Slot |
 |---|---|---|---|
-| menu, easy | 126, 132 | Original ANTHEM: loud koh-tai party song, big dreams, gaps to clap in | main |
-| map | 104 | 望春風 (Bāng Chhun-hong), 16 bars, plus an original 8-bar bridge | main |
-| mid, hard, siao | 138, 154, 176 | Original FIGHT: never-give-up song, minor key. Key goes up each tier, runs get wilder | drive |
-| over | 72 | Original TIPSY: slow heartbreak ballad, deep vibrato and bends | sad |
+| menu, easy | 139, 145 | Original ANTHEM: loud koh-tai party song, big dreams, gaps to clap in | main |
+| map | 114 | 望春風 (Bāng Chhun-hong), 16 bars, plus an original 8-bar bridge | main |
+| mid, hard, siao | 152, 169, 194 | Original FIGHT: never-give-up song, minor key. Key goes up each tier, runs get wilder | drive |
+| over | 79 | Original TIPSY: slow heartbreak ballad, deep vibrato and bends | sad |
 
 Every track is 16 to 32 bars before it loops, with a hook in bars 1-4 and at least one other section.
 

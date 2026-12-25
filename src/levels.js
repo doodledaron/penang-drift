@@ -40,13 +40,14 @@ const ZONES = {
 // How often each habit shows up once you've unlocked it.
 const WEIGHT = { nosig: 4, fake: 3, straddle: 3, wrong: 3, decor: 3, double: 3, gostan: 3, cross: 3.5, hog: 2, snake: 3, maybe: 3, insta: 4, gas: 1, door: 3, follow: 3, highbeam: 1.1 };
 // First level each kind of vehicle appears in ordinary traffic. Vans, buses and lorries drive like cars, only bigger.
-const FROM = { van: 2, bus: 3, lorry: 3, moto: levelOf('moto'), motos: levelOf('moto') + 1, trishaw: levelOf('trishaw'), bicycle: levelOf('trishaw') };
+// Motorbikes and bicycles are on the road from the first trip; the level that teaches them just has more of them.
+const FROM = { van: 1, bus: 2, lorry: 2, moto: 1, motos: 2, trishaw: levelOf('trishaw'), bicycle: 1 };
 
 const mix = (a, b, t) => a + (b - a) * t;
 // Speed climbs steadily from trip to trip, m/s. t = 0..1 through the trip
-const speedAt = (level, t) => 19 + 16 * ((level - 1 + t) / LEVELS) ** 0.7;
+const speedAt = (level, t) => 25 + 13 * ((level - 1 + t) / LEVELS) ** 0.7;
 // Tightness at the start of each level (gaps, warning time, double blocks), tuned from arrival rates in test/sim.mjs (part P)
-export const HARD = [0, 0.38, 0.75, 1.1, 1.16, 1.04, 1.19, 1.17, 1.05, 1.18, 0.95, 0.93, 1.03, 0.945, 0.96, 1.01];
+export const HARD = [1.5, 1.12, 1.9, 1.95, 1.85, 1.4, 1.65, 1.2, 1.05, 1.13, 0.98, 0.95, 1.02, 0.91, 0.94, 1.0];
 const base = (level) => HARD[level - 1], rise = (level) => mix(0.03, 0.12, (level - 1) / (LEVELS - 1));
 
 const GAP = 150, HOME = 190;
@@ -103,7 +104,7 @@ export function levelAt(S) {
   const a = stageAt(S), z = ZONES[a.stage.zone] || ZONES.pantai, L = trip.level, d = Math.max(0, base(L) + rise(L) * a.progress - 0.07 * trip.ease);
   a.d = d; a.speed = speedAt(L, a.progress) * (1 - 0.03 * trip.ease); a.h = d * 1.2; a.breath = Math.max(d > 1.2 ? 0.6 : 0.7, mix(2.5, 0.8, d ** 0.62)) * (1 + 0.06 * trip.ease); a.wave = 3 + Math.round(d * 5);
   a.never = z.never; a.intro = trip.intro; a.also = trip.also; a.block = mix(6, 1.5, Math.min(1, d * 1.5));
-  a.habits = {}; for (const q of DESTS) for (const h of [q.intro, q.also]) if (q.level <= L && WEIGHT[h] && !z.never.includes(h)) a.habits[h] = WEIGHT[h] * (z.likes[h] || 1) * (q.level < L ? 1 : ['gas', 'highbeam', 'cross'].includes(h) ? 1.3 : h === q.also ? 1.6 : 2.2);
+  a.habits = {}; for (const q of DESTS) for (const h of [q.intro, q.also]) if (q.level <= L && WEIGHT[h] && !z.never.includes(h)) a.habits[h] = WEIGHT[h] * (z.likes[h] || 1) * (q.level < L ? 1 : ['gas', 'highbeam', 'cross', 'straddle'].includes(h) ? 1.3 : h === q.also ? 1.6 : 2.2);
   a.mix = {}; for (const m in z.mix) if (L >= (FROM[m] || 1) && !z.never.includes(m)) a.mix[m] = z.mix[m] * (m.startsWith(a.intro) || (a.intro === 'trishaw' && m === 'bicycle') ? 2 : 1);
   a.cars = L > 1 ? ['hatch', 'sedan', 'mpv', 'hatch', 'sedan', 'van'] : ['hatch', 'sedan', 'mpv'];
   // Set pieces only use what you've met. The last one, just before you park, grows with the level.

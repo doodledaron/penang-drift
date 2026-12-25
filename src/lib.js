@@ -11,16 +11,27 @@ const patchBend = (s) => {
   s.vertexShader = 'uniform vec2 uBend;\n' + s.vertexShader.replace('#include <project_vertex>', BEND);
 };
 export const bendy = (m) => { m.onBeforeCompile = patchBend; return m; };
+// Surface grain: one tiling 256 px picture for the whole world. R = fine speckle, G = soft blotches, B = brushed streaks.
+// It has mipmaps, so it melts away in the distance instead of shimmering.
+let _grain; export const grain = () => {
+  if (_grain) return _grain; const N = 256, d = new Uint8Array(N * N * 4), rnd = (x, y, s) => hash(((x % s) + s) % s + (((y % s) + s) % s) * 977 + s * 7919);
+  const val = (x, y, s) => { const u = (x / N) * s, v = (y / N) * s, i = Math.floor(u), j = Math.floor(v), f = (t) => t * t * (3 - 2 * t), a = f(u - i), b = f(v - j); return lerp(lerp(rnd(i, j, s), rnd(i + 1, j, s), a), lerp(rnd(i, j + 1, s), rnd(i + 1, j + 1, s), a), b); };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const k = (y * N + x) * 4;
+    d[k] = 255 * (rnd(x, y, 256) * 0.45 + val(x, y, 128) * 0.55); d[k + 1] = 255 * (val(x, y, 6) * 0.5 + val(x, y, 17) * 0.32 + val(x, y, 48) * 0.18); d[k + 2] = 255 * (val(x, y * 0 + 3, 128) * 0.6 + val(x, y, 64) * 0.4); d[k + 3] = 255; }
+  _grain = new THREE.DataTexture(d, N, N); _grain.wrapS = _grain.wrapT = THREE.RepeatWrapping; _grain.magFilter = THREE.LinearFilter; _grain.minFilter = THREE.LinearMipmapLinearFilter; _grain.generateMipmaps = true; _grain.anisotropy = 4; _grain.needsUpdate = true; return _grain;
+};
 // Vinyl toy finish: matte colour, a broad soft highlight, a thin warm rim and a little darkening near the ground.
 export const lifeT = { value: new THREE.Vector2(0, 1) }; // seconds, strength
 const patchToy = (s) => {
   patchBend(s);
-  s.uniforms.uLife = lifeT; // people standing about: life = sway and head turn (xz), hop (y), own rhythm (w)
-  s.vertexShader = 'varying float vGnd;\nattribute vec4 life;\nuniform vec2 uLife;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  s.uniforms.uGrain = { value: grain() }; s.uniforms.uLife = lifeT; // people standing about: life = sway and head turn (xz), hop (y), own rhythm (w)
+  s.vertexShader = 'varying float vGnd; varying vec2 vGr;\nattribute vec4 life;\nuniform vec2 uLife;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 vGnd = smoothstep(-0.05, 0.55, position.y);
+vGr = vec2(position.x + position.y * 0.73, position.z + position.y * 0.61); // never stretches, whichever way a face looks
 { float lp = life.w + uLife.x; float lk = smoothstep(-0.35, 0.35, sin(lp * 0.9)) - smoothstep(-0.3, 0.3, sin(lp * 0.37 + 2.0)); transformed += life.xyz * vec3(lk, abs(sin(lp * 5.2)), lk) * uLife.y; }`);
-  s.fragmentShader = 'varying float vGnd;\n' + s.fragmentShader
-    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.74, 1.0, vGnd);')
+  s.fragmentShader = 'varying float vGnd; varying vec2 vGr; uniform sampler2D uGrain;\n' + s.fragmentShader
+    .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb *= mix(0.74, 1.0, vGnd);\nfloat gFine = texture2D(uGrain, vGr * 0.9).r - 0.5, gBlot = texture2D(uGrain, vGr * 0.11).g - 0.5;\ndiffuseColor.rgb *= 1.0 + gFine * 0.26 + gBlot * 0.34;')
+    .replace('#include <specularmap_fragment>', '#include <specularmap_fragment>\nspecularStrength *= clamp(1.0 + gFine * 1.6 + gBlot * 1.2, 0.3, 1.8);')
     .replace('#include <opaque_fragment>', `float rim = 1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0); rim *= rim * rim;
       outgoingLight += (diffuseColor.rgb * 0.55 + vec3(0.10, 0.075, 0.05)) * rim * (0.35 + 0.65 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0));
       #include <opaque_fragment>`);
@@ -138,6 +149,12 @@ export class Builder { // collects primitives into one vertex-coloured geometry 
 export function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d', { willReadFrequently: w <= 512 }), w, h);
   const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+// Real-surface wear painted over a canvas: speckle of small stones, soft stains. k = strength
+export function wear(g, w, h, { stones = 0, stains = 0, k = 1, seed = 1, wrap = false } = {}) {
+  let r = seed * 7919; const n = () => hash(r++);
+  for (let i = 0; i < stains; i++) { const x = n() * w, y = n() * h, q = (0.06 + n() * 0.2) * w, dark = n() < 0.6; for (const o of wrap ? [-h, 0, h] : [0]) { const c = g.createRadialGradient(x, y + o, 0, x, y + o, q); c.addColorStop(0, dark ? `rgba(34,24,38,${0.13 * k})` : `rgba(255,240,220,${0.1 * k})`); c.addColorStop(1, 'rgba(40,30,40,0)'); g.fillStyle = c; g.fillRect(x - q, y + o - q, q * 2, q * 2); } }
+  const S = ['rgba(255,248,235,', 'rgba(24,16,30,', 'rgba(150,140,150,', 'rgba(24,16,30,']; for (let i = 0; i < stones; i++) { const t = i & 3, z = 0.8 + n() * 1.7; g.fillStyle = S[t] + ((t === 0 ? 0.2 : 0.26) * k * (0.4 + n() * 0.6)).toFixed(3) + ')'; g.fillRect(n() * w, n() * h, z, z * (0.7 + n() * 0.6)); }
 }
 export const hash = (n) => { let x = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b); x ^= x >>> 13; x = Math.imul(x, 0xc2b2ae35); x ^= x >>> 16; return (x >>> 0) / 4294967296; };
 export const lerp = (a, b, t) => a + (b - a) * t;

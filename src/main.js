@@ -35,7 +35,7 @@ async function boot() {
   const meta = createMeta(store), audio = createAudio();
   // state: menu cast map | intro run pause dying arrived over
   let W = 1, H = 1, tall = 0, quality = 2, state = 'menu', sim = null, trip = null, only = null, dest = null, runSeed = 1, menuS = 40, time = 0, shake = 0, endT = 0, endInfo = null, uncleZ = 11, yaw = 0, yawV = 0, spin = 0, hop = 0, tierNow = '', zoneNow = '', st = stageAt(0), met = new Set(), hurry = 0, intro = null, introT = 0, almost = false, hurt = false;
-  let sig = 0, sigT = 0, sigOff = 0, signals = 0, sigSaid = 0; // my own blinker: just for show
+  let sig = 0, sigT = 0, sigOff = 0, signals = 0; // my own blinker: just for show
   const cam = { x: 0, y: 5, z: 9 };
 
   function dress() { // the chosen person, standing and behind the wheel
@@ -114,9 +114,9 @@ async function boot() {
   function resume() { if (state !== 'pause') return; ui.closeSheet(); state = 'run'; hurry = 0.6; }
   addEventListener('visibilitychange', () => { if (document.hidden) pause(); }); addEventListener('blur', () => { if (!DEV) pause(); });
 
+  // Other drivers never get speech bubbles: they hid the road. Only the player, the uncle and people on foot speak.
   function signal(d) { if (performance.now() - swiped < 350) return; // changes nothing on the road. The locals are just surprised
     if (state !== 'run') return; sig = sig === d ? 0 : d; sigT = 0; sigOff = 0; ui.sig(sig); if (!sig) return; signals++; haptic('lane');
-    if (time > sigSaid) { const n = sim.npcs.filter((k) => k.d > 4 && k.d < 60).sort((x, y) => x.d - y.d)[0]; if (n && COPY.LINES.signal) { sigSaid = time + 5; ui.bubble(pick(COPY.LINES.signal), atCar(n), 1.8); } }
   }
 
   // ---- input
@@ -154,10 +154,10 @@ async function boot() {
       case 'move': audio.play('move', { dir: e.dir }); haptic('lane'); if (sig) sigOff = sig === e.dir ? 0.55 : 0.01; break;
       case 'horn': if (sim.boosts?.horn > 0) sfx('superhorn', 'horn', { long: true }); else audio.play('horn'); haptic('horn'); hop = 0.2; break;
       case 'brake': audio.play('screech', { vol: 0.5, power: clamp(sim.v / 40, 0.2, 1) }); for (const s of [-0.7, 0.7]) for (let i = 0; i < 3; i++) smoke.puff(s, 0.2, 1.6, { size: 0.6 }); break;
-      case 'near': { const m = sim.npcs.find((k) => k.p === e.p?.id && COPY.LINES.traffic?.[k.model]); if (m && Math.random() < 0.5 && (e.habit === 'block' || e.habit === 'gate')) after(0.7, () => ui.bubble(pick(COPY.LINES.traffic[m.model]), atCar(m), 1.6)); } if (HABITS.includes(e.habit) && !met.has(e.habit)) { met.add(e.habit); ui.tell(e.habit); } break;
-      case 'act': { const h = e.habit; ui.bubble(pick((COPY.HABIT[h] || COPY.HABIT.block).calls), atCar(n)); if (SOUND[h]) audio.play(SOUND[h], { pan: pan(n), vol: h === 'highbeam' || SOUND[h] === 'screech' ? 0.35 : undefined }); break; }
+      case 'near': if (HABITS.includes(e.habit) && !met.has(e.habit)) { met.add(e.habit); ui.tell(e.habit); } break;
+      case 'act': { const h = e.habit; if (SOUND[h]) audio.play(SOUND[h], { pan: pan(n), vol: h === 'highbeam' || SOUND[h] === 'screech' ? 0.35 : undefined }); break; }
       case 'part': audio.play('motor', { pan: pan(n) }); break;
-      case 'close': if (n?.model === 'moto' && Math.random() < 0.5) ui.bubble(pick(COPY.LINES.moto), atCar(n), 1.2); else if (Math.random() < 0.3) ui.bubble(pick(COPY.LINES.close), atMe, 1); break;
+      case 'close': if (Math.random() < 0.3) ui.bubble(pick(COPY.LINES.close), atMe, 1); break;
       case 'read': audio.play('read', { combo: e.combo }); if (e.combo % 4 === 0) ui.big(pick(COPY.LINES.read), '', true); break;
       case 'bump': smash(n); sfx('crash_light', 'bump'); haptic('bump'); feel.hitStop(0.05); after(0.5, () => audio.play('horn', { long: true, vol: 0.4, pitch: 0.8 })); shake = 0.5; ui.bubble(pick(COPY.UNCLE.bump), atUncle, 1.8); smoke.burst((sim.x + n.x) / 2, 0.9, 0, ['#fff', '#ffc93c'], 10); break;
       case 'hit': hurt = true; if (e.cause !== 'uncle' && n) smash(n); if (e.cause === 'uncle') audio.play('caught', { vol: 0.6 }); else sfx(n && Math.abs(n.x - sim.x) > 1 ? 'crash_side' : 'crash_full', 'crash', { vol: 0.7 }); after(0.25, () => audio.play('gostan')); haptic('crash'); feel.hitStop(0.09); shake = 0.8; ui.big(line(COPY.TRIP.hit), pick(COPY.LINES.gostan)); after(0.3, () => smoke.burst(sim?.x || 0, 1.2, 1.4, ['#8f8791', '#cfc4c4'], 6)); smoke.burst(sim.x, 0.9, -1.8, ['#fff', '#ffc93c', '#e8392b'], 14); sig = 0; ui.sig(0); break;
@@ -168,7 +168,7 @@ async function boot() {
       case 'boost': if (e.on && e.id === 'turbo') { sfx('turbo', 'rev'); feel.punch(1); } break;
       case 'stage': { if (sim.time < 0.5) break; const s = stageAt(sim.S + 1), c = COPY.STAGE[s.stage.zone]; audio.play('stage'); if (c) ui.big(`${c.name} ${c.zh || ''}`); break; }
       case 'set': if (e.phase === 'end' && e.clean) { audio.play('newbest', { vol: 0.6 }); ui.big(pick(COPY.LINES.set), '', true); } break;
-      case 'split': audio.play('motor', { pan: pan(n), vol: 0.5 }); if (Math.random() < 0.4) after(0.5, () => ui.bubble(pick(COPY.LINES.moto), atCar(n), 1.3)); break;
+      case 'split': audio.play('motor', { pan: pan(n), vol: 0.5 }); break;
       case 'parking': sig = -1; ui.sig(-1); sigOff = 0; audio.play('stage'); ui.clear(); break;
       case 'arrive': arrived(); break;
       case 'over': lost(e); break;

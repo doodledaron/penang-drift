@@ -21,15 +21,15 @@ const TIPSY_C = ['~A5.6 G5.2 F5.4 C5.4|~G5.8 E5.6 -.2|F5.2 E5.2 D5.4 ~A5.8|~F5.1
 
 // tr = key change in semitones, vib = vibrato depth in cents, lv = level, matched by measured loudness (test/audio.mjs --render prints it).
 export const TRACKS = {
-  menu: { bpm: 126, lv: 1, bass: 'bounce', drum: 'party', arp: 2, parts: [ANTHEM, ANTHEM_V, ANTHEM, ANTHEM_C] },
-  easy: { bpm: 132, lv: 1, tr: -3, bass: 'euro', drum: 'party', arp: 2, parts: [ANTHEM, ANTHEM_C, ANTHEM, ANTHEM_V] },
-  map: { bpm: 104, lv: 1, bass: 'getai', drum: 'getai', arp: 2, parts: [[WIND, WIND_CH], [
+  menu: { bpm: 139, lv: 1, bass: 'bounce', drum: 'party', arp: 2, parts: [ANTHEM, ANTHEM_V, ANTHEM, ANTHEM_C] },
+  easy: { bpm: 145, lv: 1, tr: -3, bass: 'euro', drum: 'party', arp: 2, parts: [ANTHEM, ANTHEM_C, ANTHEM, ANTHEM_V] },
+  map: { bpm: 114, lv: 1, bass: 'getai', drum: 'getai', arp: 2, parts: [[WIND, WIND_CH], [
     'A4.4 C5.4 ~E5.6 D5.2|C5.4 A4.4 ~A4.8|G4.4 C5.4 E5.4 G5.4|~D5.12 -.4|E5.4 E5.2 G5.2 ~A5.4 G5.4|A5.6 G5.2 E5.4 C5.4|D5.2 E5.2 ~G5.4 E5.4 D5.4|~D5.6 C5.2 A4.4 G4.4',
     'Am|F|C|G|Am|F|G|G']] },
-  mid: { bpm: 138, lv: 1, bass: 'bounce', drum: 'pop', arp: 2, parts: [FIGHT, FIGHT_L, FIGHT] },
-  hard: { bpm: 154, lv: 1, tr: 2, bass: 'euro', drum: 'euro', arp: 1, parts: [FIGHT, FIGHT_L, FIGHT_R] },
-  siao: { bpm: 176, lv: 1, tr: 3, bass: 'euro', drum: 'siao', arp: 1, parts: [FIGHT_R, FIGHT, FIGHT_R, FIGHT_L] },
-  over: { bpm: 72, lv: 1, vib: 36, bass: 'slow', drum: 'slow', arp: 2, parts: [TIPSY, TIPSY_C] },
+  mid: { bpm: 152, lv: 1, bass: 'bounce', drum: 'pop', arp: 2, parts: [FIGHT, FIGHT_L, FIGHT] },
+  hard: { bpm: 169, lv: 1, tr: 2, bass: 'euro', drum: 'euro', arp: 1, parts: [FIGHT, FIGHT_L, FIGHT_R] },
+  siao: { bpm: 194, lv: 1, tr: 3, bass: 'euro', drum: 'siao', arp: 1, parts: [FIGHT_R, FIGHT, FIGHT_R, FIGHT_L] },
+  over: { bpm: 79, lv: 1, vib: 36, bass: 'slow', drum: 'slow', arp: 2, parts: [TIPSY, TIPSY_C] },
 };
 export const SOUNDS = ['horn', 'move', 'coin', 'kopi', 'tri', 'read', 'bump', 'crash', 'gostan', 'rev', 'beep', 'blink', 'stage', 'click', 'newbest', 'caught', 'motor', 'screech', 'eat', 'low', 'turbo', 'superhorn', 'door', 'win', 'signal', 'oi', 'wasted',
   'crash_light', 'crash_side', 'crash_full', 'door_open', 'seatbelt', 'engine_start', 'wok', 'cup', 'cheer', 'map_pick', 'unlock', 'page'];
