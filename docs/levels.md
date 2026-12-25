@@ -28,6 +28,7 @@ The last six columns are arrival rates for human-like bots. "Improving" goes fro
 
 Trips per number: average 600, improving 120, sharp 30, the others 60, so those are good to about 13 points at worst.
 Speed climbs steadily. `HARD` doesn't: some drivers are easier to read than others, so it is tuned per level to keep the average player's curve smooth.
+Fakes start only when you are close: 1.5 to 2.1 s ahead (23 to 43 m, was 3.4 s). Five kinds, all seen before any repeats back to back: slide, jab, nose, brake, swing. They share one tell: he stops at the line, a real one keeps coming. Which kind he picks has its own dice, so it never changes the other traffic.
 Bracketed habits are close cousins of the new thing (same trick, same way out). They come alone the first time too.
 Cars, vans, motorbikes and bicycles are there from level 1. Motorbike pairs, buses and lorries start at level 2, trishaws at 5. Level 4 is still the motorbike lesson: it has twice as many.
 Most slow traffic comes in lines of two or three in the same lane, so the road is full but the way out never changes.

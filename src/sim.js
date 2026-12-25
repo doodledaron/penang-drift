@@ -32,6 +32,17 @@ const RIDERS = ['rider', 'rider', 'rider', 'rider', 'delivery', 'delivery', 'del
 
 // In the order the levels teach them.
 export const HABITS = ['nosig', 'fake', 'decor', 'straddle', 'wrong', 'double', 'cross', 'hog', 'snake', 'maybe', 'insta', 'follow', 'gas', 'door', 'gostan', 'highbeam'];
+// Five ways to fake you. u = 0..1 through the act. Each gives [how far to the line, how far the nose turns, brake lights].
+// Whatever he does, he stops at the line (w = 1) and goes back. A real one keeps coming: that is the only tell they share.
+const bump = (u, a, b) => (u > a && u < b ? Math.sin(((u - a) / (b - a)) * Math.PI) ** 2 : 0);
+const hold = (u, a, b) => smooth(u / a) * (1 - smooth((u - b) / (1 - b)));
+export const FAKES = {
+  slide: (u) => [hold(u, 0.45, 0.7), 0, false],                                             // drifts over, sits on the line, drifts back
+  jab: (u) => [bump(u, 0, 0.42) * 0.55 + bump(u, 0.42, 1), 0, false],                       // a small one, then a big one
+  nose: (u) => [hold(u, 0.4, 0.6) * 0.5, hold(u, 0.3, 0.6), false],                         // turns in like a real one, then thinks again
+  brake: (u) => [hold(u, 0.55, 0.75) * 0.85, hold(u, 0.5, 0.7) * 0.4, u < 0.75],            // brakes and signals as if he found his junction
+  swing: (u) => [bump(u, 0.3, 1) - bump(u, 0, 0.42) * 0.4, bump(u, 0.3, 0.85) * 0.6, false], // swings out the other way first, like a lorry
+};
 const LOOKS = { bicycle: ['uncle', 'uncle', 'tourist', 'student'], trishaw: ['tourists', 'tourists', 'empty'] }; // variants drawn in vehicles.js
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -44,7 +55,7 @@ export class Sim {
   // startS  dev: start this many metres into the trip
   // only / pin   testing: one habit on repeat / stay in one leg forever
   constructor({ trip = null, seed = 1, startS = 0, only = null, pin = null } = {}) {
-    this.r = seed >>> 0 || 1;
+    this.r = seed >>> 0 || 1; this.seed0 = this.r % 9973; this.fakeN = 0;
     this.t = 0; this.time = 0;
     this.trip = trip ? setTrip(trip) : getTrip();
     this.only = only; this.pin = pin;
@@ -398,7 +409,10 @@ export class Sim {
     } else if (type === 'fake') {
       const L = sit === null ? Math.floor(this.rnd() * 3) : sit === 1 ? 1 : 2 - sit;
       const t = L === 1 ? this.pick([0, 2]) : 1;
-      this.npc(p, car(), L, at, { role: 'fake', t });
+      const rnd = () => { const v = Math.sin((this.seed0 + ++this.fakeN) * 127.1) * 43758.5453; return v - Math.floor(v); }; // own dice: which fake he picks never changes the rest of the traffic
+      if (!this.fakes?.length) { const last = this.fake; this.fakes = Object.keys(FAKES); for (let i = 4; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [this.fakes[i], this.fakes[j]] = [this.fakes[j], this.fakes[i]]; } if (this.fakes[4] === last) this.fakes.reverse(); } // all five before any comes again
+      const act = this.fake = this.fakes.pop(), T0 = spec.intro ? 2.1 : lerp(1.5, 2.1, rnd()); // drives like anybody else until you are this close (seconds)
+      this.npc(p, car(), L, at, { role: 'fake', t, act, T0, sig: act === 'brake' || (act === 'jab' && rnd() < 0.5), big: lerp(0.85, 1, rnd()) });
       this.fill(p, third(L, t), at + this.rnd() * 2);
       p.safe = [t];
     } else if (type === 'maybe') {
@@ -497,13 +511,11 @@ export class Sim {
         }
       }
     } else if (n.role === 'fake') {
-      if (T < 3.4) n.blink = T > 0.7 ? n.t - n.L : 0;
-      const k = clamp((2.5 - T) / 1.6, 0, 1); // two lunges, always back before contact
-      const w = Math.sin(k * Math.PI * 2) ** 2;
-      // the lie: he slides over but the nose stays dead straight
-      n.x = LX[n.L] + (LX[n.t] - LX[n.L]) * 0.33 * w; n.yaw = 0;
-      n.roll = (n.t - n.L) * 0.05 * w;
-      if (k > 0.05 && !n.acted) { n.acted = true; this.emit('act', { habit: 'fake', n }); }
+      const u = clamp((n.T0 - T) / (n.T0 - 0.35), 0, 1), dir = n.t - n.L, [w, nose, brake] = FAKES[n.act](u); // back in his lane just before you are level
+      n.x = LX[n.L] + dir * (LANE / 2 - n.hw + 0.12) * n.big * w; // his tyres touch the line, never cross it
+      n.yaw = dir * 0.24 * nose; n.roll = dir * 0.05 * w; n.brake = brake && u > 0;
+      n.blink = n.sig && u > 0 && u < 0.8 ? dir : 0;
+      if (u > 0.05 && !n.acted) { n.acted = true; this.emit('act', { habit: 'fake', n }); }
     } else if (n.role === 'door') {
       n.off = clamp((n.fp - this.F) * 0.22, 0, 5); // parked, so he comes at you faster than the traffic
       n.door = smooth((n.tc + 0.5 - T) / 0.5); n.step = smooth((n.tc - T) / 0.6); // door first, then the driver

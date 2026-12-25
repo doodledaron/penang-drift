@@ -79,7 +79,7 @@ if (!part || part === 'only') {
   for (const l of LV) jobs.push(['B', 300, l]);
   for (const l of LV.slice(0, 12)) jobs.push(['B', 400, l]);
   for (const l of [6, 11, 16]) jobs.push(['K', l]);
-  jobs.push(['G']);
+  jobs.push(['G'], ['U']);
   for (const l of [1, 8, 12, 16]) for (const i of [2, 3]) jobs.push(['N', i, l]);
   for (const m of ['idle', 'trust']) for (const l of m === 'idle' ? [1, 2, 3, 8, 16] : [1, 8, 16]) jobs.push(['C', m, l]);
   PLAYERS.forEach((_, i) => { for (const l of LV) jobs.push(['P', i, l]); });
@@ -91,7 +91,7 @@ if (!part || part === 'only') {
     c.stdout.on('data', (d) => (t += d)); c.stderr.on('data', (d) => (t += d));
     c.on('close', (code) => { out[i] = t.trimEnd(); if (code) bad++; done(); }); }); } };
   await Promise.all(Array.from({ length: Math.max(1, availableParallelism() - 2) }, lane));
-  console.log('A each habit alone (level 4/8/12/16). B whole trips, perfect reader with late reactions. C arrival by belief. I what each level teaches.\nT pacing. M motorbikes. E events, edge cases. L 30 min in one leg. P arrival rate per level, human-like. K low energy and each booster, perfect reader. G food stops. N never eats.');
+  console.log('A each habit alone (level 4/8/12/16). B whole trips, perfect reader with late reactions. C arrival by belief. I what each level teaches.\nT pacing. M motorbikes. E events, edge cases. L 30 min in one leg. P arrival rate per level, human-like. K low energy and each booster, perfect reader. G food stops. N never eats. U the five fakes.');
   const get = (k) => out.filter((_, i) => jobs[i][0] === k);
   console.log(out.filter((_, i) => !'PN'.includes(jobs[i][0])).join('\n'));
   const p = get('P').map(Number), nn = get('N').map(Number);
@@ -136,6 +136,21 @@ if (!part || part === 'only') {
   for (let seed = 1; seed <= n; seed++) { let end = -9, on = false; const r = play({ seed, level: +a1, watch: (s) => { if (Math.floor(s.time) % 12 === 5 && !s.boosts.turbo && !s.parking && !s.stopping && s.time - end > 5) { s.boosts.turbo = 4; on = true; } if (on && !s.boosts.turbo) { on = false; end = s.time; } }, onEvent: (e, s) => { if (['hit', 'bump', 'over'].includes(e.type) && (s.boosts.turbo > 0 || s.time - end < 1)) turbo++; } }); if (r.won && r.clean) ok++; }
   row.push(`turbo ${ok}/${n}`); bad += turbo + n - ok;
   console.log(`K level ${a1} untouched:`, row.join(', '));
+} else if (part === 'U') { // fakes: quiet until you are close, never over the line, all five really different, and holding your lane is always right
+  const kinds = {}, order = []; let real = 9, hold = 0, all = 0;
+  for (const level of [2, 8, 16]) for (let seed = 1; seed <= 30; seed++) {
+    const seen = new Set(), done = new Map(); const r = play({ seed, level, energy: 100, opt: { only: 'fake', pin: 1 }, secs: 60, watch: (s) => { for (const n of s.npcs) if (n.role === 'fake') {
+      const lane = (n.t - n.L) * (n.x - (n.L - 1) * 3.2), k = (kinds[n.act] ??= { n: 0, start: [], metres: [], peak: 0, back: 0, nose: 0, brake: 0, blink: 0 });
+      if (!seen.has(n.id)) { seen.add(n.id); k.n++; order.push(n.act); }
+      const still = Math.abs(lane) < 1e-6 && !n.yaw && !n.blink && !n.brake; if (n.T > 2.11) need(still, `${n.act} gives himself away early`);
+      if (!still && !done.has(n.id)) { done.set(n.id, 1); k.start.push(n.T); k.metres.push(n.d - n.hl - 1.75); }
+      k.peak = Math.max(k.peak, lane + n.hw - 1.6); k.back = Math.min(k.back, lane); k.nose = Math.max(k.nose, Math.abs(n.yaw)); if (n.brake) k.brake = 1; if (n.blink) k.blink = 1;
+      if (n.T <= 0.3) need(Math.abs(lane) < 0.01, `${n.act} is not back in his lane`);
+    } } }); all++; if (r.clean) hold++;
+  }
+  for (const [a, k] of Object.entries(kinds)) console.log('U', a.padEnd(6), `${k.n} seen, starts ${Math.min(...k.start).toFixed(2)} to ${Math.max(...k.start).toFixed(2)} s ahead (${Math.min(...k.metres).toFixed(0)} to ${Math.max(...k.metres).toFixed(0)} m), tyres ${k.peak.toFixed(2)} m on the line, other way ${(-k.back).toFixed(2)} m, nose ${k.nose.toFixed(2)}, brake ${k.brake}, blinker ${k.blink}`);
+  let twice = 0; order.forEach((a, i) => { if (i && a === order[i - 1]) twice++; }); console.log(`U drove through untouched ${hold}/${all}`);
+  need(Object.keys(kinds).length === 5 && Object.values(kinds).every((k) => k.n > 20), 'not five fakes'); need(Object.values(kinds).every((k) => k.peak <= 0.121), 'a fake crosses the line'); need(hold === all, 'a fake cost a perfect reader something');
 } else if (part === 'G') { // food stops
   const NO = ['lorbak', 'hokkienmee', 'wantanmee', 'kttng', 'ckt', 'currymee', 'ohchien', 'tausarpneah'];
   for (const d of DESTS) for (let seed = 1; seed <= 200; seed++) {

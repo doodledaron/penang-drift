@@ -155,7 +155,7 @@ async function boot() {
       case 'horn': if (sim.boosts?.horn > 0) sfx('superhorn', 'horn', { long: true }); else audio.play('horn'); haptic('horn'); hop = 0.2; break;
       case 'brake': audio.play('screech', { vol: 0.5, power: clamp(sim.v / 40, 0.2, 1) }); for (const s of [-0.7, 0.7]) for (let i = 0; i < 3; i++) smoke.puff(s, 0.2, 1.6, { size: 0.6 }); break;
       case 'near': if (HABITS.includes(e.habit) && !met.has(e.habit)) { met.add(e.habit); ui.tell(e.habit); } break;
-      case 'act': { const h = e.habit; if (SOUND[h]) audio.play(SOUND[h], { pan: pan(n), vol: h === 'highbeam' || SOUND[h] === 'screech' ? 0.35 : undefined }); break; }
+      case 'act': { const h = e.habit, s = h === 'fake' && !n.sig ? 'screech' : SOUND[h]; if (s) audio.play(s, { pan: pan(n), vol: h === 'highbeam' || s === 'screech' ? 0.35 : undefined }); /* a fake must not sound different from a real one */ break; }
       case 'part': audio.play('motor', { pan: pan(n) }); break;
       case 'close': if (Math.random() < 0.3) ui.bubble(pick(COPY.LINES.close), atMe, 1); break;
       case 'read': audio.play('read', { combo: e.combo }); if (e.combo % 4 === 0) ui.big(pick(COPY.LINES.read), '', true); break;

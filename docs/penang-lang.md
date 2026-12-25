@@ -125,3 +125,5 @@ No source ranks given names by age in Penang, so the picks are a judgement. Hokk
 
 ## Scolding
 Mild and medium only. "PIN PIN PIN" and "PONNNN" are horn sounds, not the start of a real curse. No strong word, parent or body part is used.
+
+- "Fake" is the word for a pretend lane change: "Fake you ah", "Fake 9 you ah", "I want to fake you". Given by the game's owner. Never use "bluff".

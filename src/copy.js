@@ -50,10 +50,10 @@ export const HABIT = {
     dead: ["Kena gostan. He ciak m tiok iok.", "He missed the junction, not you.", "He went backwards. So did your day."],
   },
   fake: {
-    name: 'Bluff Only', zh: '假动作',
-    tell: 'Slides at you, but nose stays straight = bluff. Hold your lane.',
-    calls: ["Bluff lu nia! Kancheong hamik?", "Sam pat! In or out?!", "Tiok chnae kia, boh?", "Coming... aiya, mai la", "Tipu saja!", "吓你一下而已"],
-    dead: ['He bluff only. You so kancheong.', 'Nose straight = bluff. You ran into it.', '他做戏,你当真。'],
+    name: 'Fake You Ah', zh: '假动作',
+    tell: 'Starts coming in, then stops at the line = fake. Real ones keep coming.',
+    calls: ["Fake you ah! Kancheong hamik?", "Fake 9 you ah!", "I want to fake you!", "Sam pat! In or out?!", "Tiok chnae kia, boh?", "Coming... aiya, mai la", "Tipu saja!", "吓你一下而已"],
+    dead: ['Fake you ah! You so kancheong.', 'Fake 9 you ah!', 'He want to fake you. You let him.', 'He stopped at the line. You didn\'t.', '他做戏,你当真。'],
   },
   hog: {
     name: 'Kapcai Committee', zh: '三车开会',
@@ -269,7 +269,7 @@ export const DEST = {
   clocktower: {
     name: 'Jubilee Clock Tower', zh: '大钟楼', sign: 'CLOCK TOWER',
     why: 'You said "reach in 5 minutes" one hour ago. The clock can prove it.',
-    arrive: ['Big clock says late. Penang says on time.', 'Friend: "I also just reach." Bluff!', 'Clock still standing. You also!'],
+    arrive: ['Big clock says late. Penang says on time.', 'Friend: "I also just reach." Fake 9 you ah!', 'Clock still standing. You also!'],
   },
   cornwallis: {
     name: 'Fort Cornwallis', zh: '康华丽堡', sign: 'FORT CORNWALLIS',
