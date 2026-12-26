@@ -196,7 +196,7 @@ export const UI = {
   play: 'Gia!', again: 'Try again la', next: 'Next trip', menu: 'Go home', paused: 'Kopi break', resume: 'Sambung',
   nameTitle: 'Lu eh name?', namePick: 'Pick one', nameType: 'Or type your own', nameOk: 'OK can', nameChange: 'Change name',
   chooseWho: 'Who is driving?', customise: 'Customise', skin: 'Skin', hair: 'Hair', top: 'Top', color: 'Colour', bottom: 'Bottom', extra: 'Extra',
-  map: 'Penang map', level: 'Level', surprise: 'Surprise me', skip: 'Skip', lockedPlace: 'Reach {place} first', opened: 'New place open:', newThing: 'New today:', signalLeft: 'Signal left', signalRight: 'Signal right',
+  map: 'Penang map', level: 'Level', surprise: 'Surprise me', skip: 'Skip', lockedPlace: 'Reach {place} first', opened: 'New place open:', signalLeft: 'Signal left', signalRight: 'Signal right',
   places: 'Places', placeNew: 'New place!', placeLocked: 'Havent reach gok', tripTo: 'Trip to', from: 'From Penang Bridge', toGo: 'to go', arrived: 'Reached liao!', failed: 'Havent arrive gok!',
   energy: 'Energy', lowEnergy: 'Havent eat gok!', extraHealth: 'Extra health', foodAhead: '{food} in {m} m. Keep left!', eaten: 'Eaten', tasted: 'Food tasted', tastedNone: 'Havent taste gok', eating: 'Tan ah, tapau...', boosters: 'Boosters', time: 'Time', hits: 'Hits', best: 'Best time', newBest: 'Fastest so far!', trips: 'Trips', wins: 'Arrived', reached: 'You got this far',
   habits: 'Driver types', garage: 'Cars', newHabit: 'New siao driver!', distance: 'Distance', metres: 'metres', reads: 'dodged', signals: 'signals',
