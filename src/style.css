@@ -264,3 +264,13 @@ button.nx{min-height:46px;background:#ffc93c;color:var(--rim);border-radius:13px
 @media (max-width:560px) and (max-height:680px){#mapbox{bottom:calc(var(--sb) + 294px)}}
 @media (max-height:520px),(min-width:900px) and (min-height:521px){#mapbox{bottom:0}}
 @media (max-height:380px){#card .best{display:none}}
+/* food stop: a slim strip at the foot of the screen, the eating scene stays free. The driving buttons step aside */
+body.eating .sig,body.eating .pon{visibility:hidden}#big:has(.strip){top:auto!important;bottom:calc(var(--sb) + 18px);padding:0 14px}
+.strip{display:inline-grid;grid-template-columns:54px minmax(0,auto) auto;column-gap:11px;align-items:center;text-align:left;max-width:min(100%,600px);background:var(--cream);color:var(--ink);border-radius:20px;padding:8px 13px 9px 9px;box-shadow:inset 0 0 0 2.5px #ffc93c,0 0 0 3px var(--rim),0 5px 0 3px var(--rim);animation:strip .32s cubic-bezier(.3,1.4,.5,1) both}@keyframes strip{from{transform:translateY(120%)}}
+.strip svg{width:54px;height:54px;grid-row:1/3;display:block}.strip h3{font:900 20px/1.1 Nunito,sans-serif;align-self:end}.strip h3 span{color:var(--red);font-size:17px;white-space:nowrap}.strip p{font-size:14px;line-height:1.2;align-self:start;margin-top:3px}.strip p b{font-weight:900;margin-right:7px}.strip p i{font-style:normal;font-weight:900;color:#1f6f4a}
+.strip aside{grid-column:3;grid-row:1/3;display:grid;gap:5px;justify-items:stretch;text-align:center}.strip em{font-style:normal;font-weight:900;font-size:14px;line-height:1.15;white-space:nowrap;color:#fff;border-radius:9px;padding:4px 9px}.strip em:first-child{background:var(--red)}
+@media (max-width:560px){.strip{width:100%;grid-template-columns:50px minmax(0,1fr) auto}.strip svg{width:50px;height:50px}.strip h3{font-size:18px}.strip h3 span{font-size:16px}.strip p b,.strip p i{display:block;margin:0}.strip p{font-size:13.5px}}
+@media (max-height:520px){#big:has(.strip){bottom:calc(var(--sb) + 11px)}.strip{padding-block:5px 6px}.strip svg{width:44px;height:44px}.strip{grid-template-columns:44px minmax(0,auto) auto}}
+@media (prefers-reduced-motion:reduce){.strip{animation:none}}
+body.eating #tell,body.eating #fly{visibility:hidden}
+@media (max-height:520px){body.eating #togo{visibility:hidden}}

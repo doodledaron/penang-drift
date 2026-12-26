@@ -81,7 +81,7 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
     // which full screen is up: menu, cast, map, hud, skip (opening scene) or null
     screen(name) { opening = name === 'map'; for (const k in scr) show($(k), k === name); show($('skip'), name === 'skip'); show($('mute'), name === 'menu' || name === 'cast'); if (name !== 'cast') $('name').blur(); },
     // One line at a time while driving. 3 = you must see it, 2 = waits for its turn, 1 = small talk, only when nothing else is up
-    line(level, show, secs = 2.6) {
+    line(level, show, secs = 2.6) { if ($('big').querySelector('.strip')) return; // eating: nothing covers the scene
       if (lineT > 0 ? level >= 3 || level > lineL : level > 1 || quietT <= 0) { api.clear(true); show(); lineL = level; lineT = secs; }
       else if (level > 1) { waiting.push({ level, show, secs, ttl: 4 }); if (waiting.length > 2) waiting.shift(); }
     },
@@ -134,9 +134,9 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
         e.innerHTML = `${dish(f.food)}<div>${must ? `<h3>${esc(more ? UI.eatSoon : UI.eatNow)}</h3><p>${nm}, ${st}</p><p class="es"></p>` : `<h3>${nm}</h3><p>${st}</p>${f.award ? `<i>${esc(award(f.award))}</i>` : ''}`}</div><strong>${svg('left')}<span></span><small>${esc(UI.keepLeft)}</small></strong>`; }
       const s = `${Math.ceil(m / 10) * 10} m`; if (last.fm !== s) { last.fm = s; e.querySelector('strong span').textContent = s; }
       if (must) { const k = Number.isFinite(secs) ? Math.max(0, Math.ceil(secs)) : null; if (last.fs !== k) { last.fs = k; e.querySelector('.es').textContent = k === null ? '' : fill(UI.energyLeft, { n: k }); } } },
-    eat(food) { // the dish slides in while the car stops for tapau
+    eat(food) { // a slim strip under the eating scene: what, where, what it gives
       show($('tell'), false); tellT = 0; const got = cur && last.e != null ? Math.round(cur.energy) - last.e : 0, plus = got > 0 ? got : food.energy; // the tank has a top, so show what you really got
-      const f = FOOD.FOODS[food.food] || { name: food.food }, b = FOOD.BOOST?.[f.boost]; $('big').innerHTML = `<div class="dish">${dish(food.food)}<h3>${esc(f.name)} <span>${esc(f.zh || '')}</span></h3><p><b>${esc(food.place || '')}</b></p>${food.where ? `<p class="st">${esc(food.where)}</p>` : ''}<p class="tags">${plus ? `<em>${esc(fill(UI.plusEnergy, { n: plus }))}</em>` : ''}${b ? `<em>${esc(b.name)}</em>` : ''}</p></div>`; },
+      const f = FOOD.FOODS[food.food] || { name: food.food }, b = FOOD.BOOST?.[f.boost]; $('big').innerHTML = `<section class="strip">${dish(food.food)}<h3>${esc(f.name)} <span>${esc(f.zh || '')}</span></h3><p><b>${esc(food.place || '')}</b>${food.where ? `<i>${esc(food.where)}</i>` : ''}</p><aside>${plus ? `<em>${esc(fill(UI.plusEnergy, { n: plus }))}</em>` : ''}${b ? `<em class="b-${esc(f.boost)}">${esc(b.name)}</em>` : ''}</aside></section>`; },
     horn(sim) { // the horn button. Super horn: big, gold, with the seconds left around it
       const v = sim.boosts?.horn || 0, b = $('pon'); if (v > superMax) superMax = v; if (v <= 0) superMax = 0; const k = Math.ceil(v); if (last.horn === k && k <= 0) return;
       b.classList.toggle('super', v > 0); if (v > 0) b.style.setProperty('--left', (v / superMax).toFixed(3)); if (last.horn !== k) { last.horn = k; b.querySelector('b').textContent = k > 0 ? k : ''; } },

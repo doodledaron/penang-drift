@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Sim, HABITS, LX, DIM } from './sim.js';
+import { Sim, HABITS, LX, DIM, EAT } from './sim.js';
 import * as VEH from './vehicles.js';
 import { carStart, carStep, crashStart, crashStep, crashClear } from './motion.js';
 import { DESTS, makeTrip, setTrip, stageAt } from './levels.js';
@@ -11,6 +11,7 @@ import { Street } from './street.js';
 import { Vehicle, VehiclePool } from './vehicles.js';
 import { DYE, LOOK, TONE, defaultLook, fixLook, makeAvatar, makePin } from './characters.js';
 import { createIntro } from './intro.js';
+import { createEatScene } from './eatscene.js';
 import { createEffects, haptic } from './effects.js';
 import { Smoke, Minds, project } from './fx.js';
 import { createUI, fill, pick, placeName } from './ui.js';
@@ -18,7 +19,7 @@ import * as COPY from './copy.js';
 import { Coins } from './coins.js';
 import { CARS } from './cars.js';
 
-import { NOPORK } from './food.js';
+import { FOODS, NOPORK } from './food.js';
 const JOLT = Math.PI / 4.2, jolt = (S) => Math.abs(Math.sin(S * JOLT)); // one bump every 4.2 m, same as in bumps.js
 let rough = 0, roughSaid = false;
 const DEV = location.hash.includes('dev');
@@ -40,6 +41,7 @@ async function boot() {
   let stage = 1, shown = 'player', spinT = 0, warned = null; // the car on the showroom floor, and the stall we already shouted about
   // state: menu cast map garage | intro run pause dying arrived over
   let W = 1, H = 1, tall = 0, quality = 2, state = 'menu', sim = null, trip = null, only = null, dest = null, runSeed = 1, menuS = 40, time = 0, shake = 0, endT = 0, endInfo = null, uncleZ = 11, yaw = 0, yawV = 0, spin = 0, hop = 0, tierNow = '', zoneNow = '', st = stageAt(0), met = new Set(), hurry = 0, intro = null, introT = 0, almost = false, hurt = false;
+  let meal = null; // the food stop being played, see eatscene.js
   let sig = 0, sigT = 0, sigOff = 0, signals = 0; // my own blinker: just for show
   const cam = { x: 0, y: 5, z: 9 };
 
@@ -95,7 +97,7 @@ async function boot() {
     if (state === 'garage') { setCar(meta.view().car); camera.clearViewOffset(); } coins.clear(); audio.hungry?.(0); audio.rush?.(false); warned = null;
     if (state === 'pause' && sim && !sim.over && !sim.won && !only) meta.finish(sim);
     crash = null; crashClear?.(car); if (police) police.visible = false; document.body.classList.remove('wasted'); audio.siren?.(false);
-    sim = null; endInfo = null; intro?.dispose(); intro = null; if (avatar) scene.add(avatar); uncleZ = 11; uncle.visible = false; q.length = 0; ui.closeSheet(); ui.clear(); ui.calm(); pool.sweep(new Set()); minds.update({ npcs: [] }, false); pin.visible = false; feel.reset(); sig = 0; yaw = yawV = 0; audio.engine(0, false);
+    sim = null; endInfo = null; intro?.dispose(); intro = null; meal?.dispose(); meal = null; document.body.classList.remove('eating'); if (avatar) scene.add(avatar); uncleZ = 11; uncle.visible = false; q.length = 0; ui.closeSheet(); ui.clear(); ui.calm(); pool.sweep(new Set()); minds.update({ npcs: [] }, false); pin.visible = false; feel.reset(); sig = 0; yaw = yawV = 0; audio.engine(0, false);
     setTrip(makeTrip({ dest: DESTS[0].id, seed: 3 })); street.reset(); menuS = IDLE_S; idleT = 0; tierNow = '';
   }
   function toMenu() { clean(); street.setTime?.(tod); const d = setTrip(makeTrip({ dest: 'mural', seed: 3 })); street.reset(); menuS = d.total - 172; state = 'menu'; ui.screen('menu'); ui.home(meta.view(), meta.nextDest?.()); audio.music('menu'); }
@@ -129,7 +131,7 @@ async function boot() {
   }
 
   // ---- input
-  const act = (k) => { if (state !== 'run' || !sim) return; if (k === 'l') sim.move(-1); else if (k === 'r') sim.move(1); else if (k === 'u') sim.horn(); else sim.brake(); };
+  const act = (k) => { if (state !== 'run' || !sim) return; if (sim.stopping) { if (k === 'u' && sim.eatT > 1 && sim.eatT < EAT) { sim.eatT = EAT; meal?.skip(); } return; } /* tap or swipe up: back on the road */ if (k === 'l') sim.move(-1); else if (k === 'r') sim.move(1); else if (k === 'u') sim.horn(); else sim.brake(); };
   const KEY = { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', Space: 'u', KeyH: 'u', ArrowDown: 'd', KeyS: 'd' };
   addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return; audio.unlock(); const k = KEY[e.code], tag = document.activeElement?.tagName;
@@ -176,11 +178,11 @@ async function boot() {
       case 'rush': sfx(e.on ? 'rush' : 'rush_end', 'click'); audio.rush?.(e.on); if (e.on) after(1.2, () => { if (state === 'run') ui.line(2, () => ui.big(line(COPY.LINES.rush), '', true)); }); break;
       case 'skipped': sfx('skipped', 'gostan'); if (COPY.LINES.skipfood) ui.line(2, () => ui.bubble(line(COPY.LINES.skipfood), atMe)); break;
       case 'low': if (e.on) { sfx('low', 'gostan', { vol: 0.5 }); ui.line(3, () => ui.big(line(COPY.LINES.low || ['I havent eaten gok!']))); } break;
-      case 'stop': sig = -1; ui.sig(-1); sigOff = 0; ui.clear(); audio.play('beep', { vol: 0.5 }); after(0.25, () => audio.play('stall_in')); break;
+      case 'stop': sig = -1; ui.sig(-1); sigOff = 0; ui.clear(); audio.play('beep', { vol: 0.5 }); after(0.25, () => audio.play('stall_in')); document.body.classList.add('eating'); meal?.dispose(); meal = createEatScene({ scene, camera, car, avatar, look: me, stop: e.stop, stall: street.stops.sets.find(([s]) => s === e.stop)?.[1], secs: EAT, on: (w) => atStall(w, e.stop), puff: (x, y, z) => { for (let i = 0; i < 9; i++) smoke.puff(x, y, z, { size: 0.7, life: 0.5, spread: 0.5 }); } }); break;
       case 'rough': rough = 5; if (!roughSaid) { roughSaid = true; ui.line(2, () => ui.bubble(pick(COPY.LINES.rough), atMe)); } break;
-      case 'eat': audio.play('stall_eat'); sfx('wok', 'click'); after(0.45, () => sfx('eat', 'kopi')); after(0.6, () => audio.play('read', { combo: 6 })); haptic('pick'); ui.eat({ ...e.stop, food: e.food, energy: Math.round(e.gain ?? e.stop.energy) }); smoke.burst(sim.x - 1, 1.6, -0.5, ['#ffc93c', '#fff', '#e8392b', '#2e9d6a'], 14); after(2.9, () => ui.line(1, () => ui.bubble(line(COPY.LINES.food || COPY.LINES.kopi), atMe))); break;
-      case 'go': sig = 0; ui.sig(0); audio.play('stall_go'); audio.play('rev', { vol: 0.6 }); after(0.2, () => { if (state === 'run') ui.clear(); }); break;
-      case 'boost': if (e.on && e.id === 'turbo') { sfx('turbo', 'rev'); feel.punch(1); } if (e.on && e.id === 'horn') { let seen = 0; try { seen = +(store?.getItem('penang-drift-horn') || 0); store?.setItem('penang-drift-horn', seen + 1); } catch {} if (seen < 2) after(3.2, () => { if (state === 'run') ui.line(3, () => ui.hint(coarse ? COPY.UI.superTouch : COPY.UI.superKeys), 5); }); } break;
+      case 'eat': haptic('pick'); ui.clear(true); ui.eat({ ...e.stop, food: e.food, energy: Math.round(e.gain ?? e.stop.energy) }); break; // the sounds and words come from the scene: atStall
+      case 'go': sig = 0; ui.sig(0); audio.play('stall_go'); audio.play('rev', { vol: 0.6 }); after(0.2, () => { document.body.classList.remove('eating'); if (state === 'run') ui.clear(); }); break;
+      case 'boost': if (e.on && e.id === 'turbo') { sfx('turbo', 'rev'); feel.punch(1); } if (e.on && e.id === 'horn') { let seen = 0; try { seen = +(store?.getItem('penang-drift-horn') || 0); store?.setItem('penang-drift-horn', seen + 1); } catch {} if (seen < 2) after(EAT + 0.8, () => { if (state === 'run') ui.line(3, () => ui.hint(coarse ? COPY.UI.superTouch : COPY.UI.superKeys), 5); }); } break;
       case 'stage': { if (sim.time < 0.5) break; const s = stageAt(sim.S + 1), c = COPY.STAGE[s.stage.zone]; audio.play('stage'); if (c) ui.line(2, () => ui.big(`${c.name} ${c.zh || ''}`)); break; }
       case 'set': if (e.phase === 'end' && e.clean) { audio.play('newbest', { vol: 0.6 }); ui.line(1, () => ui.big(pick(COPY.LINES.set), '', true)); } break;
       case 'split': audio.play('motor', { pan: pan(n), vol: 0.5 }); break;
@@ -188,6 +190,12 @@ async function boot() {
       case 'arrive': arrived(); break;
       case 'over': lost(e); break;
     }
+  }
+  const atHead = (o) => { const h = meal?.head(_v); return h ? proj(o, h.x, h.y, h.z) : null; };
+  function atStall(what, stop) { // each sound and word at the moment it belongs to
+    if (what === 'door_open') sfx('door_open', 'click'); else if (what === 'door') sfx('door', 'click'); else if (what === 'order') { audio.play('stall_eat'); ui.bubble(`${FOODS[stop.food]?.name || stop.sign}!`, atHead, 1.35); }
+    else if (what === 'cook') sfx(['kopi', 'nutmeg', 'cendol', 'icekacang', 'durianice'].includes(stop.food) ? 'cup' : 'wok', 'click'); else if (what === 'bite') sfx('eat', 'kopi');
+    else if (what === 'yum') { audio.play('read', { combo: 6 }); const h = meal?.head(_v); if (h) smoke.burst(h.x, h.y - 0.1, h.z, ['#ffc93c', '#fff', '#e8392b', '#2e9d6a'], 10); ui.bubble(line(COPY.LINES.food || COPY.LINES.kopi), atHead, 1.3); }
   }
   let police = null; // time of day follows the player's own clock until they choose
   const hr = new Date().getHours(); let tod; const setTime = (k) => { tod = k; street.setTime?.(k); }; setTime(hr >= 6 && hr < 11 ? 'morning' : hr >= 11 && hr < 17 ? 'noon' : hr >= 17 && hr < 20 ? 'evening' : 'night'); const addPolice = () => { const g = VEH.makePolice?.(); if (g) scene.add(g); return g; };
@@ -223,7 +231,7 @@ async function boot() {
   const homeO = {}; let worldT = 0; const CUES = [[1.32, 'door_open'], [2.42, 'door'], [2.62, 'engine_start']];
   const eye = new THREE.Vector3(), _v = new THREE.Vector3();
   let lesson = 9; const TEACH = [[25, COPY.UI.teachMoveTouch, COPY.UI.teachMoveKeys], [170, COPY.UI.teachHornTouch, COPY.UI.teachHornKeys], [330, COPY.UI.teachBrakeTouch, COPY.UI.teachBrakeKeys]], coarse = matchMedia('(pointer: coarse)').matches;
-  function teach() { const k = TEACH[lesson]; if (k && sim.S > k[0] && ui.free) { ui.line(3, () => ui.hint(k[coarse ? 1 : 2]), 5); lesson++; } } // one thing at a time, on the very first trip
+  function teach() { const k = TEACH[lesson]; if (k && !sim.stopping && sim.S > k[0] && ui.free) { ui.line(3, () => ui.hint(k[coarse ? 1 : 2]), 5); lesson++; } } // one thing at a time, on the very first trip
   function foodSign() { // next food stop on this trip, and what happens when you drive past it
     if (only) { ui.foodAhead(null); street.stopGlow?.(false); return; }
     const must = !!sim.mustEat, secs = sim.tank?.() ?? 0, f = (trip.stops || []).find((k) => k.S > sim.S - 6 && k.S - sim.S < (must ? 480 : 320)), on = f && !sim.stopping && f.S > sim.S;
@@ -232,7 +240,7 @@ async function boot() {
     audio.hungry?.(must && !sim.stopping ? clamp(1 - secs / 25, 0, 1) : 0);
   }
   function draw(dt) {
-    time += dt; if (police?.visible) { police.position.z += (-1.2 - police.position.z) * Math.min(1, dt * 3.2); police.userData.flash?.(time); if (police.userData.officer) police.userData.officer.visible = police.position.z < 0.4; } for (let i = q.length - 1; i >= 0; i--) if ((q[i].t -= dt) <= 0) q.splice(i, 1)[0].f();
+    if (meal) camera.fov = meal.fov; time += dt; if (police?.visible) { police.position.z += (-1.2 - police.position.z) * Math.min(1, dt * 3.2); police.userData.flash?.(time); if (police.userData.officer) police.userData.officer.visible = police.position.z < 0.4; } for (let i = q.length - 1; i >= 0; i--) if ((q[i].t -= dt) <= 0) q.splice(i, 1)[0].f();
     const live = !!sim, S = live ? sim.S : menuS, v = live ? (state === 'run' ? sim.v : 0) : 0, x = live ? sim.x : 0, still = state === 'menu' || state === 'cast' || state === 'map' || state === 'garage' || state === 'intro' || state === 'arrived' || state === 'over', vx = state === 'run' ? sim.vx : 0;
     bend.value.x = Math.sin(S * 0.0042) * 0.00042 + Math.sin(S * 0.0017 + 2) * 0.0003;
     st = street.update(S, time) || stageAt(S); const night = street.night || 0; const flyer = state === 'run' && sim ? sim.npcs.filter((n) => n.role === 'fly' && !n.off && !n.hit && n.T > -0.2).sort((a, b) => a.T - b.T)[0] : null; effects.fly(dt, flyer); ui.fly(flyer && flyer.T > 0 ? flyer : null); effects.update(dt, time, S, street, st, live && state === 'run' ? clamp((sim.v - 16) / 20, 0, 1) : 0, W / H);
@@ -249,7 +257,7 @@ async function boot() {
     // traffic
     if (live && state !== 'intro') coins.update(sim.items, sim.S, time, { x, rush: sim.rush || 0 });
     if (live) {
-      const ids = new Set(); for (const n of sim.npcs) { if (n.d > 130 || n.d === 999) continue; ids.add(n.id); if (n.role === 'fly' && n.acted && !n.byGone && !n.hit && n.T < 0.15) { n.byGone = true; sfx('fly_by', 'motor', { pan: pan(n) }); } const o = pool.get(n), st2 = n.startle > 0 ? Math.abs(Math.sin(n.startle * 18)) * 0.28 : 0; const bad = trip.bumps?.some((b) => sim.S + n.d > b.S && sim.S + n.d < b.S + b.len); o.position.set(n.x, (n.y || 0) + st2 + (bad && n.model !== 'person' ? jolt(sim.S + n.d) * 0.1 : 0), -n.d); o.rotation.y = -n.yaw; o.body.rotation.z = n.roll; o.lights(n.startle > 0 || n.toss !== undefined ? 2 : n.blink, n.brake || n.startle > 0, n.rev, time + n.id * 0.13);
+      const ids = new Set(); for (const n of sim.npcs) { if (n.d > 130 || n.d === 999 || meal?.hides(n)) continue; ids.add(n.id); if (n.role === 'fly' && n.acted && !n.byGone && !n.hit && n.T < 0.15) { n.byGone = true; sfx('fly_by', 'motor', { pan: pan(n) }); } const o = pool.get(n), st2 = n.startle > 0 ? Math.abs(Math.sin(n.startle * 18)) * 0.28 : 0; const bad = trip.bumps?.some((b) => sim.S + n.d > b.S && sim.S + n.d < b.S + b.len); o.position.set(n.x, (n.y || 0) + st2 + (bad && n.model !== 'person' ? jolt(sim.S + n.d) * 0.1 : 0), -n.d); o.rotation.y = -n.yaw; o.body.rotation.z = n.roll; o.lights(n.startle > 0 || n.toss !== undefined ? 2 : n.blink, n.brake || n.startle > 0, n.rev, time + n.id * 0.13);
         if (n.model === 'person') o.scale.setScalar(1.25); if (o.beam) o.beam.visible = night > 0.3 || n.role === 'gas'; if (state === 'run') { if (n.role === 'gas' && (n.state === 'surge' || n.state === 'hold') && Math.random() < dt * (n.state === 'surge' ? 70 : 18)) smoke.puff(n.x - 0.4, 0.35, -n.d + 2.2, { size: 0.7, life: 0.6, color: '#8f8791' }); if (Math.abs(n.yaw) > 0.12 && n.model !== 'moto' && n.model !== 'bicycle' && n.role === 'cut' && Math.random() < dt * 40) smoke.puff(n.x + Math.sign(n.yaw) * 0.7, 0.2, -n.d + 1.6, { size: 0.6, life: 0.45 }); if (n.rev && !n.beepT) n.beepT = 0; if (n.rev && (n.beepT -= dt) <= 0) { n.beepT = 0.34; audio.play('beep', { pan: pan(n), vol: 0.6 }); } } }
       pool.sweep(ids); minds.update(sim, sim.boosts?.minds > 0 && state === 'run'); if (state === 'run') { ui.hud(sim, st); foodSign(); teach(); audio.engine(clamp((sim.v - 12) / 34, 0, 1), true); audio.traffic?.(sim.npcs, sim.x); audio.setIntensity(clamp(st.progress * 0.6 + (sim.uncleT > 0 && sim.uncleArmed ? 0.4 : 0), 0, 1)); if (!only && !almost && st.toGo < 420 && st.toGo > 120) { almost = true; ui.line(2, () => ui.big(line(COPY.TRIP.almost), '', true)); } }
           pin.visible = !only && trip.total - sim.S < 150 && !sim.won; if (pin.visible) { pin.position.set(-6.1, state === 'arrived' ? 3.4 : 2.4, sim.S - trip.total); pin.userData.bob?.(time); }
@@ -276,6 +284,7 @@ async function boot() {
       if (state === 'arrived' || (state === 'over' && endInfo?.r.won)) { const e = 1 - (1 - Math.min(1, endT / 1.4)) ** 3; endT += dt; camera.position.lerp(_v.set(x + 3.6, 2.9 + tall * 1.2, 9.5 + tall * 3), e); eye.lerp(_v.set(x - 1.2, 2.2, -4), e); }
       camera.lookAt(eye); camera.rotation.z += clamp(-vx * 0.0011, -0.03, 0.03); if (Math.abs(fov - camera.fov) > 0.05) { camera.fov = still && state !== 'arrived' && state !== 'over' ? fov : damp(camera.fov, fov, 4, dt); camera.updateProjectionMatrix(); } feel.apply(camera);
     }
+    if (meal?.update(dt, { left: sim?.stopping ? sim.stopping.S - sim.S : 0, from: sim?.stopFrom, v: sim?.stopV, eatT: sim?.stopping ? sim.eatT : null, S: sim?.S })) meal = null;
     camera.updateMatrixWorld(); if (state === 'menu') ui.homeAt(proj(homeO, avatar.position.x, 2.05, 2.7) || homeO, W);
     street.root.updateMatrixWorld?.(); look.render(dt, { night, speed: live ? clamp((sim.cruise - 18) / 18, 0, 1) : 0 }); ui.tick(dt, proj, W, H);
   }
@@ -297,7 +306,7 @@ const g = feel.time(dt); if (state === 'run') advance(g); draw(state === 'pause'
     const bot = { seen: new Map(), next: 0 };
     const drive = () => { if (!sim || sim.over || sim.stopping || sim.parking) return; const fs = sim.nextStop?.(), fp = sim.patterns.find((k) => !k.done && sim.F < k.exit); if (fs && fs.S - sim.S < 110 && sim.lane > 0 && sim.time > bot.next && (!fp || sim.roadAt(fp.contact) > fs.S)) { sim.move(-1); bot.next = sim.time + 0.2; return; } for (const p of sim.patterns) if (p.revealed && !bot.seen.has(p.id) && (p.contact - sim.F) / sim.cN < 4) bot.seen.set(p.id, sim.time); const p = sim.patterns.find((k) => !k.done && sim.F < k.exit); if (!p || (p.contact - sim.F) / sim.cN > 4) return; if (sim.time - (bot.seen.get(p.id) ?? 1e9) < 0.2 || !p.safe.length || p.safe.includes(sim.lane) || sim.time < bot.next) return; const g = p.safe.reduce((a, b) => (Math.abs(b - sim.lane) < Math.abs(a - sim.lane) ? b : a)), d = Math.sign(g - sim.lane); if (sim.npcs.some((n) => !n.free && Math.abs(n.d) < n.hl + 2.6 && Math.abs(n.x - LX[sim.lane + d]) < 1.75)) return; sim.move(d); bot.next = sim.time + 0.12; };
     const api = { get sim() { return sim; }, get state() { return state; }, get quality() { return quality; }, get fps() { return fpsLog; }, info: () => ({ calls: renderer.info.render.calls, tris: renderer.info.render.triangles, geos: renderer.info.memory.geometries, tex: renderer.info.memory.textures }), drive, act, meta, bot,
-      get trip() { return trip; }, setQuality, begin(d, scene1) { dest = d; begin(null, scene1); }, get signals() { return signals; }, get sig() { return sig; },
+      get trip() { return trip; }, get meal() { return meal; }, setQuality, begin(d, scene1) { dest = d; begin(null, scene1); }, get signals() { return signals; }, get sig() { return sig; },
       shot(o) { // draws one exact moment without waiting for real time
         frozen = true; if (o.time) { setTime(o.time); } if (o.q) setQuality(+o.q); if (o.car) setCar(o.car); if (o.cast) { meta.setCast(o.cast); dress(); } dest = o.dest || DESTS[0].id; const run = (n) => { for (let i = 0; i < n; i++) draw(1 / 60); };
         const s = { menu: toMenu, cast: toCast, map: toMap }[o.screen]; if (s) { s(); if (o.screen === 'map') { dest = o.dest || dest; ui.map(meta.view(), dest, tod); } if (o.s) menuS = +o.s; run(60); }

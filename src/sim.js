@@ -26,7 +26,7 @@ const SAFE = 2.6; // seconds of protection after any collision, on top of the ti
 const BOOST = { turbo: 8, shield: 1, calm: 16, minds: 26, horn: 18 }; // seconds; shield = one hit
 const RATE = { low: 0.88, calm: 0.72, turbo: 1.35 }; // how fast the whole road plays. Slower = the same tells last longer
 const ROUGH = 0.68; // a bumpy patch slows the whole road for a moment. Nothing else: no damage, no energy
-const EAT = 2.8, BRAKE = 32; // seconds at the stall / metres to pull over in
+export const EAT = 5.4; const BRAKE = 32; // seconds at the stall (the eating scene, eatscene.js) / metres to pull over in
 // Coins. Values, and what a good moment pays. arrive = [fixed, per level]. Coins never touch this.rnd: the traffic is the same with or without them.
 export const COIN = { coin: 1, big: 5, rush: 9, read: 1, close: 1, streak: 2, set: 3, eat: 3, arrive: [8, 1] };
 const TRICK = ['nosig', 'insta', 'proper', 'wrong', 'follow', 'fake', 'decor', 'door', 'gostan', 'highbeam', 'cross', 'fly']; // coins stay out of these: a trail would tell you the answer

@@ -57,11 +57,13 @@ export class Stops {
     // the dish: its cart faces the driver, one size up so it reads on a phone
     const c = new Builder(), draw = PROP[kind] || (kind === 'kopi' ? null : PROP.hokkien);
     if (draw) draw(c, -1); else { c.box(1.7, 1.0, 0.8, 0, 0.5, 0, '#6b4a35'); c.box(1.85, 0.08, 0.95, 0, 1.02, 0, '#f4efe6'); for (const x of [-0.5, 0, 0.5]) { c.cyl(0.14, 0.42, x, 1.27, -0.1, '#c8ced3', 'y', 10); c.cap(0.03, [x + 0.12, 1.3, 0], [x + 0.3, 1.5, 0.1], '#c8ced3', 5); } for (let i = 0; i < 4; i++) c.cyl(0.07, 0.1, -0.6 + i * 0.4, 1.11, 0.32, '#fff6e6', 'y', 8, 0.09); addPerson(c, { x: 0, y: 0.1, z: -0.75, style: 'uncle', pose: 'cook', scale: 1.12 }); }
-    b.put(c, { x: -6.75, y: 0.17, z: -5.2, scale: 1.28 });
+    const ck = new Builder(), box = (q) => (q.computeBoundingBox(), (q.boundingBox.min.z + q.boundingBox.max.z) / 2); // the stall person is a mesh of their own: the eating scene (eatscene.js) lets a moving one take over
+    c.parts = c.parts.filter((q) => { const who = q.attributes.life && box(q) < -0.25; if (who) ck.parts.push(q); return !who; }); const at = { x: -6.75, y: 0.17, z: -5.2, scale: 1.28 }; b.put(c, at);
     table(b, -9.2, -9.4, soup, [[0.95, 0.1, 'student', -1.2], [-0.95, 0.2, 'auntie', 1.2]]); table(b, -8.3, 0.6, soup, [[-0.2, -1.0, 'boss', 0.3], [-1.0, 0.3, 'tourist', 1.3]]); table(b, -10.4, -4.2, soup, [[0.9, 0.3, 'uncle', -1.3], [-0.3, -1.0, 'makcik', 0.2]]);
     const g = new THREE.Group(); g.position.z = -s.S; const m = new THREE.Mesh(b.build(), paintMat); m.frustumCulled = false; g.add(m);
+    const cook = new THREE.Mesh(new Builder().put(ck, at).build(), paintMat); cook.frustumCulled = false; g.add(cook); g.userData.cook = cook; g.userData.kind = kind;
     const plane = (list, mat, order) => { const p = [], u = []; for (const [x, y, z, r] of list) { p.push(x - r, y - r, z, x + r, y - r, z, x + r, y + r, z, x - r, y - r, z, x + r, y + r, z, x - r, y + r, z); u.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1); } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); const o = new THREE.Mesh(q, mat); o.frustumCulled = false; o.renderOrder = order; g.add(o); return o; };
-    plane([[-7.2, 2.6, -5.6, 3.6], [-9, 2.4, -1, 3]], this.glowMat, 2); if (!['cendol', 'rojak', 'tst'].includes(kind)) g.userData.steam = plane([[-7.3, 1.9, -5.0, 0.45], [-7.0, 2.5, -5.0, 0.6], [-7.2, 3.2, -4.9, 0.75]], this.steamMat, 3);
+    g.userData.glow = plane([[-7.2, 2.6, -5.6, 3.6], [-9, 2.4, -1, 3]], this.glowMat, 2); if (!['cendol', 'rojak', 'tst'].includes(kind)) g.userData.steam = plane([[-7.3, 1.9, -5.0, 0.45], [-7.0, 2.5, -5.0, 0.6], [-7.2, 3.2, -4.9, 0.75]], this.steamMat, 3);
     this.g.add(g); return g;
   }
   glow(on) { this.want = on ? 1 : 0; }
