@@ -235,6 +235,48 @@ export class BuyBurst {
   update(dt) { if (this.t < 1.6) this.t += dt; this.mesh.visible = this.t < 1.6; this.u.uT.value = this.t; }
 }
 
+// Sound waves on the road in front of the car. fire(x, big): white for the horn, big gold ones across the whole road for the super horn.
+export class HornWaves {
+  constructor(scene, { calm = false } = {}) {
+    this.t = 9; this.u = { uBend: bend, uT: { value: 9 }, uX: { value: 0 }, uBig: { value: 0 }, uCalm: { value: calm ? 1 : 0 } };
+    const g = new THREE.PlaneGeometry(1, 1, 1, 14); g.rotateX(-Math.PI / 2); g.translate(0, 0, -0.5);
+    this.mesh = add(scene, g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `${BENDV}uniform float uX, uBig; varying vec2 p; void main(){ p = vec2(position.x * mix(9.0, 15.0, uBig), -position.z * mix(17.0, 46.0, uBig)); vec4 v = viewMatrix * vec4(uX + p.x, 0.12, -1.4 - p.y, 1.0); gl_Position = projectionMatrix * bendView(v); }`,
+      fragmentShader: `uniform float uT, uBig, uCalm; varying vec2 p; void main(){ float r = length(p * vec2(mix(1.0, 1.7, uBig), 1.0)), cone = smoothstep(mix(0.62, 0.9, uBig), mix(0.5, 0.75, uBig), abs(atan(p.x, p.y + 0.6))), a = 0.0, reach = mix(15.0, 44.0, uBig), life = mix(0.55, 0.85, uBig);
+          for (int i = 0; i < 3; i++) { float t = (uT - float(i) * mix(0.09, 0.12, uBig)) / life; if (t > 0.0 && t < 1.0) { float R = reach * (1.0 - (1.0 - t) * (1.0 - t)), w = mix(0.4, 1.8, uBig) + R * 0.02; a = max(a, smoothstep(w, w * 0.55, abs(r - R)) * (1.0 - t)); } }
+          a *= cone * smoothstep(0.6, 2.0, r) * mix(1.0, 0.5, uCalm); vec3 c = mix(vec3(1.0, 0.98, 0.92), vec3(1.0, 0.62, 0.06), uBig);
+          gl_FragColor = vec4(c, a * mix(0.85, 0.95, uBig));
+          #include <colorspace_fragment>
+        }` }), 8);
+  }
+  fire(x, big) { this.t = 0; this.u.uX.value = x; this.u.uBig.value = big ? 1 : 0; }
+  update(dt) { if (this.t < 1.3) this.t += dt; this.mesh.visible = this.t < 1.3; this.u.uT.value = this.t; }
+}
+
+// Where the flying motor will ride: red arrows on the road along his real line, and a striped patch on the lane where he reaches you.
+export class FlyLine {
+  constructor(scene, { calm = false } = {}) {
+    this.u = { uBend: bend, uA: { value: new THREE.Vector2() }, uB: { value: new THREE.Vector2() }, uC: { value: new THREE.Vector2() }, uPatch: { value: 0 }, uT: { value: 0 }, uIn: { value: 0 }, uCalm: { value: calm ? 1 : 0 } };
+    const mat = (patch) => new THREE.ShaderMaterial({ uniforms: { ...this.u, uPatch: { value: patch } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `${BENDV}uniform vec2 uA, uB, uC; uniform float uPatch; varying vec2 p; void main(){ vec2 g; float w = position.x;
+          if (uPatch > 0.5) { p = vec2(w * 2.9, -position.y * 17.0); g = vec2(uB.x + p.x, 2.6 - (position.y + 0.5) * 17.0); }
+          else { float t = position.y + 0.5; vec2 a = t < 0.5 ? uA : uB, b = t < 0.5 ? uB : uC, q = mix(a, b, fract(min(t, 0.4999 + step(0.5, t) * 0.5) * 2.0)), d = normalize(b - a); g = q + vec2(-d.y, d.x) * w * 1.7; p = vec2(w * 1.7, t < 0.5 ? -length(uB - q) : length(q - uB)); }
+          vec4 v = viewMatrix * vec4(g.x, 0.13, g.y, 1.0); gl_Position = projectionMatrix * bendView(v); }`,
+      fragmentShader: `uniform float uT, uIn, uPatch, uCalm; varying vec2 p; void main(){ float beat = mix(0.78 + 0.22 * sin(uT * 13.0), 0.9, uCalm), run = mix(uT * 9.0, 0.0, uCalm), s, a; vec3 c;
+          if (uPatch > 0.5) { s = step(0.5, fract((p.x + p.y) * 0.36)); float edge = step(1.25, abs(p.x)); c = mix(vec3(0.86, 0.07, 0.05), vec3(1.0, 0.55, 0.05), max(s, edge)); a = mix(0.42, 0.95, edge) * beat * smoothstep(-8.5, -4.0, p.y) ; }
+          else { s = step(fract((p.y - run + abs(p.x) * 1.3) / 3.4), 0.5); c = vec3(0.95, 0.09, 0.06); a = s * 0.92 * beat * step(abs(p.x), 0.8); }
+          gl_FragColor = vec4(c, a * uIn);
+          #include <colorspace_fragment>
+        }` });
+    const g = new THREE.PlaneGeometry(1, 1, 1, 48); this.line = add(scene, g, mat(0), 7); this.patch = add(scene, g, mat(1), 6);
+  }
+  // n = the motor while he is still coming, or nothing
+  update(dt, n) {
+    this.u.uT.value += dt; const on = !!n && n.T > -0.25, k = this.u.uIn; k.value = Math.max(0, Math.min(1, k.value + dt * (on ? 6 : -7))); this.line.visible = this.patch.visible = k.value > 0.01;
+    if (on) { const q = n.path; this.u.uA.value.set(q.x0, -q.d0); this.u.uB.value.set(q.x1, -q.d1); this.u.uC.value.set(q.x2, -q.d2); }
+  }
+}
+
 // ---------------------------------------------------------------- e. GAME FEEL
 // const feel = createFeel({ calm });  dt = feel.time(dt) at the top of the frame;  feel.apply(camera) after the camera is placed;
 // feel.hitStop(0.07);  feel.punch(1);
@@ -259,12 +301,16 @@ haptic.on = true; haptic.supported = typeof navigator !== 'undefined' && typeof 
 // ---------------------------------------------------------------- all together
 const HOT = new Set(['ckt', 'hokkien', 'curry', 'wantan', 'lok', 'laksa', 'kandar', 'apom']); // stalls in street.js that cook over heat (no steam from cendol or rojak!)
 export function createEffects(scene, { calm = false } = {}) {
-  const lines = new SpeedLines(scene), wet = new WetNeon(scene), steam = new Steam(scene), petals = new Petals(scene), party = new Confetti(scene), pops = new CoinPops(scene, { calm }), bought = new BuyBurst(scene, { calm }), feel = createFeel({ calm });
+  const lines = new SpeedLines(scene), wet = new WetNeon(scene), steam = new Steam(scene), petals = new Petals(scene), party = new Confetti(scene), pops = new CoinPops(scene, { calm }), bought = new BuyBurst(scene, { calm }), waves = new HornWaves(scene, { calm }), flyLine = new FlyLine(scene, { calm }), feel = createFeel({ calm });
   return { lines, wet, steam, petals, party, feel, haptic,
     // Destination reached: pos = the parked car, S = metres driven.
     arrive(pos, S = 0) { party.fire(pos, S); feel.punch(1); haptic('arrive'); },
     // A coin taken, at its place in the world. Safe to call ten times a second.
     coinPop(x, y, z, big = false) { pops.fire(x, y, z, big); },
+    // The flying motor on his way: his line on the road.
+    fly(dt, n) { flyLine.update(dt, n); },
+    // The horn: waves on the road from the car's nose.
+    horn(x, big = false) { waves.fire(x, big); },
     // A car bought: x, y, z = where the car stands (y = the floor).
     buyBurst(x, y, z) { bought.fire(x, y, z); },
     setQuality(q, street) { lines.setQuality(q); wet.setQuality(q); steam.setQuality(q); petals.setQuality(q); party.setQuality(q); street?.water?.setQuality(q); street?.bridge?.sea?.setQuality(q); },
@@ -273,7 +319,7 @@ export function createEffects(scene, { calm = false } = {}) {
       const n = street.night || 0, zone = st.stage.zone, siao = (st.tier || st.stage.tier) === 'siao' ? 1 : 0, k = Math.min(1, Math.max(0, speed - 0.25) / 0.6), sea = zone === 'bridge' || zone === 'weld' || zone === 'gurney' || zone === 'ferringhi';
       street.water?.update(time, S, street); street.bridge?.sea?.update(time, S, street);
       lines.update(dt, calm ? 0 : speed > 0 ? k * 0.7 + siao * 0.3 : 0, siao, aspect); wet.update(time, S, Math.min(1, Math.max(0, (n - 0.5) / 0.4)));
-      party.update(dt, S); pops.update(dt); bought.update(dt); petals.update(time, S, sea ? 0 : 0.9, n);
+      party.update(dt, S); pops.update(dt); bought.update(dt); waves.update(dt); petals.update(time, S, sea ? 0 : 0.9, n);
       steam.begin(); for (const e of street.live.values()) if (HOT.has(e.key)) steam.at(e.s * 5.98, 1.55, e.o.position.z + S + 0.3, e.k); steam.end(time);
     } };
 }

@@ -5,10 +5,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { DEST } from '../src/copy.js';
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src');
 const read = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
 
-// plain string literals with their position. Comments and templates are stepped over; these three files have no quotes inside a regex.
+// plain string literals with their position. Comments and templates are stepped over; these files have no quotes inside a regex.
 function literals(s) {
   const out = [];
   for (let i = 0; i < s.length; i++) {
@@ -29,18 +30,19 @@ async function trace(src, lits) {
 }
 
 const SKIP = [/^(SHOPS|NAMES|SEP|STOPS\.\w+\.\d+\.(id|food|place|where|source))\b/, /^HABIT\.\w+\.calls/, /^LINES\.(kopi|stage|siao|streak|moto|traffic|signal|nosignalback|scold|rain|jam|kl)\b/, /^STAGE\.\w+\.line/, /^TIER\.\w+\.sub/, /^DEST\.\w+\.sign/, /^TRIP\.(leg|next)\b/,
-  /^CAST\.\d+\.(id|community|look)/, /^(FOODS|BOOST)\.\w+\.(line|boost)$/, /^NOPORK/,
+  /^CAST\.\d+\.(id|community|look)/, /^(FOODS|BOOST)\.\w+\.(line|boost)$/, /^NOPORK/, /^SPOTS\.\w+\.img/,
   /^UI\.(title|namePick|nameType|nameChange|chooseWho|customise|signalLeft|signalRight|places|placeNew|tripTo|from|lowEnergy|extraHealth|foodAhead|eaten|tasted|tastedNone|eating|boosters|hits|trips|wins|reached|newHabit|distance|metres|crash|kopi|shield|done|sound|mute|stage|swipe|horn|brake|loading|rotate)$/];
 const LINES = { read: 'You dodge well, big text', rough: 'On a bumpy road', low: 'Energy is low', food: 'Just ate', skipfood: 'Drove past a food stall', hungry: 'Must eat now', coins: 'Many coins in a row', rush: 'Coins count double', bought: 'Bought a new car', broke: 'Not enough coins. {n} = coins short', gostan: 'After a crash, reversing', idle: 'Bubble on the main menu', set: 'Got through heavy traffic', close: 'Near miss' };
 const TRIP = { start: 'Start of the trip', almost: 'Nearly there', win: 'Arrived', fail: 'Did not arrive', hit: 'Hit something but can still drive' };
 const POLICE = { title: 'Big text when you hit a person', lines: 'Result page after hitting a person', officer: 'The police officer says', walker: 'Tourist you hit says', walkerLines: 'Result page after hitting a tourist', person: 'Person crossing, after you hit them' };
 const UNCLE = { start: 'Uncle, start of the trip', bump: 'Uncle, when you bump something', caught: 'Uncle, when he catches you' };
-const PART = { name: 'name', zh: 'Chinese name', tell: 'tip', dead: 'line after you hit this driver', why: 'reason to go, on the map card', arrive: 'said when you arrive', line: 'short line', ability: 'what the car does', en: 'English name', sign: 'signboard', fact: 'fact shown when you eat' };
+const PART = { name: 'name', zh: 'Chinese name', tell: 'tip', dead: 'line after you hit this driver', why: 'reason to go, on the map card', arrive: 'said when you arrive', line: 'short line', ability: 'what the car does', en: 'English name', sign: 'signboard', fact: 'fact shown when you eat', about: 'line under the picture' };
 const SECTION = [[/^(next|picked|bonus|placeLocked)$/, 'Result page and others'], [/^(nextCar|allCars)$/, 'Car page'], [/^(tile|places|first|next|all|coins|purse|play|sub)/, 'Main menu'], [/^(name|character|base|skin|hair|top|color|bottom|extra)/, 'Character page'], [/^(map|level|surprise|locked|opened|newT|startPin|morning|noon|evening|night|go$|best)/, 'Map page'], [/^(food|ateIt|onRoad)/, 'Food guide page'], [/^(ex[A-Z]|garage|use|using|buy|need|yours|newCar|prevCar|nextCar|health|tummy|coinBar|tough)/, 'Car page'], [/^(habits|practi|notMet)/, 'Driver types page'], [/^(teach|helpS|helpT|helpK|paused|resume)/, 'Pause and how to play'], [/^(stuck|reload|noWebgl)/, 'Error message'], [/^(energy|uncle|eat|keep|hungry|full|secs|toGo|plus|skip)/, 'While driving']];
 function describe(p, M) { // [tab, where]
   const [g, a, b] = p, c = M[g]?.[a], who = (x) => x?.name || x?.place || a;
   if (g === 'LINES') return ['Talking', LINES[a] || a]; if (g === 'TRIP') return ['Talking', TRIP[a] || a]; if (g === 'POLICE') return ['Talking', POLICE[a] || a]; if (g === 'UNCLE') return ['Talking', UNCLE[a] || a];
   if (g === 'DEST') return [b === 'why' || b === 'arrive' ? 'Talking' : 'Places, people, cars', `${who(c)}: ${PART[b]}`];
+  if (g === 'SPOTS') return ['Places, people, cars', `${DEST[a]?.name || a}: ${PART[b]}`];
   if (g === 'HABIT') return ['Bad drivers', `${who(c)}: ${PART[b]}`];
   if (g === 'UI') return ['Buttons and labels', (SECTION.find(([r]) => r.test(a)) || [0, 'Result page and others'])[1]];
   if (g === 'TIER') return ['Buttons and labels', 'Difficulty on the map']; if (g === 'OPTION') return ['Buttons and labels', 'Clothes and hair choices']; if (g === 'SHORT') return ['Places, people, cars', 'Short place name while driving'];
@@ -52,7 +54,7 @@ const isSign = (t) => /[A-Za-z]{2,}|[\u4e00-\u9fff]/.test(t) && !/^[a-z]+$|^#|^\
 
 export async function all() {
   const out = [];
-  for (const file of ['copy.js', 'food.js', 'signs.js']) {
+  for (const file of ['copy.js', 'spots.js', 'food.js', 'signs.js']) {
     const src = read(file), lits = literals(src);
     if (file === 'signs.js') { // drawn straight on canvas, so take the literals from the sign tables
       const from = src.indexOf('export const PLATE'), end = src.indexOf('\n};', src.indexOf('const ART')); lits.forEach((l, i) => { if (l.a > from && l.a < end && isSign(l.text)) out.push({ id: `SIGN.${i}`, tab: 'Road signs', where: src.slice(src.lastIndexOf('\n', l.a) + 1, l.a).includes('HOTEL =') ? 'Hotel name (invented)' : 'Road sign or signboard', text: l.text, file, l }); }); continue;

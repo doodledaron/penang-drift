@@ -61,7 +61,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 // Speed climbs steadily from trip to trip, m/s. t = 0..1 through the trip
 const speedAt = (level, t) => 25 + 13 * ((level - 1 + t) / LEVELS) ** 0.7;
 // Tightness at the start of each level (gaps, warning time, double blocks), tuned from arrival rates in test/sim.mjs (part P)
-export const HARD = [1.17, 1.06, 1.9, 1.28, 1.26, 1.24, 1.22, 1.4, 1.18, 1.16, 1.14, 1.12, 1.1, 1.1, 1.09, 1.08, 1.08, 0.98, 1.06, 0.92, 1.04, 0.94, 1.03, 1.02, 1.01, 1.0, 1.0, 0.99, 0.98, 0.97, 0.97, 0.86, 0.9, 0.89, 0.88];
+export const HARD = [1.17, 1.06, 1.9, 1.28, 1.26, 1.24, 1.22, 1.4, 1.18, 1.16, 1.14, 1.12, 1.1, 1.1, 1.09, 1.08, 1.08, 0.98, 1.06, 0.92, 1.24, 0.94, 1.03, 1.08, 1.01, 1.06, 1.0, 0.99, 0.98, 0.97, 0.97, 0.86, 0.9, 0.89, 0.88];
 const base = (level) => HARD[level - 1], rise = (level) => mix(0.03, 0.12, far(level));
 
 const GAP = 150; // metres into a street before its food stall
@@ -70,7 +70,7 @@ const blocks = (L) => 16 + Math.round(15 * far(L));
 // How far a full tank (100) takes the ordinary car, as a share of the trip. Always short of the destination, so you have to eat.
 const reach = (L) => (L < 3 ? 0.86 : mix(0.8, 0.76, far(L)));
 // What a meal gives on top of the dish's own share, by level. Dishes differ by a few points only (40 to 48), so nobody gets a harder trip for what they don't eat. Levels 1 and 2 have one stall only: a big plate, close to a full tank.
-export const PLATE = [60, 60, -11, 8, 1, 6, 4, 1, 13, 2, 6, 5, 2, 7, 8, 7, -1, 8, 8, 7, 4, 13, 13, 16, 14, 17, 13, 14, 13, 15, 15, 17, 18, 18, 19]; // tuned together with HARD
+export const PLATE = [60, 60, -11, 8, 1, 6, 4, 1, 13, 2, 6, 5, 2, 7, 8, 7, -1, 8, 8, 7, -3, 13, 13, 16, 14, 17, 13, 14, 13, 15, 15, 17, 18, 18, 19]; // tuned together with HARD
 export const BUMP = { at: 38.4, len: 25 }; // where in a 96 m block (between the painted arrows) and how long
 // The way there. Legs start in the street of `from` and end in the street of the destination. Inside George Town the streets in between change every trip.
 const TOWN = ['weld', 'pantai', 'armenian', 'chulia', 'penang'], zoneOf = (id) => DESTS.find((d) => d.id === id)?.zone || 'bridge';
@@ -152,7 +152,7 @@ export function levelAt(S) {
   a.habits = {}; for (const q of DESTS) for (const h of [q.intro, q.also]) if (q.level <= L && WEIGHT[h] && !z.never.includes(h)) a.habits[h] = WEIGHT[h] * (z.likes[h] || 1) * (q.level < L ? 1 : ['gas', 'highbeam', 'cross', 'straddle'].includes(h) ? 1.3 : h === q.also ? 1.6 : 2.2);
   a.mix = {}; for (const m in z.mix) if (L >= (FROM[m] || 1) && !z.never.includes(m)) a.mix[m] = z.mix[m] * (m.startsWith(a.intro) || (a.intro === 'trishaw' && m === 'bicycle') ? 2 : 1);
   a.lines = L < 3 ? 0.8 : 0.95; // how often slow traffic comes in a line of two or three: a fuller road, same way out
-  a.fly = L < 3 ? 0 : mix(0.12, 0.25, far(L)); a.flyTell = mix(2.7, 2.3, far(L)); a.flyPair = L < 9 ? 0 : mix(0.2, 0.7, far(L)); a.flyBack = L < 9 ? 0 : mix(0.15, 0.4, far(L)); // the flying motor: chance per free pattern (about ten a trip), seconds of warning, chance of a car beside him, chance that he comes back
+  a.fly = L < 3 ? 0 : mix(0.12, 0.25, far(L)); a.flyTell = mix(3.9, 3.3, far(L)); a.flyPair = L < 9 ? 0 : mix(0.2, 0.7, far(L)); a.flyBack = L < 9 ? 0 : mix(0.15, 0.4, far(L)); // the flying motor: chance per free pattern (about ten a trip), seconds of warning, chance of a car beside him, chance that he comes back
   a.cars = L > 1 ? ['hatch', 'sedan', 'mpv', 'hatch', 'sedan', 'van'] : ['hatch', 'sedan', 'mpv'];
   // Set pieces only use what you've met. The last one, just before you park, grows with the level.
   const ok = (h) => (h === 'gate' ? L >= 4 : a.habits[h]);

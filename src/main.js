@@ -68,7 +68,7 @@ async function boot() {
 
   const ui = createUI((a, v, k) => {
     if (a === 'talk') return audio.talk?.();
-    audio.unlock(); if (!['sig', 'name', 'count', 'buy'].includes(a)) audio.play('click');
+    audio.unlock(); if (!['sig', 'horn', 'name', 'count', 'buy'].includes(a)) audio.play('click');
     if (a === 'play') { if (meta.view().trips || meta.view().name) toMap(); else toCast(); } else if (a === 'cast') toCast();
     else if (a === 'castprev' || a === 'castnext') { const i = CAST.indexOf(who()), n = CAST[(i + (a === 'castnext' ? 1 : -1) + CAST.length) % CAST.length]; const typed = meta.view().name; meta.setCast(n.id); if (!typed || CAST.some((c) => c.name === typed)) meta.setName(n.name); dress(); hop = 0.2; ui.cast(meta.view(), who(), me); }
     else if (a === 'tab') ui.tab(v, meta.view(), who(), me); else if (a === 'opt') { meta.setLook({ ...me, [k]: v }); dress(); ui.cast(meta.view(), who(), me); }
@@ -77,7 +77,7 @@ async function boot() {
     else if (a === 'tod') { setTime(v); ui.map(meta.view(), dest, tod); }
     else if (a === 'surprise') { const p = meta.view().unlocked.filter((d) => d !== dest); dest = pick(p.length ? p : [dest]); ui.map(meta.view(), dest, tod); }
     else if (a === 'go') { if (meta.view().unlocked.includes(dest)) begin(null, true); } else if (a === 'skip') intro?.skip();
-    else if (a === 'again') begin(only); else if (a === 'practise') begin(v); else if (a === 'sig') signal(+v);
+    else if (a === 'again') begin(only); else if (a === 'practise') begin(v); else if (a === 'sig') signal(+v); else if (a === 'horn') act('u');
     else if (a === 'pause') pause(); else if (a === 'resume') resume(); else if (a === 'menu') toMenu(); else if (a === 'close') ui.closeSheet();
     else if (a === 'mute') { audio.setMuted(!audio.muted); ui.mute(audio.muted); try { store?.setItem('penang-drift-mute', audio.muted ? '1' : ''); } catch {} }
     else if (a === 'licence' || a === 'food') ui[a](meta.view()); else if (a === 'garage') toGarage();
@@ -95,7 +95,7 @@ async function boot() {
     if (state === 'garage') { setCar(meta.view().car); camera.clearViewOffset(); } coins.clear(); audio.hungry?.(0); audio.rush?.(false); warned = null;
     if (state === 'pause' && sim && !sim.over && !sim.won && !only) meta.finish(sim);
     crash = null; crashClear?.(car); if (police) police.visible = false; document.body.classList.remove('wasted'); audio.siren?.(false);
-    sim = null; endInfo = null; intro?.dispose(); intro = null; q.length = 0; ui.closeSheet(); ui.clear(); ui.calm(); pool.sweep(new Set()); minds.update({ npcs: [] }, false); pin.visible = false; feel.reset(); sig = 0; yaw = yawV = 0; audio.engine(0, false);
+    sim = null; endInfo = null; intro?.dispose(); intro = null; if (avatar) scene.add(avatar); uncleZ = 11; uncle.visible = false; q.length = 0; ui.closeSheet(); ui.clear(); ui.calm(); pool.sweep(new Set()); minds.update({ npcs: [] }, false); pin.visible = false; feel.reset(); sig = 0; yaw = yawV = 0; audio.engine(0, false);
     setTrip(makeTrip({ dest: DESTS[0].id, seed: 3 })); street.reset(); menuS = IDLE_S; idleT = 0; tierNow = '';
   }
   function toMenu() { clean(); street.setTime?.(tod); const d = setTrip(makeTrip({ dest: 'mural', seed: 3 })); street.reset(); menuS = d.total - 172; state = 'menu'; ui.screen('menu'); ui.home(meta.view(), meta.nextDest?.()); audio.music('menu'); }
@@ -116,8 +116,8 @@ async function boot() {
     camera.updateMatrixWorld(); const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
     introT = 0; intro = createIntro({ scene, camera, car, avatar, bend, cam: { pos: camera.position.clone(), look: camera.position.clone().addScaledVector(dir, 12), fov: camera.fov } });
   }
-  function go() { intro?.dispose(); intro = null; avatar.visible = false; car.setDoor?.(0); car.position.set(0, 0, 0); state = 'run'; uncleZ = 5.2; ui.clear(); ui.screen('hud'); ui.hud(sim, stageAt(sim.S)); audio.play('rev');
-    { const hi = COPY.TRIP.start.filter((t) => trip.from === 'bridge' || !/bridge/i.test(t)); ui.big(line(hi.length ? hi : COPY.TRIP.start)); } after(1.7, () => ui.bubble(pick(COPY.UNCLE.start), atUncle, 1.8)); }
+  function go() { intro?.dispose(); intro = null; scene.add(avatar); avatar.visible = false; /* getting into the car took them out of the scene */ car.setDoor?.(0); car.position.set(0, 0, 0); state = 'run'; uncleZ = 5.2; ui.clear(); ui.screen('hud'); ui.hud(sim, stageAt(sim.S)); audio.play('rev');
+    { const hi = COPY.TRIP.start.filter((t) => trip.from === 'bridge' || !/bridge/i.test(t)); ui.line(3, () => ui.big(line(hi.length ? hi : COPY.TRIP.start))); } after(2.7, () => { if (state === 'run') ui.line(2, () => ui.bubble(pick(COPY.UNCLE.start), atUncle)); }); }
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (state === 'intro') intro?.skip(); pause(); ui.lost(true); }); canvas.addEventListener('webglcontextrestored', () => ui.lost(false));
   function pause() { if (state !== 'run') return; state = 'pause'; ui.paused(); audio.hungry?.(0); audio.engine(0, false); audio.setIntensity(0); }
   function resume() { if (state !== 'pause') return; ui.closeSheet(); state = 'run'; hurry = 0.6; }
@@ -142,7 +142,7 @@ async function boot() {
     }
   });
   let tp = null; // a swipe fires as soon as it is 22 px long. One touch does one thing: lift your finger before the next
-  let swiped = 0; const road = (e) => e.target === canvas || e.target.closest?.('.sig');
+  let swiped = 0; const road = (e) => e.target === canvas || e.target.closest?.('.sig,.pon');
   addEventListener('pointerdown', (e) => { if (!road(e)) return; audio.unlock(); if (state === 'intro') return intro?.skip(); if (state === 'run') { tp = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, t: performance.now(), used: false, sig: e.target !== canvas }; try { e.target.setPointerCapture(e.pointerId); } catch {} } });
   addEventListener('pointermove', (e) => { if (!tp || tp.used || e.pointerId !== tp.id) return; const dx = e.clientX - tp.x, dy = e.clientY - tp.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return; act(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'l' : 'r') : dy < 0 ? 'u' : 'd'); tp.used = true; swiped = performance.now(); });
   const up = (e) => { if (!tp || e.pointerId !== tp.id) return; const dx = e.clientX - tp.ox, dy = e.clientY - tp.oy, m = Math.max(Math.abs(dx), Math.abs(dy)); if (!tp.used && e.type === 'pointerup' && m > 9) { act(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'l' : 'r') : dy < 0 ? 'u' : 'd'); swiped = performance.now(); } else if (!tp.used && !tp.sig && e.type === 'pointerup' && performance.now() - tp.t < 260) act('u'); tp = null; };
@@ -162,26 +162,27 @@ async function boot() {
     const n = e.n;
     switch (e.type) {
       case 'move': audio.play('move', { dir: e.dir }); haptic('lane'); if (sig) sigOff = sig === e.dir ? 0.55 : 0.01; break;
-      case 'horn': if (sim.boosts?.horn > 0) sfx('superhorn', 'horn', { long: true }); else audio.play('horn'); haptic('horn'); hop = 0.2; break;
+      case 'horn': if (sim.boosts?.horn > 0) sfx('superhorn', 'horn', { long: true }); else audio.play('horn'); haptic(e.super ? 'bump' : 'horn'); hop = 0.2; ui.pon(); effects.horn(sim.x, e.super); if (e.super) { feel.punch(0.8); shake = Math.max(shake, 0.25); } break;
+      case 'toss': smoke.burst(n.x, 0.5, -n.d, ['#fff', '#ffc93c', '#cfc4c4'], 10); break;
       case 'brake': audio.play('screech', { vol: 0.5, power: clamp(sim.v / 40, 0.2, 1) }); for (const s of [-0.7, 0.7]) for (let i = 0; i < 3; i++) smoke.puff(s, 0.2, 1.6, { size: 0.6 }); break;
-      case 'near': if ((HABITS.includes(e.habit) || e.habit === 'stroll') && !met.has(e.habit)) { met.add(e.habit); ui.tell(e.habit); } break;
+      case 'near': if ((HABITS.includes(e.habit) || e.habit === 'stroll') && !met.has(e.habit)) { met.add(e.habit); ui.line(2.5, () => ui.tell(e.habit), 6); } break;
       case 'act': { const h = e.habit, s = h === 'fake' && !n.sig ? 'screech' : SOUND[h]; if (s) audio.play(s, { pan: pan(n), secs: h === 'fly' ? n.T : undefined, vol: h === 'highbeam' || s === 'screech' ? 0.35 : undefined }); /* a fake must not sound different from a real one */ break; }
       case 'part': audio.play('motor', { pan: pan(n) }); break;
-      case 'close': if (Math.random() < 0.3) ui.bubble(pick(COPY.LINES.close), atMe, 1); break;
-      case 'read': audio.play('read', { combo: e.combo }); if (e.combo % 4 === 0) ui.big(pick(COPY.LINES.read), '', true); break;
-      case 'bump': smash(n); sfx('crash_light', 'bump'); haptic('bump'); feel.hitStop(0.05); after(0.5, () => audio.play('horn', { long: true, vol: 0.4, pitch: 0.8 })); shake = 0.5; ui.bubble(pick(COPY.UNCLE.bump), atUncle, 1.8); smoke.burst((sim.x + n.x) / 2, 0.9, 0, ['#fff', '#ffc93c'], 10); break;
-      case 'hit': hurt = true; if (e.cause !== 'uncle' && n && n.model !== 'person') smash(n); if (n?.model === 'person') { audio.play('screech'); audio.play('oi'); after(0.6, () => ui.bubble(pick(COPY.POLICE.walker), atMe, 1.6)); } else if (e.cause === 'uncle') audio.play('caught', { vol: 0.6 }); else sfx(n && Math.abs(n.x - sim.x) > 1 ? 'crash_side' : 'crash_full', 'crash', { vol: 0.7 }); after(0.25, () => audio.play('gostan')); haptic('crash'); feel.hitStop(0.09); shake = 0.8; ui.big(line(COPY.TRIP.hit), pick(COPY.LINES.gostan)); after(0.3, () => smoke.burst(sim?.x || 0, 1.2, 1.4, ['#8f8791', '#cfc4c4'], 6)); smoke.burst(sim.x, 0.9, -1.8, ['#fff', '#ffc93c', '#e8392b'], 14); sig = 0; ui.sig(0); break;
-      case 'coin': { const big = e.item?.kind === 'big'; sfx(big ? 'coin_big' : 'coin', 'click', { row: e.row }); effects.coinPop?.(e.item ? e.item.x : sim.x, 1, e.item ? sim.S - e.item.S : 0, big); if (big) haptic('pick'); if (e.row === 20) ui.bubble(line(COPY.LINES.coins), atMe, 1.3); break; }
-      case 'rush': sfx(e.on ? 'rush' : 'rush_end', 'click'); audio.rush?.(e.on); if (e.on) after(1.2, () => { if (state === 'run') ui.big(line(COPY.LINES.rush), '', true); }); break;
-      case 'skipped': sfx('skipped', 'gostan'); if (COPY.LINES.skipfood) ui.bubble(line(COPY.LINES.skipfood), atMe, 1.7); break;
-      case 'low': if (e.on) { sfx('low', 'gostan', { vol: 0.5 }); ui.big(line(COPY.LINES.low || ['I havent eaten gok!'])); } break;
+      case 'close': if (Math.random() < 0.3) ui.line(1, () => ui.bubble(pick(COPY.LINES.close), atMe)); break;
+      case 'read': audio.play('read', { combo: e.combo }); if (e.combo % 4 === 0) ui.line(1, () => ui.big(pick(COPY.LINES.read), '', true)); break;
+      case 'bump': smash(n); sfx('crash_light', 'bump'); haptic('bump'); feel.hitStop(0.05); after(0.5, () => audio.play('horn', { long: true, vol: 0.4, pitch: 0.8 })); shake = 0.5; ui.line(3, () => ui.bubble(pick(COPY.UNCLE.bump), atUncle, 3.4), 3.4); smoke.burst((sim.x + n.x) / 2, 0.9, 0, ['#fff', '#ffc93c'], 10); break;
+      case 'hit': hurt = true; if (e.cause !== 'uncle' && n && n.model !== 'person') smash(n); if (n?.model === 'person') { audio.play('screech'); audio.play('oi'); after(0.6, () => ui.bubble(pick(COPY.POLICE.walker), atMe, 1.6)); } else if (e.cause === 'uncle') audio.play('caught', { vol: 0.6 }); else sfx(n && Math.abs(n.x - sim.x) > 1 ? 'crash_side' : 'crash_full', 'crash', { vol: 0.7 }); after(0.25, () => audio.play('gostan')); haptic('crash'); feel.hitStop(0.09); shake = 0.8; ui.line(3, () => ui.big(line(COPY.TRIP.hit), pick(COPY.LINES.gostan), false, 3.6), 3.6); after(0.3, () => smoke.burst(sim?.x || 0, 1.2, 1.4, ['#8f8791', '#cfc4c4'], 6)); smoke.burst(sim.x, 0.9, -1.8, ['#fff', '#ffc93c', '#e8392b'], 14); sig = 0; ui.sig(0); break;
+      case 'coin': { const big = e.item?.kind === 'big'; sfx(big ? 'coin_big' : 'coin', 'click', { row: e.row }); effects.coinPop?.(e.item ? e.item.x : sim.x, 1, e.item ? sim.S - e.item.S : 0, big); if (big) haptic('pick'); if (e.row === 20) ui.line(1, () => ui.bubble(line(COPY.LINES.coins), atMe)); break; }
+      case 'rush': sfx(e.on ? 'rush' : 'rush_end', 'click'); audio.rush?.(e.on); if (e.on) after(1.2, () => { if (state === 'run') ui.line(2, () => ui.big(line(COPY.LINES.rush), '', true)); }); break;
+      case 'skipped': sfx('skipped', 'gostan'); if (COPY.LINES.skipfood) ui.line(2, () => ui.bubble(line(COPY.LINES.skipfood), atMe)); break;
+      case 'low': if (e.on) { sfx('low', 'gostan', { vol: 0.5 }); ui.line(3, () => ui.big(line(COPY.LINES.low || ['I havent eaten gok!']))); } break;
       case 'stop': sig = -1; ui.sig(-1); sigOff = 0; ui.clear(); audio.play('beep', { vol: 0.5 }); after(0.25, () => audio.play('stall_in')); break;
-      case 'rough': rough = 5; if (!roughSaid) { roughSaid = true; ui.bubble(pick(COPY.LINES.rough), atMe, 1.6); } break;
-      case 'eat': audio.play('stall_eat'); sfx('wok', 'click'); after(0.45, () => sfx('eat', 'kopi')); after(0.6, () => audio.play('read', { combo: 6 })); haptic('pick'); ui.eat({ ...e.stop, food: e.food, energy: Math.round(e.gain ?? e.stop.energy) }); smoke.burst(sim.x - 1, 1.6, -0.5, ['#ffc93c', '#fff', '#e8392b', '#2e9d6a'], 14); after(2.9, () => ui.bubble(line(COPY.LINES.food || COPY.LINES.kopi), atMe, 1.7)); break;
+      case 'rough': rough = 5; if (!roughSaid) { roughSaid = true; ui.line(2, () => ui.bubble(pick(COPY.LINES.rough), atMe)); } break;
+      case 'eat': audio.play('stall_eat'); sfx('wok', 'click'); after(0.45, () => sfx('eat', 'kopi')); after(0.6, () => audio.play('read', { combo: 6 })); haptic('pick'); ui.eat({ ...e.stop, food: e.food, energy: Math.round(e.gain ?? e.stop.energy) }); smoke.burst(sim.x - 1, 1.6, -0.5, ['#ffc93c', '#fff', '#e8392b', '#2e9d6a'], 14); after(2.9, () => ui.line(1, () => ui.bubble(line(COPY.LINES.food || COPY.LINES.kopi), atMe))); break;
       case 'go': sig = 0; ui.sig(0); audio.play('stall_go'); audio.play('rev', { vol: 0.6 }); after(0.2, () => { if (state === 'run') ui.clear(); }); break;
-      case 'boost': if (e.on && e.id === 'turbo') { sfx('turbo', 'rev'); feel.punch(1); } break;
-      case 'stage': { if (sim.time < 0.5) break; const s = stageAt(sim.S + 1), c = COPY.STAGE[s.stage.zone]; audio.play('stage'); if (c) ui.big(`${c.name} ${c.zh || ''}`); break; }
-      case 'set': if (e.phase === 'end' && e.clean) { audio.play('newbest', { vol: 0.6 }); ui.big(pick(COPY.LINES.set), '', true); } break;
+      case 'boost': if (e.on && e.id === 'turbo') { sfx('turbo', 'rev'); feel.punch(1); } if (e.on && e.id === 'horn') { let seen = 0; try { seen = +(store?.getItem('penang-drift-horn') || 0); store?.setItem('penang-drift-horn', seen + 1); } catch {} if (seen < 2) after(3.2, () => { if (state === 'run') ui.line(3, () => ui.hint(coarse ? COPY.UI.superTouch : COPY.UI.superKeys), 5); }); } break;
+      case 'stage': { if (sim.time < 0.5) break; const s = stageAt(sim.S + 1), c = COPY.STAGE[s.stage.zone]; audio.play('stage'); if (c) ui.line(2, () => ui.big(`${c.name} ${c.zh || ''}`)); break; }
+      case 'set': if (e.phase === 'end' && e.clean) { audio.play('newbest', { vol: 0.6 }); ui.line(1, () => ui.big(pick(COPY.LINES.set), '', true)); } break;
       case 'split': audio.play('motor', { pan: pan(n), vol: 0.5 }); break;
       case 'parking': sig = -1; ui.sig(-1); sigOff = 0; audio.play('stage'); ui.clear(); break;
       case 'arrive': arrived(); break;
@@ -194,22 +195,22 @@ async function boot() {
   function lost(o) {
     if (!only) last.set(trip.dest, Math.max(last.get(trip.dest) || 0, sim.S / trip.total));
     audio.hungry?.(0); audio.rush?.(false); state = 'dying'; endT = 0; ui.calm(); ui.clear(); audio.engine(0, false); const practice = !!only, r = practice ? { won: false, dest: trip.dest, progress: 0, unlocked: [] } : meta.finish(sim); endInfo = { o, r }; haptic('crash');
-    if (o.cause === 'crash') { smash(o.n, 'final'); sfx('crash_full', 'crash'); shake = 1.1; spin = (o.n.x - sim.x || Math.random() - 0.5) > 0 ? 1 : -1; smoke.burst(sim.x, 0.9, -1.8, ['#fff', '#ffc93c', '#e8392b', '#ff9a3c'], 26); for (let i = 0; i < 10; i++) smoke.puff(sim.x, 0.7, -1.7, { size: 1.1, life: 1, color: '#d8ccc8' }); after(0.45, () => ui.bubble(pick(COPY.UNCLE.caught), atUncle, 1.4)); }
+    if (o.cause === 'crash') { smash(o.n, 'final'); sfx('crash_full', 'crash'); shake = 1.1; spin = (o.n.x - sim.x || Math.random() - 0.5) > 0 ? 1 : -1; smoke.burst(sim.x, 0.9, -1.8, ['#fff', '#ffc93c', '#e8392b', '#ff9a3c'], 26); for (let i = 0; i < 10; i++) smoke.puff(sim.x, 0.7, -1.7, { size: 1.1, life: 1, color: '#d8ccc8' }); after(0.45, () => ui.bubble(pick(COPY.UNCLE.caught), atUncle, 2.6)); }
     else if (o.cause === 'police') { // nobody is hurt: they sit on the road and scold you while the police arrive
       const P = COPY.POLICE || {}; audio.play('screech', { vol: 0.6 }); shake = 0.6; feel.hitStop(0.1); audio.siren?.(true); smoke.burst(sim.x, 0.6, -1.8, ['#fff', '#ffe28a'], 10);
       after(0.4, () => ui.bubble(pick((o.habit === 'stroll' ? P.walker : o.habit === 'fly' ? P.fly : P.person) || ['Eh! My hand is up!']), atCar(o.n), 1.6)); after(1.1, () => { police ||= addPolice(); if (police) { uncleZ = 14; police.visible = true; police.position.set(sim.x > 1 ? sim.x - 3.6 : sim.x + 3.6, 0, 16); } });
       after(1.7, () => { document.body.classList.add('wasted'); sfx('wasted', 'caught'); ui.wasted(P.title || 'WASTED!'); }); after(2.6, () => ui.bubble(pick((P.officer || ['Licence, please.']).filter((t) => o.habit !== 'fly' || !/hand/i.test(t))), (q) => proj(q, police ? police.position.x : 0, 2.7, police ? police.position.z : 0), 1.7));
       after(4.4, () => { state = 'over'; audio.siren?.(false); ui.clear(); ui.screen(null); ui.result(o, r, sim, { practice, signals, fails: (meta.ease?.(trip.dest) || 0) * 3, title: P.title || 'WASTED!', sub: line((o.habit === 'stroll' ? P.walkerLines : o.habit === 'fly' ? P.flyLines : P.lines) || ['Police come liao.']) }); audio.music('over'); }); return;
-    } else if (o.cause === 'empty') { audio.play('gostan'); for (let i = 0; i < 12; i++) after(i * 0.1, () => smoke.puff(sim.x, 1, -1.6, { size: 0.9, life: 1.1, color: '#8d8790' })); after(0.3, () => ui.bubble(line(COPY.LINES.low), atMe, 1.6)); }
-    else { audio.play('bump'); shake = 0.5; after(0.35, () => { audio.play('caught'); shake = 0.9; ui.bubble(pick(COPY.UNCLE.caught), atUncle, 1.6); }); }
-    after(1.5, () => { state = 'over'; ui.clear(); ui.screen(null); ui.result(o, r, sim, { practice, signals, fails: (meta.ease?.(trip.dest) || 0) * 3, title: practice ? pick(COPY.HABIT[o.habit]?.dead || COPY.HABIT.block.dead) : line(COPY.TRIP.fail), sub: o.cause === 'empty' ? line(COPY.LINES.low) : practice ? '' : pick(COPY.HABIT[o.habit]?.dead || COPY.HABIT.block.dead) }); audio.music('over'); });
+    } else if (o.cause === 'empty') { audio.play('gostan'); for (let i = 0; i < 12; i++) after(i * 0.1, () => smoke.puff(sim.x, 1, -1.6, { size: 0.9, life: 1.1, color: '#8d8790' })); after(0.3, () => ui.bubble(line(COPY.LINES.low), atMe, 2.4)); }
+    else { audio.play('bump'); shake = 0.5; after(0.35, () => { audio.play('caught'); shake = 0.9; ui.bubble(pick(COPY.UNCLE.caught), atUncle, 2.6); }); }
+    after(2.6, () => { state = 'over'; ui.clear(); ui.screen(null); ui.result(o, r, sim, { practice, signals, fails: (meta.ease?.(trip.dest) || 0) * 3, title: practice ? pick(COPY.HABIT[o.habit]?.dead || COPY.HABIT.block.dead) : line(COPY.TRIP.fail), sub: o.cause === 'empty' ? line(COPY.LINES.low) : practice ? '' : pick(COPY.HABIT[o.habit]?.dead || COPY.HABIT.block.dead) }); audio.music('over'); });
   }
   function arrived() { // out of the car, wave, neighbours cheer
     audio.hungry?.(0); audio.rush?.(false); state = 'arrived'; endT = 0; sig = 0; ui.calm(); ui.clear(); ui.screen(null); audio.engine(0, false); sfx('win', 'newbest'); after(0.5, () => sfx('cheer', 'read')); haptic('read'); const practice = !!only, r = practice ? { won: true, dest: trip.dest, progress: 1, unlocked: [] } : meta.finish(sim); endInfo = { o: null, r };
     ui.big(line(COPY.TRIP.win), '', true); avatar.visible = true; avatar.position.set(car.position.x + 2.3, 0, 1.6); avatar.rotation.set(0, 0, 0); avatar.scale.setScalar(1.15);
     for (let i = 0; i < 5; i++) after(i * 0.35, () => { if (!i) effects.arrive(car.position, sim.S); smoke.burst(car.position.x + (Math.random() - 0.5) * 5, 2 + Math.random() * 1.5, -1, ['#ffc93c', '#e8392b', '#fff', '#2e9d6a', '#3f9ed6'], 16); });
-    const says = COPY.DEST[trip.dest]?.arrive || []; after(1.3, () => { const l = pick(says); ui.bubble(l, (o) => proj(o, car.position.x + 4.4, 1.7, -3), 2.2); });
-    after(3.6, () => { state = 'over'; ui.clear(); if (r.opened || r.areaOpened) after(0.5, () => sfx('unlock', 'newbest')); if (r.areaOpened && COPY.LINES.area) after(1.6, () => sfx('cheer', 'read')); last.delete(trip.dest); ui.result(null, r, sim, { practice, signals, title: practice ? (COPY.UI.practiceDone || 'Practice done!') : line(COPY.TRIP.win), sub: practice || r.opened ? '' : pick(says) }); });
+    const says = COPY.DEST[trip.dest]?.arrive || []; after(1.3, () => { ui.bubble(pick(says), (o) => proj(o, car.position.x, 1.95, 0), 99); });
+    after(4.4, () => { state = 'over'; ui.clear(); if (r.opened || r.areaOpened) after(0.5, () => sfx('unlock', 'newbest')); if (r.areaOpened && COPY.LINES.area) after(1.6, () => sfx('cheer', 'read')); last.delete(trip.dest); ui.result(null, r, sim, { practice, signals, title: practice ? (COPY.UI.practiceDone || 'Practice done!') : line(COPY.TRIP.win), sub: practice || r.opened ? '' : pick(says) }); });
   }
 
   // ---- frame
@@ -222,19 +223,19 @@ async function boot() {
   const homeO = {}; let worldT = 0; const CUES = [[1.32, 'door_open'], [2.42, 'door'], [2.62, 'engine_start']];
   const eye = new THREE.Vector3(), _v = new THREE.Vector3();
   let lesson = 9; const TEACH = [[25, COPY.UI.teachMoveTouch, COPY.UI.teachMoveKeys], [170, COPY.UI.teachHornTouch, COPY.UI.teachHornKeys], [330, COPY.UI.teachBrakeTouch, COPY.UI.teachBrakeKeys]], coarse = matchMedia('(pointer: coarse)').matches;
-  function teach() { const k = TEACH[lesson]; if (k && sim.S > k[0] && ui.free) { ui.hint(k[coarse ? 1 : 2]); lesson++; } } // one thing at a time, on the very first trip
+  function teach() { const k = TEACH[lesson]; if (k && sim.S > k[0] && ui.free) { ui.line(3, () => ui.hint(k[coarse ? 1 : 2]), 5); lesson++; } } // one thing at a time, on the very first trip
   function foodSign() { // next food stop on this trip, and what happens when you drive past it
     if (only) { ui.foodAhead(null); street.stopGlow?.(false); return; }
     const must = !!sim.mustEat, secs = sim.tank?.() ?? 0, f = (trip.stops || []).find((k) => k.S > sim.S - 6 && k.S - sim.S < (must ? 480 : 320)), on = f && !sim.stopping && f.S > sim.S;
     ui.foodAhead(on ? f : null, f ? f.S - sim.S : 0, { must, secs, more: !!f && (trip.stops || []).some((k) => k.S > f.S && k.S < sim.dryAt()) }); street.stopGlow?.(!!f && sim.lane === 0);
-    if (on && must && warned !== f && f.S - sim.S < 260) { warned = f; sfx('hungry', 'gostan'); if (COPY.LINES.hungry) ui.bubble(line(COPY.LINES.hungry), atMe, 1.7); }
+    if (on && must && warned !== f && f.S - sim.S < 260) { warned = f; sfx('hungry', 'gostan'); if (COPY.LINES.hungry) ui.line(3, () => ui.bubble(line(COPY.LINES.hungry), atMe, 2.8), 2.8); }
     audio.hungry?.(must && !sim.stopping ? clamp(1 - secs / 25, 0, 1) : 0);
   }
   function draw(dt) {
     time += dt; if (police?.visible) { police.position.z += (-1.2 - police.position.z) * Math.min(1, dt * 3.2); police.userData.flash?.(time); if (police.userData.officer) police.userData.officer.visible = police.position.z < 0.4; } for (let i = q.length - 1; i >= 0; i--) if ((q[i].t -= dt) <= 0) q.splice(i, 1)[0].f();
     const live = !!sim, S = live ? sim.S : menuS, v = live ? (state === 'run' ? sim.v : 0) : 0, x = live ? sim.x : 0, still = state === 'menu' || state === 'cast' || state === 'map' || state === 'garage' || state === 'intro' || state === 'arrived' || state === 'over', vx = state === 'run' ? sim.vx : 0;
     bend.value.x = Math.sin(S * 0.0042) * 0.00042 + Math.sin(S * 0.0017 + 2) * 0.0003;
-    st = street.update(S, time) || stageAt(S); const night = street.night || 0; effects.update(dt, time, S, street, st, live && state === 'run' ? clamp((sim.v - 16) / 20, 0, 1) : 0, W / H);
+    st = street.update(S, time) || stageAt(S); const night = street.night || 0; const flyer = state === 'run' && sim ? sim.npcs.filter((n) => n.role === 'fly' && !n.off && !n.hit && n.T > -0.2).sort((a, b) => a.T - b.T)[0] : null; effects.fly(dt, flyer); ui.fly(flyer && flyer.T > 0 ? flyer : null); effects.update(dt, time, S, street, st, live && state === 'run' ? clamp((sim.v - 16) / 20, 0, 1) : 0, W / H);
     const tier = live && state !== 'intro' ? st.stage.tier : state === 'map' ? 'map' : 'menu'; if (st.stage.zone !== zoneNow) audio.ambience?.(zoneNow = st.stage.zone); if (tier !== tierNow && (state === 'run' || !live)) { tierNow = tier; audio.music(tier); }
     // my car: the nose swings with the slide and overshoots a little, that's the drift
     yawV += ((-vx * 0.034 - yaw) * 190 - yawV * 15) * dt; yaw = clamp(yaw + yawV * dt, -0.75, 0.75); hop = Math.max(0, hop - dt);
@@ -248,9 +249,9 @@ async function boot() {
     // traffic
     if (live && state !== 'intro') coins.update(sim.items, sim.S, time, { x, rush: sim.rush || 0 });
     if (live) {
-      const ids = new Set(); for (const n of sim.npcs) { if (n.d > 130 || n.d === 999) continue; ids.add(n.id); if (n.role === 'fly' && n.acted && !n.byGone && !n.hit && n.T < 0.15) { n.byGone = true; sfx('fly_by', 'motor', { pan: pan(n) }); } const o = pool.get(n), st2 = n.startle > 0 ? Math.sin(n.startle * 30) * 0.05 : 0; const bad = trip.bumps?.some((b) => sim.S + n.d > b.S && sim.S + n.d < b.S + b.len); o.position.set(n.x, (st2 > 0 ? st2 : 0) + (bad && n.model !== 'person' ? jolt(sim.S + n.d) * 0.1 : 0), -n.d); o.rotation.y = -n.yaw; o.body.rotation.z = n.roll; o.lights(n.blink, n.brake, n.rev, time + n.id * 0.13);
+      const ids = new Set(); for (const n of sim.npcs) { if (n.d > 130 || n.d === 999) continue; ids.add(n.id); if (n.role === 'fly' && n.acted && !n.byGone && !n.hit && n.T < 0.15) { n.byGone = true; sfx('fly_by', 'motor', { pan: pan(n) }); } const o = pool.get(n), st2 = n.startle > 0 ? Math.abs(Math.sin(n.startle * 18)) * 0.28 : 0; const bad = trip.bumps?.some((b) => sim.S + n.d > b.S && sim.S + n.d < b.S + b.len); o.position.set(n.x, (n.y || 0) + st2 + (bad && n.model !== 'person' ? jolt(sim.S + n.d) * 0.1 : 0), -n.d); o.rotation.y = -n.yaw; o.body.rotation.z = n.roll; o.lights(n.startle > 0 || n.toss !== undefined ? 2 : n.blink, n.brake || n.startle > 0, n.rev, time + n.id * 0.13);
         if (n.model === 'person') o.scale.setScalar(1.25); if (o.beam) o.beam.visible = night > 0.3 || n.role === 'gas'; if (state === 'run') { if (n.role === 'gas' && (n.state === 'surge' || n.state === 'hold') && Math.random() < dt * (n.state === 'surge' ? 70 : 18)) smoke.puff(n.x - 0.4, 0.35, -n.d + 2.2, { size: 0.7, life: 0.6, color: '#8f8791' }); if (Math.abs(n.yaw) > 0.12 && n.model !== 'moto' && n.model !== 'bicycle' && n.role === 'cut' && Math.random() < dt * 40) smoke.puff(n.x + Math.sign(n.yaw) * 0.7, 0.2, -n.d + 1.6, { size: 0.6, life: 0.45 }); if (n.rev && !n.beepT) n.beepT = 0; if (n.rev && (n.beepT -= dt) <= 0) { n.beepT = 0.34; audio.play('beep', { pan: pan(n), vol: 0.6 }); } } }
-      pool.sweep(ids); minds.update(sim, sim.boosts?.minds > 0 && state === 'run'); if (state === 'run') { ui.hud(sim, st); foodSign(); teach(); audio.engine(clamp((sim.v - 12) / 34, 0, 1), true); audio.traffic?.(sim.npcs, sim.x); audio.setIntensity(clamp(st.progress * 0.6 + (sim.uncleT > 0 && sim.uncleArmed ? 0.4 : 0), 0, 1)); if (!only && !almost && st.toGo < 420 && st.toGo > 120) { almost = true; ui.big(line(COPY.TRIP.almost), '', true); } }
+      pool.sweep(ids); minds.update(sim, sim.boosts?.minds > 0 && state === 'run'); if (state === 'run') { ui.hud(sim, st); foodSign(); teach(); audio.engine(clamp((sim.v - 12) / 34, 0, 1), true); audio.traffic?.(sim.npcs, sim.x); audio.setIntensity(clamp(st.progress * 0.6 + (sim.uncleT > 0 && sim.uncleArmed ? 0.4 : 0), 0, 1)); if (!only && !almost && st.toGo < 420 && st.toGo > 120) { almost = true; ui.line(2, () => ui.big(line(COPY.TRIP.almost), '', true)); } }
           pin.visible = !only && trip.total - sim.S < 150 && !sim.won; if (pin.visible) { pin.position.set(-6.1, state === 'arrived' ? 3.4 : 2.4, sim.S - trip.total); pin.userData.bob?.(time); }
     } else if (state === 'menu' && (idleT -= dt) <= 0) { idleT = 5; ui.idle(COPY.LINES.idle[idleI++ % COPY.LINES.idle.length]); }
     if (state === 'cast' || state === 'arrived') { if (state === 'cast') { avatar.visible = true; avatar.position.set(0, 0, 3.2); avatar.scale.setScalar(1); avatar.rotation.y = Math.sin(time * 0.7) * 0.35; } if (state === 'arrived') (avatar.userData.cheer || avatar.userData.wave)?.(time); else if (time % 4 < 1.5) avatar.userData.wave?.(time); } else if (!live) avatar.visible = false;
@@ -313,6 +314,7 @@ const g = feel.time(dt); if (state === 'run') advance(g); draw(state === 'pause'
           if (o.screen === 'pause') pause(); if (o.screen === 'over') { sim.over = { cause: 'crash', habit: 'fake', n: { x: 1, d: 4 } }; lost(sim.over); run(110); } }
         renderer.info.autoReset = false; renderer.info.reset(); draw(1 / 60); const r = { state, S: Math.round(sim ? sim.S : menuS), total: trip?.total, zone: st.stage.zone, energy: Math.round(sim?.energy ?? 0), stops: trip?.stops?.length, ...api.info() }; renderer.info.autoReset = true; return r;
       },
+      get stage() { return { scene, camera, street, look, bend, setTime, mine: [car, uncle, avatar, pin, police] }; }, // tools/spots.mjs takes the place pictures with its own camera
       live(sec) { frozen = false; fpsLog.length = 0; const id = setInterval(drive, 16); return new Promise((r) => setTimeout(() => { clearInterval(id); frozen = true; const f = fpsLog.slice(5).sort((a, b) => a - b); r({ frames: f.length, avgMs: +(f.reduce((a, b) => a + b, 0) / f.length).toFixed(1), p95: +f[Math.floor(f.length * 0.95)].toFixed(1), p99: +f[Math.floor(f.length * 0.99)].toFixed(1), worst: +f.at(-1).toFixed(1), quality, over: sim?.over?.habit, dist: sim && Math.round(sim.dist) }); }, sec * 1000)); } };
     window.__pd = api;
   }

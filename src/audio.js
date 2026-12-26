@@ -530,7 +530,7 @@ export function createAudio(test = {}) {
     },
     // Flying motor on his way: a tiny tuned engine held at full scream, louder and higher until he is there (secs = how long that takes, 1.4 if not told)
     fly(o) {
-      const d = Math.max(0.6, Math.min(3, +o.secs || 1.4)); duckTo(0.6, d);
+      const d = Math.max(0.6, Math.min(4, +o.secs || 1.4)); duckTo(0.6, d);
       for (const [w, k, v] of [['sawtooth', 1, 0.17], ['square', 2.01, 0.05]]) beep({ w, f: 215 * k, f2: 430 * k, d: d + 0.12, hold: d, v, a: d * 0.75, lp: 3400, vib: 130 });
       hiss({ d: d + 0.1, v: 0.12, a: d * 0.85, f: 1500, f2: 3300, q: 2.4 }); for (const t of [0, 0.12]) beep({ w: pulse, f: 1240, t, d: 0.09, hold: 0.05, v: 0.12, a: 0.003 }); // two pips on a cheap horn: look up
     },

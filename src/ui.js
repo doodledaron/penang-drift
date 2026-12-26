@@ -7,13 +7,17 @@ import * as FOOD from './food.js';
 import { dish } from './foodart.js';
 import { title, ICON, COIN } from './title.js';
 import { CARS as SHOP } from './cars.js';
+import { SPOTS } from './spots.js';
 const { HABIT, UI, STAGE, CARS, DEST } = COPY;
+const spot = (id, head = '') => { const q = SPOTS[id]; return q ? `<div class="spot"><img src="${q.img}" alt="${esc(DEST[id]?.name || id)}" width="480" height="270"><div>${head}<p class="abt">${esc(q.about)}</p></div></div>` : head; }; // picture and one line about a place
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const I = {
   pause: '<path d="M8 5v14M16 5v14"/>', on: '<path d="M4 9v6h4l5 4V5L8 9H4zM16.5 8.5a5 5 0 0 1 0 7M19 6a9 9 0 0 1 0 12"/>', off: '<path d="M4 9v6h4l5 4V5L8 9H4zM17 9l5 6M22 9l-5 6"/>',
   lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>', tick: '<path d="M4 13l5 5L20 7"/>',
   left: '<path d="M14 5l-8 7 8 7v-4h6V9h-6z"/>', right: '<path d="M10 5l8 7-8 7v-4H4V9h6z"/>', back: '<path d="M15 5l-7 7 7 7"/>', next: '<path d="M9 5l7 7-7 7"/>', rise: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v5M9 7l3-3 3 3"/>', sun: '<circle cx="12" cy="12" r="4.500"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/>', dusk: '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 4v6M9 7l3 3 3-3"/>', car: '<path d="M3 16v-3.500l2.500-1L8 7h8l2.500 4.500 2.500 1V16zM7 11.500h10"/><circle cx="7.500" cy="17" r="2"/><circle cx="16.500" cy="17" r="2"/>', moon: '<path d="M19 14.500A8 8 0 1 1 9.500 5a6.500 6.500 0 0 0 9.500 9.500z"/>', note: '<path d="M9 18V6l10-2v12"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="16.500" cy="16" r="2.500"/>', bowl: '<path d="M3 11h18a9 9 0 0 1-6 8.5V21H9v-1.500A9 9 0 0 1 3 11z"/><path d="M12 10l7-7M9 10l6-7"/>', flag: '<path d="M6 21V4M6 5h12l-3 4 3 4H6"/>',
 };
+const MOTO = '<svg viewBox="0 0 64 44" aria-hidden="true"><g stroke="#2a1c22" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><circle cx="13" cy="33" r="8" fill="#fff6e6"/><circle cx="51" cy="33" r="8" fill="#fff6e6"/><path d="M13 33l8-9h20l10 9" fill="none" stroke-width="5"/><path d="M17 26l4-7h19l5 8-9 5H22z" fill="#e8392b"/><path d="M8 18l20-6 14 3 5 5-7 1-12-2-16 4z" fill="#ffc93c"/><circle cx="46" cy="11" r="7" fill="#fff6e6"/></g></svg>';
+const HORN = '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="11" cy="30" r="8.500" fill="#e8392b" stroke="#2a1c22" stroke-width="3"/><path d="M8 27q2-3 5-2.500" stroke="#ff9a86" stroke-width="2.500" fill="none" stroke-linecap="round"/><path d="M18 26.500q9 0 17-12l5 21q-9-5-21-3z" fill="#ffc93c" stroke="#2a1c22" stroke-width="3" stroke-linejoin="round"/><ellipse cx="38" cy="25" rx="4.500" ry="11.500" transform="rotate(-13 38 25)" fill="#fff0b8" stroke="#2a1c22" stroke-width="3"/></svg>';
 const svg = (k) => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
 export const pick = (a) => (Array.isArray(a) ? a[Math.floor(Math.random() * a.length)] : a);
 export const fill = (t, v) => String(t ?? '').replace(/\{(\w+)\}/g, (m, k) => (v[k] ?? m));
@@ -52,17 +56,17 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
    <button class="arr l" data-a="carprev" aria-label="${esc(UI.prevCar)}">${svg('back')}</button><button class="arr r" data-a="carnext" aria-label="${esc(UI.nextCar)}">${svg('next')}</button><div id="yay" aria-live="polite"></div><div class="panel" id="show"></div></section>
   <section id="hud" hidden><div class="top"><div class="lft"><div class="energy" id="energy" role="meter" aria-valuemin="0" aria-valuemax="100" aria-label="${esc(T('energy', 'Energy'))}">${ICON.food}<b><i id="ebar"></i><u id="xbar"></u><span id="etxt"></span></b><em id="egain"></em></div><div class="money" id="money" hidden>${COIN}<b id="cn">0</b></div></div><div class="mid"><div class="dest cap" id="dest"></div><div class="route"><b><i id="sbar"></i><i id="dry" hidden></i></b><s id="far" hidden></s><q id="marks"></q><s id="dryx" hidden></s><u id="dot"></u>${svg('flag')}</div><div class="togo cap" id="togo"></div></div><button class="ico right" data-a="pause" aria-label="${esc(UI.paused)}">${svg('pause')}</button></div>
    <div class="chips"><div class="chip rush" id="crush" hidden>${COIN}<strong>x2</strong><span></span></div><div class="chip un" id="cun" hidden><span>${esc(UI.uncle || 'Uncle!')}</span><b><i></i></b></div><div class="chip" id="cfood" hidden></div><div id="boosts"></div></div>
-   <button class="sig l" id="sl" data-a="sig" data-v="-1" aria-label="Signal left">${svg('left')}</button><button class="sig r" id="sr" data-a="sig" data-v="1" aria-label="Signal right">${svg('right')}</button></section>
+   <button class="sig l" id="sl" data-a="sig" data-v="-1" aria-label="Signal left">${svg('left')}</button><button class="sig r" id="sr" data-a="sig" data-v="1" aria-label="Signal right">${svg('right')}</button><button class="pon" id="pon" data-a="horn" aria-label="${esc(UI.hornName)}"><i></i>${HORN}<b></b></button></section>
   <button class="skip" id="skip" data-a="skip" hidden>${esc(T('skip', 'Skip'))}</button>
   <button class="ico corner" id="mute" data-a="mute" aria-label="Sound"></button>
-  <div id="gone" role="alert" hidden><p>${esc(UI.stuck)}</p><button class="btn" onclick="location.reload()">${esc(UI.reload)}</button></div><div id="big" aria-live="polite"></div><div id="tell" hidden></div><div class="scrim" id="scrim" hidden></div><section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>`;
+  <div id="gone" role="alert" hidden><p>${esc(UI.stuck)}</p><button class="btn" onclick="location.reload()">${esc(UI.reload)}</button></div><div id="big" aria-live="polite"></div><div id="tell" hidden></div><div id="fly" hidden aria-hidden="true">${MOTO}<b></b></div><div class="scrim" id="scrim" hidden></div><section class="sheet" id="sheet" role="dialog" aria-modal="true" hidden></section>`;
   const $ = (id) => document.getElementById(id), show = (e, b) => { if (e.hidden === b) e.hidden = !b; };
   const last = {}; const text = (id, v) => { if (last[id] !== v) { last[id] = v; $(id).textContent = v; } }; const bar = (el, v) => { el.style.transform = `scaleX(${Math.max(0, Math.min(1, v)).toFixed(3)})`; };
   const say = (b, keys) => { if (b.dataset.a === 'mapback' && map?.back(keys)) return;  if (b.dataset.a !== 'opt' || b.getAttribute('aria-pressed') !== 'true') on(b.dataset.a, b.dataset.v, b.dataset.k); };
-  ui.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.dataset.a === 'sig') return; e.preventDefault(); if (e.detail || !b.closest('#garage')) b.blur(); say(b, !e.detail); });
-  ui.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-a=sig]'); if (b) { e.preventDefault(); say(b); } }); // no click delay while driving
+  ui.addEventListener('click', (e) => { const b = e.target.closest('[data-a]'); if (!b || b.dataset.a === 'sig' || b.dataset.a === 'horn') return; e.preventDefault(); if (e.detail || !b.closest('#garage')) b.blur(); say(b, !e.detail); });
+  ui.addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-a=sig],[data-a=horn]'); if (b) { e.preventDefault(); say(b); } }); // no click delay while driving
   $('name').addEventListener('focus', (e) => setTimeout(() => e.target.select(), 30)); $('name').addEventListener('input', (e) => on('name', e.target.value)); $('name').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.target.blur(); on('castok'); } });
-  let peak = {}, tellT = 0, tab = LOOK.top ? 'top' : Object.keys(LOOK)[0], map = null, mapKey = '', opening = false; let cur = null, dry = null, counting = 0, buyT = 0; const bubbles = [], P = { x: 0, y: 0, ok: false };
+  let peak = {}, tellT = 0, lineT = 0, lineL = 0, quietT = 0, superMax = 0; const waiting = []; let  tab = LOOK.top ? 'top' : Object.keys(LOOK)[0], map = null, mapKey = '', opening = false; let cur = null, dry = null, counting = 0, buyT = 0; const bubbles = [], P = { x: 0, y: 0, ok: false };
   const sheet = (html, id = '') => { clearInterval(counting); const s = $('sheet'); s.innerHTML = html; s.dataset.k = id; show(s, true); show($('scrim'), true); s.style.animation = 'none'; void s.offsetWidth; s.style.animation = ''; };
   const wrap = (id, html) => ($('hud').inert = true) && sheet(`<div id="${id}" style="display:contents">${html}</div>`, id);
   const scr = { menu: 1, cast: 1, map: 1, garage: 1, hud: 1 };
@@ -76,6 +80,11 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
   const api = {
     // which full screen is up: menu, cast, map, hud, skip (opening scene) or null
     screen(name) { opening = name === 'map'; for (const k in scr) show($(k), k === name); show($('skip'), name === 'skip'); show($('mute'), name === 'menu' || name === 'cast'); if (name !== 'cast') $('name').blur(); },
+    // One line at a time while driving. 3 = you must see it, 2 = waits for its turn, 1 = small talk, only when nothing else is up
+    line(level, show, secs = 2.6) {
+      if (lineT > 0 ? level >= 3 || level > lineL : level > 1 || quietT <= 0) { api.clear(true); show(); lineL = level; lineT = secs; }
+      else if (level > 1) { waiting.push({ level, show, secs, ttl: 4 }); if (waiting.length > 2) waiting.shift(); }
+    },
     get free() { return $('tell').hidden; },
     lost(b) { show($('gone'), b); },
     closeSheet() { clearInterval(counting); $('hud').inert = false; show($('sheet'), false); show($('scrim'), false); }, get sheetOpen() { return !$('sheet').hidden; },
@@ -97,7 +106,7 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
       requestAnimationFrame(() => { const box = $('mapbox').firstElementChild, pin = box?.querySelector(`.pm-pin[data-id="${sel}"]`); if (!pin || box.scrollHeight <= box.clientHeight) return; const a = box.getBoundingClientRect(), b = pin.getBoundingClientRect(), card = $('card').getBoundingClientRect(); const low = card && card.top > a.top ? Math.min(a.bottom, card.top) : a.bottom; if (b.top < a.top + 40 || b.bottom > low - 10) box.scrollTop += (b.top + b.bottom) / 2 - (a.top + low) / 2; });
       if (mapKey !== sel) { mapKey = sel; if (v.unlocked.includes(sel)) map.route(sel); }
       const i = DESTS.findIndex((d) => d.id === sel), d = DESTS[i], c = DEST[sel] || {}, open = v.unlocked.includes(sel), need = DESTS.find((k) => v.unlocked.includes(k.id) && !v.visited.includes(k.id));
-      $('card').innerHTML = `<div class="ttl"><h3>${esc(c.name || sel)} <span>${esc(c.zh || '')}</span></h3></div><p class="frm">${svg('car')}<span>${esc(fill(UI.mapFrom, { place: COPY.SHORT[d.from] || placeName(d.from || 'bridge') }))}</span>${tierTag(d.tier)}</p><p>${open ? esc(c.why || '') : esc(need ? fill(T('lockedPlace', 'Reach {place} first'), { place: placeName(need.id) }) : UI.placeLocked)}</p>${open && v.best[sel] ? `<p class="best">${esc(UI.best)} ${clock(v.best[sel])}</p>` : ''}
+      $('card').innerHTML = `${spot(sel, `<div class="ttl"><h3>${esc(c.name || sel)} <span>${esc(c.zh || '')}</span></h3></div>`)}<p class="frm">${svg('car')}<span>${esc(fill(UI.mapFrom, { place: COPY.SHORT[d.from] || placeName(d.from || 'bridge') }))}</span>${tierTag(d.tier)}</p><p>${open ? esc(c.why || '') : esc(need ? fill(T('lockedPlace', 'Reach {place} first'), { place: placeName(need.id) }) : UI.placeLocked)}</p>${open && v.best[sel] ? `<p class="best">${esc(UI.best)} ${clock(v.best[sel])}</p>` : ''}
         <div class="tod" role="group" aria-label="${esc(T('time', 'Time of day'))}">${[['morning', 'Morning', 'rise'], ['noon', 'Noon', 'sun'], ['evening', 'Evening', 'dusk'], ['night', 'Night', 'moon']].map(([k, n, i]) => `<button data-a="tod" data-v="${k}" aria-pressed="${tod === k}">${svg(i)}<span>${esc(T(k, n))}</span></button>`).join('')}</div>
         <div class="acts"><button class="btn alt" data-a="surprise">${esc(T('surprise', 'Surprise me'))}</button><button class="btn" data-a="go" ${open ? '' : 'disabled'}>${esc(open ? T('go', 'Gia!') : UI.locked)}</button></div>`;
     },
@@ -115,7 +124,7 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
       if (last.marks !== key) { last.marks = key; $('marks').innerHTML = all.map((q, i) => `<i class="${must && !i ? 'must' : ''}" style="left:${at(q.S)}">${ICON.food}</i>`).join(''); }
       const d = must ? sim.dryAt?.() : null, k = Number.isFinite(d) && d < t.total ? Math.round(Math.max(d, sim.S) / 8) * 8 : null; if (last.dry !== k) { last.dry = k; show($('dry'), k !== null); show($('dryx'), k !== null); if (k !== null) { $('dry').style.left = `${((k / t.total) * 100).toFixed(1)}%`; $('dryx').style.left = at(k); } } },
     boosts(sim) { // one chip per booster that is running
-      const on = Object.entries(sim.boosts || {}).filter(([, v]) => v > 0), key = on.map(([k]) => k).join(); if (last.boost !== key) { last.boost = key; $('boosts').innerHTML = on.map(([k]) => `<div class="chip b-${k}"><span>${esc(FOOD.BOOST?.[k]?.name || nice(k))}</span>${k === 'shield' ? '' : `<b><i data-k="${k}"></i></b>`}</div>`).join(''); peak = {}; }
+      const on = Object.entries(sim.boosts || {}).filter(([k, v]) => v > 0 && k !== 'horn'), key = on.map(([k]) => k).join(); if (last.boost !== key) { last.boost = key; $('boosts').innerHTML = on.map(([k]) => `<div class="chip b-${k}"><span>${esc(FOOD.BOOST?.[k]?.name || nice(k))}</span>${k === 'shield' ? '' : `<b><i data-k="${k}"></i></b>`}</div>`).join(''); peak = {}; }
       for (const [k, v] of on) { peak[k] = Math.max(peak[k] || 0, v); const el = $('boosts').querySelector(`[data-k=${k}]`); if (el) bar(el, v / peak[k]); }
     },
     // the next stall: dish, street, how far. must = without it you will not arrive. secs = real seconds of energy left
@@ -127,19 +136,27 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
       if (must) { const k = Number.isFinite(secs) ? Math.max(0, Math.ceil(secs)) : null; if (last.fs !== k) { last.fs = k; e.querySelector('.es').textContent = k === null ? '' : fill(UI.energyLeft, { n: k }); } } },
     eat(food) { // the dish slides in while the car stops for tapau
       show($('tell'), false); tellT = 0; const got = cur && last.e != null ? Math.round(cur.energy) - last.e : 0, plus = got > 0 ? got : food.energy; // the tank has a top, so show what you really got
-      const f = FOOD.FOODS[food.food] || { name: food.food }, b = FOOD.BOOST?.[f.boost]; $('big').innerHTML = `<div class="dish">${dish(food.food)}<h3>${esc(f.name)} <span>${esc(f.zh || '')}</span></h3><p><b>${esc(food.place || '')}</b></p>${food.where ? `<p class="st">${esc(food.where)}</p>` : ''}${food.fact ? `<p class="fact">${esc(food.fact)}</p>` : ''}<p class="tags">${food.award ? `<i>${esc(award(food.award))} ${FOOD.GUIDE_YEAR}</i>` : ''}${plus ? `<em>${esc(fill(UI.plusEnergy, { n: plus }))}</em>` : ''}${cur && !cur.only ? `<em class="x2">${COIN}x2</em>` : ''}${b ? `<em>${esc(b.name)}</em>` : ''}</p></div>`; },
+      const f = FOOD.FOODS[food.food] || { name: food.food }, b = FOOD.BOOST?.[f.boost]; $('big').innerHTML = `<div class="dish">${dish(food.food)}<h3>${esc(f.name)} <span>${esc(f.zh || '')}</span></h3><p><b>${esc(food.place || '')}</b></p>${food.where ? `<p class="st">${esc(food.where)}</p>` : ''}<p class="tags">${plus ? `<em>${esc(fill(UI.plusEnergy, { n: plus }))}</em>` : ''}${b ? `<em>${esc(b.name)}</em>` : ''}</p></div>`; },
+    horn(sim) { // the horn button. Super horn: big, gold, with the seconds left around it
+      const v = sim.boosts?.horn || 0, b = $('pon'); if (v > superMax) superMax = v; if (v <= 0) superMax = 0; const k = Math.ceil(v); if (last.horn === k && k <= 0) return;
+      b.classList.toggle('super', v > 0); if (v > 0) b.style.setProperty('--left', (v / superMax).toFixed(3)); if (last.horn !== k) { last.horn = k; b.querySelector('b').textContent = k > 0 ? k : ''; } },
+    fly(n) { // who is flying in, and from which side: a badge on that edge of the screen
+      const key = n ? `${n.dir}${n.from}` : ''; if (last.fly === key) return; last.fly = key; const e = $('fly'); e.hidden = !n; if (n) e.className = `${n.dir > 0 ? 'l' : 'r'} ${n.from}`; },
+    pon() { again($('pon'), 'go'); },
     sig(d) { $('sl').classList.toggle('on', d === -1); $('sr').classList.toggle('on', d === 1); },
     hud(sim, st) {
-      cur = sim; api.energy(sim); api.coins(sim); api.route(sim); api.boosts(sim); bar($('sbar'), st.progress); $("dot").style.left = `calc((100% - 24px) * ${st.progress.toFixed(4)})`; text('togo', `${fmt(Math.ceil(st.toGo / 10) * 10)} m ${UI.toGo || 'to go'}`);
+      cur = sim; api.energy(sim); api.coins(sim); api.route(sim); api.boosts(sim); api.horn(sim); bar($('sbar'), st.progress); $("dot").style.left = `calc((100% - 24px) * ${st.progress.toFixed(4)})`; text('togo', `${fmt(Math.ceil(st.toGo / 10) * 10)} m ${UI.toGo || 'to go'}`);
       const u = sim.uncleT > 0 && sim.uncleArmed; show($('cun'), u); if (u) bar($('cun').querySelector('i'), sim.uncleT / 7.5); $('danger').classList.toggle('on', u); $('hunger').classList.toggle('on', !u && !!sim.low && !sim.stopping);
     },
     calm() { $('danger').classList.remove('on'); $('hunger').classList.remove('on'); },
-    big(t, small = '', yel = false) { $('big').innerHTML = `<div class="cap${yel ? ' yel' : ''}">${esc(t)}${small ? `<small>${esc(small)}</small>` : ''}</div>`; },
-    tell(h) { const t = HABIT[h]; if (!t) return; const e = $('tell'); e.innerHTML = `<h3>${esc(t.name)}<span>${esc(t.zh)}</span></h3><p>${esc(t.tell)}</p>`; show(e, true); e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; tellT = 4.2; },
-    hint(t) { const e = $('tell'); e.innerHTML = `<p>${esc(t)}</p>`; show(e, true); tellT = 4.5; },
-    bubble(t, target, life = 1.7) { if (!t) return; on('talk'); for (const b of bubbles.splice(0)) b.el.remove(); const el = document.createElement('div'); el.className = 'bub'; el.textContent = t; fx.append(el); bubbles.push({ el, target, life, max: life, w: 0 }); },
-    clear() { bubbles.splice(0).forEach((b) => b.el.remove()); show($('tell'), false); tellT = 0; $('big').innerHTML = ''; },
+    big(t, small = '', yel = false, secs = 2.6) { $('big').innerHTML = `<div class="cap${yel ? ' yel' : ''}" style="animation-duration:${secs}s">${esc(t)}${small ? `<small>${esc(small)}</small>` : ''}</div>`; },
+    tell(h) { const t = HABIT[h]; if (!t) return; const e = $('tell'); e.innerHTML = `<h3>${esc(t.name)}<span>${esc(t.zh)}</span></h3><p>${esc(t.tell)}</p>`; show(e, true); e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; tellT = 6; },
+    hint(t) { const e = $('tell'); e.innerHTML = `<p>${esc(t)}</p>`; show(e, true); tellT = 5; },
+    bubble(t, target, life = 2.4) { if (!t) return; on('talk'); for (const b of bubbles.splice(0)) b.el.remove(); const el = document.createElement('div'); el.className = 'bub'; el.textContent = t; fx.append(el); bubbles.push({ el, target, life, max: life, w: 0 }); },
+    clear(keep) { if (!keep) { waiting.length = 0; quietT = 0; } lineT = lineL = 0; bubbles.splice(0).forEach((b) => b.el.remove()); show($('tell'), false); tellT = 0; $('big').innerHTML = ''; },
     tick(dt, proj, w, h) {
+      for (const k of waiting) k.ttl -= dt; while (waiting[0]?.ttl <= 0) waiting.shift();
+      if (lineT > 0) { if ((lineT -= dt) <= 0) quietT = 1.2; } else { quietT -= dt; if (waiting.length && quietT < 1) { const k = waiting.shift(); api.line(k.level, k.show, k.secs); } }
       if (tellT > 0 && (tellT -= dt) <= 0) show($('tell'), false);
       for (let i = bubbles.length - 1; i >= 0; i--) { const b = bubbles[i]; b.life -= dt; const p = b.target(P, proj); if (b.life <= 0 || !p) { b.el.remove(); bubbles.splice(i, 1); continue; }
         if (!b.w) { b.w = b.el.offsetWidth; b.h = b.el.offsetHeight; } const k = Math.min(1, (b.max - b.life) / 0.12);
@@ -173,7 +190,7 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
       const t = o && (o.cause === 'empty' ? { name: UI.noEnergy, zh: UI.noEnergyZh, tell: UI.noEnergyTell } : HABIT[o.habit] || HABIT.block), c = DEST[r.dest] || {}, $c = practice ? null : r.coins, nc = r.nextCar || (r.nextGoal?.kind === 'car' && r.nextGoal.unit === 'coins' ? r.nextGoal : null), price = nc && (nc.price || SHOP.find((k) => k.id === nc.id)?.price || 1), car = nc && (CARS[nc.id]?.name || nc.id);
       const was = $c && nc ? Math.max(0, Math.min(1, ($c.purse - $c.total) / price)) : 0, now = nc ? Math.max(0, Math.min(1, (price - nc.left) / price)) : 0;
       wrap('res', `<div class="hd"><p class="stamp ${r.won ? '' : 'bad'}">${esc(practice ? UI.practise : r.won ? UI.arrived : UI.failed)}</p><h2>${esc(title)}</h2>${sub ? `<p class="mid">${esc(sub)}</p>` : ''}</div><div class="scroll">
-      ${r.areaOpened ? `<div class="newarea"><b>${esc(UI.newArea)}</b><h3>${esc(areaName(r.areaOpened))} <span>${esc(COPY.AREA[r.areaOpened]?.zh || '')}</span></h3><p>${esc(pick(COPY.LINES.area))}</p></div>` : r.areaDone ? `<p class="done">${esc(fill(UI.areaFinished, { area: areaName(r.areaDone) }))}</p>` : ''}
+      ${r.won && !practice ? spot(r.dest) : ''}${r.areaOpened ? `<div class="newarea"><b>${esc(UI.newArea)}</b><h3>${esc(areaName(r.areaOpened))} <span>${esc(COPY.AREA[r.areaOpened]?.zh || '')}</span></h3><p>${esc(pick(COPY.LINES.area))}</p></div>` : r.areaDone ? `<p class="done">${esc(fill(UI.areaFinished, { area: areaName(r.areaDone) }))}</p>` : ''}
       ${practice || r.won ? '' : `<div class="trip"><b><i style="transform:scaleX(${(r.progress).toFixed(3)})"></i></b><div><span>${esc(placeName(sim.trip?.from || destOf(r.dest).from || 'bridge'))}</span><span>${esc(c.name || r.dest)}</span></div></div>`}
       ${t ? `<div class="why"><b>${esc(t.name)}</b> ${esc(t.zh)}<br>${esc(t.tell)}</div>` : ''}
       ${$c ? `<div class="cash"><div class="sum">${COIN}<b id="rsum" aria-label="${fmt($c.total)} ${esc(UI.coins)}">0</b></div><div class="prt"><span>${esc(UI.picked)} <b id="rp">0</b></span><span>${esc(UI.bonus)} <b id="rb">+0</b></span></div><div class="have"><span>${esc(UI.purse)}</span><b id="rpurse">0</b></div>

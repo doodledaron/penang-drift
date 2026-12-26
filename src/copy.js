@@ -217,7 +217,7 @@ export const UI = {
   exHealth: '+{n}% health', exCrash: 'Crash hurts {n} less', exHungry: 'Hungry {n} slower', exCoins: '{n} more coins', exRough: 'Bumpy road OK', exBoost: 'Boosters {n} longer',
   plusEnergy: '+{n} energy', noEnergyZh: 'Bo lat', practiseThis: 'Practise this one', practiceDone: 'Practice done!',
   helpSignalTouch: 'Arrow buttons: signal. Up to you.', helpSignalKeys: 'Q / E: signal. Up to you.',
-  teachMoveTouch: 'Swipe left or right to change lane', teachMoveKeys: 'Left or right arrow to change lane', teachHornTouch: 'Tap the road to horn', teachHornKeys: 'Up arrow or Space to horn', teachBrakeTouch: 'Swipe down to brek', teachBrakeKeys: 'Down arrow to brek',
+  teachMoveTouch: 'Swipe left or right to change lane', teachMoveKeys: 'Left or right arrow to change lane', teachHornTouch: 'Tap the horn, or tap the road', teachHornKeys: 'Up arrow or Space to horn', hornName: 'Horn', superTouch: 'Super horn! Tap it, everybody tepi!', superKeys: 'Super horn! Press Space, everybody tepi!', teachBrakeTouch: 'Swipe down to brek', teachBrakeKeys: 'Down arrow to brek',
   foodTitle: 'Penang food guide', foodCount: 'You ate at {n} of {all} famous stops. {m} of them are Michelin places.', foodOld: 'Old favourites', ateIt: 'Eaten', onRoad: 'On the road',
   foodNote: 'From the Michelin Guide {year} list for Penang. This game is not connected to Michelin. Check opening days before you go.',
   stuck: 'Aiyo, the game stuck. Reload the page. Your places are saved.', reload: 'Reload', noWebgl: 'This browser has no WebGL, so the 3D game cannot run. Try Chrome or Safari.',

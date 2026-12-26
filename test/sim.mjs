@@ -95,7 +95,7 @@ if (!part || part === 'only') {
   for (const l of LV) jobs.push(['B', 300, l]);
   for (const l of LV.slice(0, 26)) jobs.push(['B', 400, l]);
   for (const l of [13, 24, TOP]) jobs.push(['K', l]);
-  jobs.push(['G'], ['U'], ['O'], ['Y'], ['Z']);
+  jobs.push(['G'], ['U'], ['S'], ['O'], ['Y'], ['Z']);
   const NL = [1, 2, 6, 13, 24, TOP]; for (const l of NL) for (const i of [2, 3]) jobs.push(['N', i, l]);
   for (const m of ['idle', 'trust']) for (const l of m === 'idle' ? [1, 2, 3, 17, TOP] : [1, 17, TOP]) jobs.push(['C', m, l]);
   PLAYERS.forEach((_, i) => { for (const l of LV) jobs.push(['P', i, l]); });
@@ -108,7 +108,7 @@ if (!part || part === 'only') {
     c.stdout.on('data', (d) => (t += d)); c.stderr.on('data', (d) => (t += d));
     c.on('close', (code) => { out[i] = t.trimEnd(); if (code) bad++; done(); }); }); } };
   await Promise.all(Array.from({ length: +process.env.JOBS || Math.max(1, availableParallelism() - 2) }, lane));
-  console.log('A each habit alone (level 4/13/24/35). B whole trips, perfect reader with late reactions. C arrival by belief. I what each level teaches.\nT pacing. M motorbikes. E events, edge cases. L 30 min in one leg. P arrival rate per level, human-like. K low energy and each booster, perfect reader. G food stops. N never eats. U the five fakes. H hunger. Q coins. W what each car does. Y the flying motor. Z the two-lane driver. D arrival by car.');
+  console.log('A each habit alone (level 4/13/24/35). B whole trips, perfect reader with late reactions. C arrival by belief. I what each level teaches.\nT pacing. M motorbikes. E events, edge cases. L 30 min in one leg. P arrival rate per level, human-like. K low energy and each booster, perfect reader. G food stops. N never eats. U the five fakes. S how near you are when a fake or an unsignalled cut-in starts. H hunger. Q coins. W what each car does. Y the flying motor. Z the two-lane driver. D arrival by car.');
   const get = (k) => out.filter((_, i) => jobs[i][0] === k);
   console.log(out.filter((_, i) => !'PND'.includes(jobs[i][0])).join('\n'));
   const pr = get('P').map((x) => x.split(' ').map(Number)), p = pr.map((x) => x[0]), nn = get('N').map((x) => +x.split(' ')[0]), dd = get('D').map((x) => x.split(' ').map(Number));
@@ -161,7 +161,7 @@ if (!part || part === 'only') {
     const seen = new Set(), done = new Map(); const r = play({ seed, level, energy: 100, opt: { only: 'fake', pin: 1 }, secs: 60, watch: (s) => { for (const n of s.npcs) if (n.role === 'fake') {
       const lane = (n.t - n.L) * (n.x - (n.L - 1) * 3.2), k = (kinds[n.act] ??= { n: 0, start: [], metres: [], peak: 0, back: 0, nose: 0, brake: 0, blink: 0 });
       if (!seen.has(n.id)) { seen.add(n.id); k.n++; order.push(n.act); }
-      const still = Math.abs(lane) < 1e-6 && !n.yaw && !n.blink && !n.brake; if (n.T > 2.11) need(still, `${n.act} gives himself away early`);
+      const still = Math.abs(lane) < 1e-6 && !n.yaw && !n.blink && !n.brake; if (n.T > 1.25) need(still, `${n.act} gives himself away early`);
       if (!still && !done.has(n.id)) { done.set(n.id, 1); k.start.push(n.T); k.metres.push(n.d - n.hl - 1.75); }
       k.peak = Math.max(k.peak, lane + n.hw - 1.6); k.back = Math.min(k.back, lane); k.nose = Math.max(k.nose, Math.abs(n.yaw)); if (n.brake) k.brake = 1; if (n.blink) k.blink = 1;
       if (n.T <= 0.3) need(Math.abs(lane) < 0.01, `${n.act} is not back in his lane`);
@@ -170,6 +170,20 @@ if (!part || part === 'only') {
   for (const [a, k] of Object.entries(kinds)) console.log('U', a.padEnd(6), `${k.n} seen, starts ${Math.min(...k.start).toFixed(2)} to ${Math.max(...k.start).toFixed(2)} s ahead (${Math.min(...k.metres).toFixed(0)} to ${Math.max(...k.metres).toFixed(0)} m), tyres ${k.peak.toFixed(2)} m on the line, other way ${(-k.back).toFixed(2)} m, nose ${k.nose.toFixed(2)}, brake ${k.brake}, blinker ${k.blink}`);
   let twice = 0; order.forEach((a, i) => { if (i && a === order[i - 1]) twice++; }); console.log(`U drove through untouched ${hold}/${all}`);
   need(Object.keys(kinds).length === 5 && Object.values(kinds).every((k) => k.n > 20), 'not five fakes'); need(Object.values(kinds).every((k) => k.peak <= 0.121), 'a fake crosses the line'); need(hold === all, 'a fake cost a perfect reader something');
+} else if (part === 'S') { // fakes and cut-ins without a signal: like everybody else until you are near, both from the same distance, and still time to react
+  const WAS = { 1: [23.9, 25, 24.6], 10: [27.9, 29.3, 28.8], 20: [34.3, 34.1, 32.1], 35: [39, 38.6, 36.1] }; // metres to his bumper at the first visible move before 26 December 2026: nosig, insta, fake
+  for (const level of [1, 10, 20, TOP]) {
+    const mid = {}, row = ['nosig', 'insta', 'fake'].map((only, i) => {
+      const T = [], m = []; let clean = 0, n = 0;
+      for (let seed = 1; seed <= 40; seed++) { const seen = new Set(); n++; if (play({ seed, level, delay: 0.5, energy: 100, opt: { only, pin: 1 }, secs: 40, watch: (s) => { for (const v of s.npcs) if ((v.role === 'fake' || v.sig === only) && v.role !== 'leave' && !seen.has(v.id)) {
+        const quiet = v.x === LX[v.L] && !v.yaw && !v.roll && !v.blink && !v.brake; if (quiet) continue;
+        need(v.T < 1.28, `${only} level ${level}: moves too early`); if (Math.abs(v.x - LX[v.L]) > 0.06 || Math.abs(v.yaw) > 0.025 || v.brake || v.blink) { seen.add(v.id); T.push(v.T); m.push(v.d - v.hl - 1.75); } } } }).clean) clean++; }
+      const [lo, c, hi] = [0.05, 0.5, 0.95].map((q) => med(T, q)), share = med(m) / WAS[level][i]; mid[only] = [lo, c, hi];
+      need(T.length > 400, `${only} level ${level}: only ${T.length} seen`); need(share > 0.54 && share < 0.67, `${only} level ${level}: starts at ${pct(share, 1)} of the old distance`); need(Math.min(...T) > 0.87, `${only} level ${level}: too late to react`); need(clean === n, `${only} level ${level}: a 500 ms reader gets hit (${n - clean} of ${n})`);
+      return `${only} ${med(m).toFixed(1)} m (${med(m, 0.05).toFixed(1)} to ${med(m, 0.95).toFixed(1)}), ${c.toFixed(2)} s (${lo.toFixed(2)} to ${hi.toFixed(2)}), 500 ms reader ${clean}/${n}`; });
+    for (const k of ['nosig', 'insta']) need(mid[k].every((x, i) => Math.abs(x - mid.fake[i]) < 0.06), `level ${level}: ${k} starts at another distance than a fake`);
+    console.log(`S level ${level}: ${row.join('; ')}`);
+  }
 } else if (part === 'H') { // hunger: how far a tank goes, and what eating is worth
   const n = 25, row = []; let off = 0, offSecs = [], first = 99, warn = 0;
   for (const level of LV) {
@@ -377,7 +391,7 @@ if (!part || part === 'only') {
         if (v.role === 'cross') { if (!first.has(v.id)) first.set(v.id, s.time); if (v.d < 4 && v.d > 0 && first.get(v.id) > 0) { seen = Math.min(seen, s.time - first.get(v.id)); first.set(v.id, -1); } for (const q of s.trip.stops) near = Math.min(near, Math.abs(q.S - S)); }
         if (v.role === 'stroll') { const q = prev.get(v.id); if (q !== undefined && v.d > 0 && v.d < 60 && s.gostanT <= 0) { walk++; if (S - q < -0.02 || S - q > 0.045) slide++; }; if (v.d > 0 && v.d < 30) need(Math.abs(v.x - LX[v.L]) < 0.85, 'a tour group leaves its lane'); }
         else if (prev.has(v.id) && v.d > 0 && v.d < 60 && s.gostanT <= 0) { still++; if (Math.abs(S - prev.get(v.id)) > 0.02) drift++; } prev.set(v.id, S);
-        for (const o of s.npcs) if (o !== v && o.d > -3 && o.d < 90 && Math.abs(o.d - v.d) < o.hl + v.hl && Math.abs(o.x - v.x) < o.hw + v.hw) { through++; const k = `${v.role}/${o.role}`; by[k] = (by[k] || 0) + 1; }
+        for (const o of s.npcs) if (o !== v && o.toss === undefined && o.d > -3 && o.d < 90 && Math.abs(o.d - v.d) < o.hl + v.hl && Math.abs(o.x - v.x) < o.hw + v.hw) { through++; const k = `${v.role}/${o.role}`; by[k] = (by[k] || 0) + 1; }
       } } });
     for (const k in cnt) (per[k] ??= {})[DESTS[level - 1].tier] = ((per[k][DESTS[level - 1].tier] || 0) + cnt[k].size / 16 / DESTS.filter((q) => q.tier === DESTS[level - 1].tier).length);
   }
@@ -394,6 +408,16 @@ if (!part || part === 'only') {
   for (const what of ['highbeam', 'gas']) for (let seed = 1; seed <= 60; seed++) { const r = rng(seed), s = new Sim({ trip: trip(TOP - (seed % 4), seed), seed, only: what }); if (s.nextStop()) prac++;
     while (s.time < 40 && !s.over && !s.won) { s.energy = 100; if (seed % 3 && r() < 0.03) s.move(r() < 0.5 ? -1 : 1); if (seed % 3 === 2 && r() < 0.02) s.brake(); s.step(DT); if (s.stopping) prac++; for (const v of s.npcs) if (v.role === 'beam' && v.state === 'pass') min = Math.min(min, Math.max(Math.abs(v.x - s.x) - v.hw - 0.8, Math.abs(v.d) - v.hl - 1.75)); s.events.length = 0; } }
   console.log(`X a flashing car never gets closer than ${min.toFixed(2)} m while passing`); need(min > -0.01, 'high beam drives through you'); need(!prac, 'food stop in practice');
+  { // nobody drives through anybody: the flashing car, the one who won't let you overtake, and you after a hit or on turbo
+    const over = (n, o, m = 0) => Math.abs(o.d - n.d) < o.hl + n.hl - m && Math.abs(o.x - n.x) < o.hw + n.hw - m, me = { d: 0, hl: 1.75, hw: 0.8 }; let cars = 0, bad = 0, self = 0, trips = 0;
+    for (let level = 15; level <= TOP; level++) for (let seed = 1; seed <= 10; seed++) { trips++; const s = new Sim({ trip: trip(level, seed), seed }), r = rng(seed * 31 + level), t = new Map(), u = new Map();
+      while (s.time < 90 && !s.over && !s.won) { s.energy = 100; s.step(DT); s.events.length = 0; if (s.parking || s.stopping) continue; me.x = s.x;
+        const p = s.patterns.find((q) => !q.done && s.F < q.exit); if (seed % 2 && p?.revealed && p.safe.length && !p.safe.includes(s.lane) && r() < 0.1) s.move(Math.sign(p.safe[0] - s.lane)); else if (r() < 0.004) s.move(r() < 0.5 ? -1 : 1);
+        for (const n of s.npcs) { if (n.role === 'beam' || n.role === 'gas') { if (!t.has(n.id)) t.set(n.id, 0); if (n.d > -12 && s.npcs.some((o) => o !== n && o.role !== 'split' && o.role !== 'fly' && o.toss === undefined && o.d > -12 && over(n, o))) t.set(n.id, t.get(n.id) + DT); }
+          if (n.model !== 'person' && n.role !== 'split' && !(n.y > 1.2) && over(me, n, 0.3)) u.set(n.id, (u.get(n.id) || 0) + DT); } }
+      cars += t.size; bad += [...t.values()].filter((v) => v > 0.08).length; self += [...u.values()].filter((v) => v > 0.12).length; }
+    console.log(`X ${trips} trips: ${bad} of ${cars} flashing or overtaking cars drove through somebody, you drove through ${self}`); need(cars > 40 && bad === 0, 'a car from behind drives through somebody'); need(self === 0, 'you drive through somebody');
+  }
   const cost = [1, 17, 18, TOP].map((level) => { const s = new Sim({ trip: trip(level, 1), seed: 1 }); let k = 0; while (!s.over) { s.hurt('crash', { p: -1 }, 'block'); if (!s.over) { k++; need(s.invul - s.gostanT >= 2.5, 'protection'); } } return k; });
   console.log('X collisions survived from full energy (easy, medium, hard, very hard):', cost.join(' ')); need(cost[0] === 4 && cost[1] === 4 && cost[2] === 3 && cost[3] === 3, 'collision cost');
 } else if (part === 'Y') { // the flying motor: warned in time, one lane only, never in bad company, and touching him ends the trip
@@ -416,10 +440,10 @@ if (!part || part === 'only') {
   for (const level of [3, 17, TOP]) for (const o of [{ boost: 'turbo' }, { boost: 'calm' }, { boost: 'minds' }, { energy: 15 }, { delay: 0.8 }]) for (let seed = 1; seed <= 12; seed++) if (check(level, seed, { ...o, opt: { only: 'fly', pin: 1 }, secs: 40 }).over) hitClean++;
   need(!hitClean, 'fly: hits somebody who moves within 0.8 s, or on a booster');
   console.log(`Y a trip by level: ${per.map((x) => x.toFixed(1)).join(' ')}\nY ${all} seen (${JSON.stringify(sides)}), ${pair} with a car beside him, ${back} coming back, level with you in lane ${ks.join('/')}. Warning before he is beside you ${Math.min(...warn).toFixed(2)} s at least, usual ${med(warn).toFixed(1)} s. Never closer than ${near.stop?.toFixed(0)} m to a stall, ${near.end?.toFixed(0)} m to the end. No open lane: ${blocked}. Overlaps with traffic ${through} ${JSON.stringify(by)}`);
-  need(Math.min(...warn) >= 1.4, 'fly: less than 1.4 s of warning'); need(!blocked, 'fly: no open lane'); need(!through, 'fly: rides through somebody'); need(reads > passes * 0.6, 'fly: reading him is not counted'); need(near.stop > 30 && near.end > 45, 'fly: at a stall or the parking space'); need(ks.every((k) => k > all * 0.15) && Object.keys(sides).length === 4 && back > 20 && pair > 50, 'fly: always the same');
+  need(Math.min(...warn) >= 2.2, 'fly: less than 2.2 s of warning'); need(!blocked, 'fly: no open lane'); need(!through, 'fly: rides through somebody'); need(reads > passes * 0.6, 'fly: reading him is not counted'); need(near.stop > 30 && near.end > 45, 'fly: at a stall or the parking space'); need(ks.every((k) => k > all * 0.15) && Object.keys(sides).length === 4 && back > 20 && pair > 50, 'fly: always the same');
   // braking hard or crashing just as he comes: the warning stays as long
   const w2 = []; for (let seed = 1; seed <= 200; seed++) { const s = new Sim({ trip: trip(3 + (seed % (TOP - 2)), seed), seed, only: 'fly', pin: 1 }), r = rng(seed), t = new Map(); while (s.time < 40) { s.over = null; s.energy = 100; if (r() < 0.03) s.brake(); if (r() < 0.03) s.move(r() < 0.5 ? -1 : 1); if (r() < 0.002 && s.invul <= 0) s.hurt('crash', { p: -1 }, 'block'); s.step(DT); for (const e of s.events) if (e.type === 'act') t.set(e.n.id, s.time); s.events.length = 0; for (const n of s.npcs) if (n.role === 'fly' && !n.w && Math.abs(n.d) < n.hl + 1.75) { n.w = 1; w2.push(s.time - t.get(n.id)); } } }
-  need(Math.min(...w2) >= 1.4, 'fly: braking or a crash shortens the warning');
+  need(Math.min(...w2) >= 2.4, 'fly: braking or a crash shortens the warning');
   // standing in his way: the end, whatever protects you
   const res = {}; for (const what of ['nothing', 'shield', 'turbo', 'full tank']) { let n = 0; for (let seed = 1; seed <= 30; seed++) { const s = new Sim({ trip: trip(3 + seed, seed), seed, only: 'fly', pin: 1 }); let ev = 0; while (s.time < 60 && !s.over) { s.energy = what === 'full tank' ? 130 : 60; if (s.boosts[what] !== undefined) s.boosts[what] = what === 'shield' ? 1 : 2; const f = s.npcs.find((v) => v.role === 'fly' && v.T > 0); if (f && f.T < 0.8 && s.lane !== f.k && s.time > ev) { s.move(Math.sign(f.k - s.lane)); ev = s.time + 0.1; } s.step(DT); } if (s.over?.cause === 'police' && s.over.habit === 'fly' && s.over.n.state === 'tumble' && s.over.n.role === 'fly' && s.energy > 50) n++; } res[what] = n; }
   console.log(`Y shortest warning with braking and crashes ${Math.min(...w2).toFixed(2)} s. Driving into him ends the trip: ${JSON.stringify(res)} of 30`); need(Object.values(res).every((n) => n === 30), 'fly: hitting him must end the trip');
@@ -446,7 +470,7 @@ if (!part || part === 'only') {
     let worst = 0, set = 0, at = [], low = 0, time = 0;
     for (let seed = 1; seed <= 10; seed++) {
       let busy = 0, mine = 0, ate = 0;
-      const r = play({ seed, level, watch: (s) => { if (s.stopping) busy += DT; const on = s.patterns.some((p) => s.F >= p.contact - (p.still ? 3 * s.cN : 1) && s.F <= p.exit + 1) || s.npcs.some((n) => n.role === 'gas' || n.role === 'beam'); if (on || s.trip.total - s.S < 100) busy = s.time; else if (s.time > 6) worst = Math.max(worst, s.time - busy); },
+      const r = play({ seed, level, watch: (s) => { if (s.stopping) busy += DT; const on = s.patterns.some((p) => s.F >= p.contact - (p.still ? 3 * s.cN : 1) && s.F <= p.exit + 1) || s.npcs.some((n) => n.role === 'gas' || n.role === 'beam' || (n.role === 'fly' && !n.off && n.T > 0)); if (on || s.trip.total - s.S < 100) busy = s.time; else if (s.time > 6) worst = Math.max(worst, s.time - busy); },
         onEvent: (e, s) => { if (e.type === 'set' && e.phase === 'end') mine++; } }); if (!mine) none++; set += mine;
       play({ seed, level, mode: 'human', delay: 0.5, slip: 0.15, onEvent: (e) => { if (e.type === 'eat') at.push(e.energy - e.stop.energy); }, watch: (s) => { time++; if (s.low) low++; } });
     }
