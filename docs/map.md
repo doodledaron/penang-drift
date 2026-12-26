@@ -1,18 +1,21 @@
 # Penang map
-`src/map.js` + `src/map.css`. Island picture plus an enlarged George Town tray, because 12 of 16 places sit there.
+`src/map.js` + `src/map.css`. Two steps: the whole island with six area buttons, then one area with its places. George Town uses the enlarged street picture, the other areas zoom into the island. Phones never have to read 35 pins at once.
 
 ## API
-`createMap(el, { dests, unlocked, visited, current, onPick, copy }) -> { update(state), route(id), destroy() }`
-- `el` needs a real width and height. Under 560 px high (330 px on its side) the map scrolls inside `el`.
-- `onPick(id)` fires for open places only. A locked pin shakes and shows `UI.lockedPlace`.
-- `update()` takes any of the state fields. New ids in `unlocked` play the unlock animation. A changed `current` clears the route.
-- `route(id)` returns a promise, resolved when the line has arrived (about 1.6-1.9 s; at once with reduced motion).
+`createMap(el, { dests, unlocked, visited, areas, current, onPick, onView, copy }) -> { update(state), route(id), back(keys), view, destroy() }`
+- `dests` need `area`, `from`, `level`, `tier`. Areas and their order come from `dests`. `areas` = `meta.view().areas` (open or not). Without it an area is open when one of its places is.
+- `el` needs a real width and height. When it is very low the map scrolls inside `el`. CSS numbers `--pm-top` and `--pm-left` on `el` keep room for a header that lies over the map. `--pm-right` (a CSS length) does the same for a card on the right: the scenery goes on behind it to the edge, pins stay clear of it.
+- `onPick(id)` fires for open places only. A locked place or area shakes and says what to finish first. Tapping an open area zooms in and picks its next place, so `onPick` fires there too.
+- `onView(area)` fires on every change of view or progress: `null` = whole island, else `{ id, name, reached, total, open, done }`. `src/ui.js` writes the header from it.
+- `update()` takes any of the state fields. A new `current` always shows its own area. `home: true` = the screen was just opened, go to the area of `current`. New ids in `unlocked` play the unlock animation.
+- `route(id)` draws the way from the place before (`from`) and returns a promise. A start outside the picture begins where its road comes in, with a red car and "You are here". Otherwise the car sits on the pin.
+- `back()` = out to the island, false if already there. Keyboard: arrows move, Enter picks, Escape goes out to the island, Escape again leaves the map.
 
 ## Coastline
 Island, mainland, Jerejak and Aman were traced from the water colour of NASA GIBS layer `ASTER_GDEM_Color_Shaded_Relief`, then thinned to about 110 m, and compared with the 2000 Landsat layer on GIBS and with Natural Earth 10 m. Source credit: ASTER GDEM is a product of METI and NASA. The mainland beyond the traced box follows Natural Earth (public domain). No OpenStreetMap geometry.
 - The coast is older than recent land reclamation (Gurney, Tanjung Tokong), so those are not shown.
 - Hills sit where the relief is, but sizes are drawn for looks.
-- The tray's coast is simplified by hand around published landmark points. The tray may stretch in height.
+- The coast of the George Town view is simplified by hand around published landmark points. That view may stretch in height (at most 1.5 times).
 
 ## Places
 | id | lat, lon | Source | Status |
@@ -33,11 +36,30 @@ Island, mainland, Jerejak and Aman were traced from the water colour of NASA GIB
 | keklok | 5.39953, 100.27373 | Wikipedia | sourced |
 | hill | 5.40811, 100.27724 | penanghill.gov.my directions page, seen in a search summary only | sourced |
 | ferringhi | 5.4683, 100.2420 | Wikipedia | sourced |
+| queensbay | 5.3343, 100.3089 | penang-traveltips.com/queensbay.htm (Queens Waterfront Residences 5.33427, 100.30886) | sourced; used as "the waterfront" |
+| snaketemple | 5.31394, 100.28520 | Wikipedia | sourced |
+| airport | 5.29714, 100.27686 | Wikipedia | sourced |
+| sampoh | 5.28505, 100.29078 | penang-traveltips.com/sam-poh-footprint-temple.htm | sourced |
+| warmuseum | 5.28142, 100.28872 | penang-traveltips.com/penang-war-museum.htm | sourced |
+| suffolk | 5.41074, 100.30546 | Wikipedia (penang-traveltips.com: 5.41043, 100.30659) | sourced |
+| botanic | 5.43996, 100.28833 | Wikipedia | sourced |
+| watchaya | 5.43180, 100.31341 | Wikipedia | sourced |
+| burmese | 5.43093, 100.31426 | Wikipedia (penang-traveltips.com: 5.43139, 100.31439) | sourced |
+| tikus | 5.43052, 100.31204 | penang-traveltips.com/pulau-tikus-market.htm | sourced |
+| floatmosque | 5.46867, 100.27831 | Wikipedia, Wikidata Q24943918 | sourced |
+| spicegarden | 5.46338, 100.22925 | Wikidata Q137924067 (penang-traveltips.com: 5.46336, 100.22912) | sourced |
+| tbahang | 5.45694, 100.21250 | Wikipedia, Teluk Bahang | sourced; the village as a whole |
+| entopia | 5.44759, 100.21522 | Wikidata Q137938768 (penang-traveltips.com: 5.44777, 100.21574) | sourced |
+| natpark | 5.46010, 100.20603 | penang-traveltips.com/penang-national-park.htm, the entrance | sourced |
+| balikpulau | 5.35067, 100.23478 | penang-traveltips.com/balik-pulau.htm, the roundabout | sourced |
+| paddy | 5.3445, 100.1995 | between Kuala Sungai Burong (5.33908, 100.19633) and Paddy Fields Diner (5.35317, 100.20048), same page | estimated |
+| durianfarm | 5.3740, 100.2460 | none: the orchard has no name and stands for the hills above the town | invented spot |
+| pasirpanjang | 5.3000, 100.1833 | aroundus.com/p/164556391-pasir-panjang | sourced. penang-traveltips.com/pasir-panjang.htm gives 5.29507, 100.20398, which is inland on our coastline, so not used |
 
 ## Streets and bridges
-Street lines are hand-plotted through Wikipedia points for the streets and buildings on them (Beach, Light, Chulia, Armenian, Pitt, Leith, Penang Road, Weld Quay). Junctions and island roads are estimates, good for a picture, not for navigation.
+Street lines are hand-plotted through Wikipedia points for the streets and buildings on them (Beach, Light, Chulia, Armenian, Pitt, Leith, Penang Road, Weld Quay). Junctions and island roads (coast roads, Air Itam, Bayan Lepas, Teluk Kumbar, the road up the west side) are estimates, good for a picture, not for navigation.
 Penang Bridge ends were read off the Landsat image. The Second Bridge is faint: its middle is Wikipedia's 5.2497, 100.3514, its ends are approximate.
 Pins that had to move to avoid overlap keep a line to a ring on their mapped spot.
 
 ## Check
-`node tools/map-shot.mjs OUTDIR start,mid,full` takes screenshots at five sizes and tests overlap, 44 px targets, picking, locks, keys, unlock, route, reduced motion and network use.
+Pins and area buttons were tested in the real game for overlap, 44 px targets and staying inside the map at 360x640, 360x740, 390x844, 640x360, 844x390, 768x1024, 1024x768 and 1440x900. On 360x640 and 640x360 George Town scrolls inside its box (73 and 116 px), so its 12 pins do not touch. `tools/map-shot.mjs` still expects the old single map with 16 pins and needs an update.

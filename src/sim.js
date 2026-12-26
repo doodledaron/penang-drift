@@ -6,7 +6,7 @@
 // That keeps every tell the same number of seconds long at any speed, even when you brake.
 
 import { BASE } from './cars.js';
-import { getTrip, levelAt, setTrip, stageAt } from './levels.js';
+import { DESTS, getTrip, levelAt, setTrip, stageAt } from './levels.js';
 
 export const LANE = 3.2;
 export const LX = [-LANE, 0, LANE];
@@ -15,12 +15,13 @@ export const P = { hw: 0.8, hl: 1.75 };
 export const DIM = {
   hatch: [0.85, 1.8], sedan: [0.88, 2.1], mpv: [0.9, 2.15], van: [0.92, 2.3],
   lorry: [1.08, 3.3], bus: [1.15, 4.6], trishaw: [0.62, 1.35], moto: [0.36, 0.95], bicycle: [0.34, 0.9],
+  flymoto: [0.36, 1.1],
   person: [0.28, 0.25], // smaller than the body
 };
 const HORIZON = 125;
 // On a trip energy is used up by the metre (trip.full = how far 100 takes you), so "when am I empty" is always an exact place. drain = per second, practice only.
 // One collision costs one amount, by level: 4 collisions on easy and medium trips, 3 on hard. A light scrape costs `bump`, but the next collision while the uncle chases you counts in full.
-export const ENERGY = { start: 100, max: 130, low: 30, bump: 8, drain: { easy: 0.35, mid: 0.5, hard: 0.42, siao: 0.4 }, hit: [20, 20, 23, 23, 24, 24, 25, 25, 27, 28, 29, 30, 31, 32, 32, 32] }; // hit: by level, no jumps
+export const ENERGY = { start: 100, max: 130, low: 30, bump: 8, drain: { easy: 0.35, mid: 0.5, hard: 0.42, siao: 0.4 }, hit: DESTS.map(({ level: L }) => +(L < 18 ? 21 + 0.24 * (L - 1) : 25 + 0.41 * (L - 17)).toFixed(1)) }; // hit: by level, no jumps, 21 to 32
 const SAFE = 2.6; // seconds of protection after any collision, on top of the time spent reversing
 const BOOST = { turbo: 8, shield: 1, calm: 16, minds: 26, horn: 18 }; // seconds; shield = one hit
 const RATE = { low: 0.88, calm: 0.72, turbo: 1.35 }; // how fast the whole road plays. Slower = the same tells last longer
@@ -28,19 +29,22 @@ const ROUGH = 0.68; // a bumpy patch slows the whole road for a moment. Nothing 
 const EAT = 2.8, BRAKE = 32; // seconds at the stall / metres to pull over in
 // Coins. Values, and what a good moment pays. arrive = [fixed, per level]. Coins never touch this.rnd: the traffic is the same with or without them.
 export const COIN = { coin: 1, big: 5, rush: 9, read: 1, close: 1, streak: 2, set: 3, eat: 3, arrive: [8, 1] };
-const TRICK = ['nosig', 'insta', 'proper', 'wrong', 'follow', 'fake', 'decor', 'door', 'gostan', 'highbeam', 'cross']; // coins stay out of these: a trail would tell you the answer
+const TRICK = ['nosig', 'insta', 'proper', 'wrong', 'follow', 'fake', 'decor', 'door', 'gostan', 'highbeam', 'cross', 'fly']; // coins stay out of these: a trail would tell you the answer
 const TAKE = 1.4, FAR = 60; // how close (sideways) picks a coin up / coins further ahead than this still move along when a crash or braking shifts the traffic
 const PARK = 45, CLEAR = 90; // metres before the destination: the car takes over / the last traffic is behind you
 const PARK_X = 4.1; // half on the kerb line, like everybody else
 const WALK = 1.15; // m/s, holiday pace
-const STROLL = { armenian: 0.75, chulia: 0.6, gurney: 0.55, penang: 0.5, pantai: 0.45, weld: 0.35, airitam: 0.3 }; // chance that a plain slow car is a group of travellers instead. Nobody walks on the bridge
+const STROLL = { armenian: 0.75, chulia: 0.6, gurney: 0.75, ferringhi: 0.8, hill: 0.6, balik: 0.6, bayan: 0.35, penang: 0.5, pantai: 0.45, weld: 0.35, airitam: 0.45 }; // chance that a plain slow car is a group of travellers instead. Nobody walks on the bridge
 const KERB = 5.6; // where people wait to cross
 const STAND = FLOW / (1 - FLOW); // extra closing speed of something that stands still, per metre of flow
 const EDGE = 4.8; // overtaking bikes squeeze along here, clear of every lane
+// The flying motor. He rides in along the edge of the road, then cuts across and is level with you in one lane only. Seconds of cutting, metres from the middle where he rides, how much faster than you (behind) or how fast towards you (ahead).
+const FLY = { cut: 1.4, edge: 5.6, past: 17, oncoming: 10 };
+const LEAN = { from: 1.1, by: 0.42 }; // the two-lane driver: seconds before he is beside you, metres he leans over your lane
 const RIDERS = ['rider', 'rider', 'rider', 'rider', 'delivery', 'delivery', 'delivery', 'family', 'family', 'uncle', 'uncle', 'gas'];
 
 // In the order the levels teach them.
-export const HABITS = ['nosig', 'fake', 'decor', 'straddle', 'wrong', 'double', 'cross', 'hog', 'snake', 'maybe', 'insta', 'follow', 'gas', 'door', 'gostan', 'highbeam'];
+export const HABITS = ['nosig', 'fake', 'decor', 'straddle', 'wrong', 'double', 'cross', 'hog', 'snake', 'maybe', 'insta', 'follow', 'gas', 'door', 'gostan', 'highbeam', 'fly'];
 // Five ways to fake you. u = 0..1 through the act. Each gives [how far to the line, how far the nose turns, brake lights].
 // Whatever he does, he stops at the line (w = 1) and goes back. A real one keeps coming: that is the only tell they share.
 const bump = (u, a, b) => (u > a && u < b ? Math.sin(((u - a) / (b - a)) * Math.PI) ** 2 : 0);
@@ -65,7 +69,7 @@ export class Sim {
   // only / pin   testing: one habit on repeat / stay in one leg forever
   // ability what the car can do, see cars.js
   constructor({ trip = null, seed = 1, startS = 0, only = null, pin = null, ability = BASE } = {}) {
-    this.r = seed >>> 0 || 1; this.seed0 = this.r % 9973; this.fakeN = 0; this.strollN = 0; this.standing = 0;
+    this.r = seed >>> 0 || 1; this.seed0 = this.r % 9973; this.fakeN = 0; this.strollN = 0; this.standing = 0; this.fd = (this.seed0 * 1640531527) >>> 0; this.flyDir = 0; this.flies = 0;
     this.t = 0; this.time = 0;
     this.trip = trip ? setTrip(trip) : getTrip();
     this.only = only; this.pin = pin;
@@ -122,7 +126,7 @@ export class Sim {
     this.h = a.h; this.tier = a.tier;
     this.cruise = this.cruise ? approach(this.cruise, a.speed, dt * 2.5) : a.speed; // no jolt between stages
     this.cN = this.cruise * (1 - FLOW);
-    if (a.index !== this.stage) { this.stage = a.index; this.emit('stage', { index: a.index }); }
+    if (a.index !== this.stage) { const same = this.trip.legs[this.stage]?.zone === a.stage.zone; this.stage = a.index; if (!same) this.emit('stage', { index: a.index }); } // still the same street: nothing to announce
   }
 
   // ---- input
@@ -146,7 +150,7 @@ export class Sim {
     if (this.over || this.won || this.hornCd > 0) return;
     this.hornCd = 0.9;
     this.emit('horn', { super: this.boosts.horn > 0 });
-    if (this.boosts.horn > 0) for (const p of this.patterns) if (p.type !== 'cross') { // super horn: whoever is in your lane, or might come into it, clears off
+    if (this.boosts.horn > 0) for (const p of this.patterns) if (p.type !== 'cross' && (p.type !== 'fly' || p.spawned)) { // super horn: whoever is in your lane, or might come into it, clears off
       const mem = this.npcs.filter((n) => n.p === p.id && !n.free), hit = mem.filter((n) => n.role !== 'block' || Math.abs(n.x - LX[this.lane]) < n.hw + P.hw);
       if (p.done || !hit.some((n) => n.T < 3.4 && n.d > n.hl + P.hl)) continue;
       for (const n of hit) this.leave(n);
@@ -213,7 +217,7 @@ export class Sim {
   queueUp(p, n, lane, contact) {
     const mix = this.lv.mix, kinds = n.flav ? ['bicycle'] : [...this.lv.cars, 'moto', 'moto', 'moto', 'van'].filter((m) => mix[m] || this.lv.cars.includes(m));
     let at = contact, last = n;
-    for (let i = 0, k = this.rnd() < 0.35 ? 2 : 1; i < k; i++) {
+    for (let i = 0, k = this.rnd() < 0.55 ? 2 : 1; i < k; i++) {
       const m = this.pick(kinds); at += 2 * last.hl + (m === 'bicycle' ? 1.2 : 1.6);
       last = this.npc(p, m, lane, at); if (m === 'bicycle' && last.model === m) last.flav = 'wobble';
     }
@@ -239,7 +243,7 @@ export class Sim {
     if (this.pin === null && this.trip.total - this.S < CLEAR + 150) return; // the kerb is yours for parking
     if (this.trip.intro === 'cross' && !this.intros) return; // the first person crossing needs a clear road
     this.splitT = 1; // try again soon if the road isn't right
-    if (this.patterns.some((p) => !p.done && ['snake', 'hog', 'highbeam', 'cross', 'stroll'].includes(p.type)) || this.npcs.some((n) => n.free)) return;
+    if (this.patterns.some((p) => !p.done && ['snake', 'hog', 'highbeam', 'cross', 'stroll', 'fly'].includes(p.type)) || this.npcs.some((n) => n.free)) return;
     const p = this.patterns.find((q) => !q.done); if (!p) return;
     const bridge = stageAt(this.S).stage.zone === 'bridge'; // left edge: the real motorcycle lane
     // between two lanes of plain traffic there is room for a bike; anything that swerves needs the line empty
@@ -253,6 +257,8 @@ export class Sim {
     this.emit('split', { n, side: s, line: open });
   }
   driveSplit(n, dt) {
+    if (n.yields && n.d > 4.5 && !n.turn && !this.npcs.some((o) => o !== n && !o.free && Math.sign(o.x) === n.s && Math.abs(o.x) > 1.2 && Math.abs(o.d - n.d) < o.hl + n.hl + 6)) n.turn = true;
+    if (n.turn) { n.d += (n.v ?? 10) * dt; n.x = approach(n.x, n.s * 7.6, dt * 8); n.yaw = approach(n.yaw, n.s * 0.5, dt * 4); n.dead = Math.abs(n.x) > 7.5; return; }
     const gap = n.hw + P.hw + 0.1, tx = LX[this.lane], want = n.s * EDGE, x0 = n.x;
     const beside = Math.abs(n.d) < n.hl + P.hl + 0.4;
     // he only filters past on your empty side: if you're in the lane beyond his line, or heading there, he hangs back
@@ -289,14 +295,14 @@ export class Sim {
   nextSpec(lv) {
     if (this.only) return { type: this.only };
     // bikes and flashing Myvis still on the road would run into someone crossing
-    const calm = !this.npcs.some((n) => n.free) && !['gas', 'highbeam'].some((k) => this.count - (this.age[k] ?? -9) < 3);
+    const calm = !this.npcs.some((n) => n.free) && !['gas', 'highbeam', 'fly'].some((k) => this.count - (this.age[k] ?? -9) < (k === 'fly' ? 2 : 3));
     if (this.queue.length) {
       const q = this.queue.shift(); // a set that spills into the next street must still suit it
       return lv.never.includes(q.type) ? { ...q, type: 'gate' } : q;
     }
     if (this.count < 1) return { type: 'block', solo: true };
     // the new thing this level teaches: on its own, twice, as soon as the street allows it
-    if (this.intros < 2 && !lv.never.includes(lv.intro) && (this.intros === 0 || this.count - this.introAt > 2) && (lv.intro !== 'cross' || calm)) {
+    if (lv.intro && this.intros < 2 && !lv.never.includes(lv.intro) && (this.intros === 0 || this.count - this.introAt > 2) && (lv.intro !== 'cross' || calm)) {
       this.introAt = this.count; const k = this.intros++, kind = lv.intro === 'trishaw' && k ? 'bicycle' : lv.intro;
       return DIM[lv.intro] ? { type: 'block', solo: true, kind, intro: kind } : { type: lv.intro, solo: true, intro: lv.intro };
     }
@@ -310,7 +316,46 @@ export class Sim {
     }
     if (this.waveLeft <= 0) { this.waveLeft = lv.wave; return { type: this.strolling(lv) ? 'stroll' : 'block', solo: true, relief: true }; }
     this.waveLeft--;
+    if (this.flying(lv)) return { type: 'fly' };
     let type = this.draw(lv); if (type === 'cross' && !calm) type = 'block'; if ((type === 'block' || type === 'proper') && this.strolling(lv)) type = 'stroll'; return { type, solo: type === lv.also && this.age[type] === undefined }; // a cousin comes alone the first time
+  }
+  // A flying motor now? Own dice, so he never changes who else is on the road. Never close to somebody crossing or to somebody else coming from behind
+  flyDice() { this.fd = (this.fd + 0x9e3779b9) | 0; let t = Math.imul(this.fd ^ (this.fd >>> 15), 0x85ebca6b); t = Math.imul(t ^ (t >>> 13), 0xc2b2ae35); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; }
+  flying(lv) {
+    if (!lv.fly || this.count < 3 || (lv.intro === 'fly' && this.intros < 2) || (lv.intro === 'cross' && !this.intros)) return false;
+    if (this.count - (this.age.fly ?? -9) < 5 || ['cross', 'gas', 'highbeam'].some((k) => this.count - (this.age[k] ?? -9) < (k === 'cross' ? 2 : 3))) return false;
+    if (this.pin === null && this.roadAt(this.exit) > this.trip.total - CLEAR - 7 * lv.speed) return false; // the last stretch belongs to the traffic
+    return this.flyDice() < lv.fly;
+  }
+  // He shows himself: from here on his line is fixed. He is level with you in lane k at T = 0, and never in the other lanes while he is beside you.
+  sendFly(p) {
+    const b = this.npcs.some((n) => n.p === p.id && n.role === 'block') ? p.b : null, dice = () => this.flyDice(), exit = p.exit, way = (k) => (k === 1 ? (dice() < 0.5 ? -1 : 1) : k - 1);
+    let k, dir;
+    if (p.back) { dir = -this.flyDir || 1; const can = [1, 1 + dir]; k = can.includes(this.lane) && dice() < 0.75 ? this.lane : can[Math.floor(dice() * 2)]; } // back the way he came
+    else if (b !== null) { const can = [1, 2 - b]; k = can.includes(this.lane) && dice() < 0.75 ? this.lane : can[Math.floor(dice() * 2)]; dir = k === 1 ? (p.side > 0 ? Math.sign(b - 1) : -Math.sign(b - 1)) : k - 1; } // never through the car that comes with him
+    else { k = dice() < 0.75 ? this.lane : Math.floor(dice() * 3); dir = way(k); }
+    this.flyDir = dir; this.flies++;
+    const T = (p.contact - this.F) / this.cN, n = this.npc(p, 'flymoto', k, 0, { role: 'fly', free: true, acted: true, state: 'come', from: p.side > 0 ? 'ahead' : 'behind', dir, k, lean: 0, c: p.side > 0 ? this.cruise + FLY.oncoming : -FLY.past, vx: (LX[k] * dir + FLY.edge) / FLY.cut, back: !!p.back });
+    p.exit = exit; n.T = T; n.d = n.c * T; n.x = -dir * FLY.edge; n.yaw = p.side > 0 ? Math.PI : 0;
+    n.path = { x0: n.x, d0: n.c * FLY.cut, x1: LX[k], d1: 0, x2: dir * FLY.edge, d2: -n.c * (FLY.edge - LX[k] * dir) / n.vx }; // his line in metres from you: where he starts to cut, where he is level with you, where he reaches the other side
+    for (const o of this.npcs) if (o.role === 'split') o.yields = true; // an overtaking bike turns off before he comes
+    p.spawned = true; p.revealed = true; p.safe = [0, 1, 2].filter((l) => l !== k && l !== b);
+    this.emit('act', { habit: 'fly', n });
+  }
+  // He keeps his own time: braking doesn't slow him down, so the warning is as long as it looked.
+  driveFly(n, dt) {
+    if (n.state === 'tumble') return;
+    n.T -= dt * (this.gostanT > 0 || this.parking || this.stopping ? 1 : clamp(this.k ?? 1, 0.4, 1.4));
+    const T = n.T, x0 = n.x;
+    if ((T > 0.25 || T < 0) && this.npcs.some((o) => o.role === 'leave' && o.d > 0 && Math.abs(o.d - n.d) < 45)) n.off = true; // people are driving off after a crash: he keeps to the edge
+    if (n.off) { n.x = approach(n.x, Math.sign(n.x || n.dir) * FLY.edge, dt * 14); n.d = n.c * T; n.dead = Math.abs(n.d) > HORIZON || n.d < -16; n.lean = approach(n.lean, 0, dt * 4); return; }
+    n.d = n.c * T;
+    n.x = clamp(T > FLY.cut ? -n.dir * FLY.edge : LX[n.k] - n.dir * n.vx * T, -FLY.edge, FLY.edge);
+    if (n.from === 'behind' && n.d > 5) { n.v = Math.min(45, (n.v || FLY.past) + 40 * dt); n.fast = (n.fast || 0) + (n.v - FLY.past) * dt; n.d += n.fast; n.x = approach(x0, n.dir * (FLY.edge + (n.d > 14 ? 1.8 : 0)), dt * 13); } // away along the edge before he meets the next lot
+    const cutting = T <= FLY.cut && T > -1 && Math.abs(n.x) < FLY.edge - 0.01;
+    n.lean = approach(n.lean, cutting || T < FLY.cut + 0.35 && T > 0 ? n.dir : 0, dt * 6); // leans in a moment before he cuts
+    const turn = n.lean * (n.from === 'ahead' ? -0.55 : 0.35); n.yaw = (n.from === 'ahead' ? Math.PI : 0) + turn; n.roll = -n.lean * 0.35;
+    n.dead = n.from === 'ahead' ? n.d < -18 : n.d > 80; // he turns off
   }
   // Holidaymakers walk where the shops and the sea are. Own dice, so they never change who else is on the road
   strolling(lv) {
@@ -336,7 +381,8 @@ export class Sim {
     const near = this.S + Math.max(0, this.exit - this.F) / (1 - FLOW), l0 = this.level(near);
     const mark = [this.npcs.length];
     const lv = this.level(near + (l0.breath + 0.2) * l0.speed);
-    const spec = this.nextSpec(lv), gate = spec.type === 'gate', type = gate ? 'block' : spec.type;
+    const spec = this.nextSpec(lv), gate = spec.type === 'gate', late = spec.type === 'gostan' && this.pin === null && !this.only && this.roadAt(this.exit) > this.trip.total - CLEAR - 6.5 * lv.speed; // someone reversing needs a long empty road after him, and that's no way to arrive
+    const type = gate || late ? 'block' : spec.type;
     this.age[type] = this.count++; this.lv = lv;
     const h = lv.h, c = lv.speed, cN = c * (1 - FLOW);
     let R = lv.breath + this.rnd() * 0.35; // breathing room after the last pattern
@@ -345,8 +391,10 @@ export class Sim {
     if (type === 'gostan') R += 1.95;               // he comes backwards, so he gets here early
     if (type === 'gas') R = 3.5;
     if (type === 'hog') R = Math.max(R, 1.5);
+    if (type === 'fly') R = spec.back ? 2.7 : Math.max(R, this.lastType === 'fly' ? 3.6 : 2.1); // time to see him, one lane is always enough
     if (type === 'highbeam') R = 3.7;               // empty road, so you have somewhere to go
     if (this.lastType === 'gas' || this.lastType === 'highbeam') R += 0.8; // let him clear off first
+    if (this.lastType === 'fly' && type !== 'fly') R = Math.max(R, 2.15); // his line stays clear of whoever comes next
     if (spec.fed) R = Math.min(R, 0.72);            // the stall was the rest
     if (spec.intro) R += 0.5;
     if (type === 'stroll') R += 0.4;
@@ -433,6 +481,12 @@ export class Sim {
       if (!spec.solo && this.rnd() < h * 0.6) { const b = this.pick(p.safe); this.fill(p, b, at + this.rnd() * 2); p.safe = p.safe.filter((l) => l !== b); }
     } else if (type === 'cross') { // they turn up later, see step()
       p.still = true; p.exit = at + 2 * (DIM.person[1] + P.hl) * (1 - FLOW) + 0.5; p.safe = []; p.revealed = false;
+    } else if (type === 'fly') { // he turns up later, see step(). Sometimes a car takes one lane as well, sometimes he comes back
+      const [d0, d1, d2, d3] = [this.flyDice(), this.flyDice(), this.flyDice(), this.flyDice()];
+      p.side = spec.back ? -this.flySide : spec.intro ? (this.intros === 1 ? 1 : -1) : d0 < 0.5 ? 1 : -1; this.flySide = p.side; p.back = !!spec.back; p.tell = lv.flyTell;
+      p.b = d2 < 0.5 ? 0 : 2; if (!spec.back && !spec.solo && d1 < lv.flyPair) this.npc(p, car(), p.b, at); else p.b = null;
+      p.exit = Math.max(p.exit, at + 0.35 * cN); p.safe = []; p.revealed = false;
+      if (!spec.back && !spec.solo && !this.only && !this.queue.length && d3 < lv.flyBack) follow = { type: 'fly', back: true };
     } else if (type === 'highbeam') {
       p.exit = at + 2; p.safe = []; p.revealed = false;
     } else if (type === 'fake') {
@@ -485,7 +539,7 @@ export class Sim {
       return;
     }
     if (this.paid) for (const q of this.trip.stops || []) {
-      const [a, b0] = this.quiet(q), b = b0 + (type === 'cross' ? 55 : type === 'highbeam' || type === 'gas' ? 3.6 * c : 0); // nobody crosses near the stall, and nobody comes up behind you while you look for it
+      const [a, b0] = this.quiet(q), b = b0 + (type === 'cross' ? 55 : type === 'highbeam' || type === 'gas' ? 3.6 * c : type === 'fly' ? 2.8 * c : 0); // nobody crosses near the stall, and nobody comes up behind you while you look for it
       if (this.roadAt(p.exit) < a - (type === 'cross' ? 3.6 * c : 0) || this.roadAt(p.contact) > b || (q.S < this.S && type !== 'cross')) continue;
       this.npcs.length = mark[0]; this.patterns.pop(); this.count--; this.lastType = lastType; this.lastSafe = lastSafe; // same pattern, after the food
       // The food is the breather. Something small goes first, before the stall if it fits, else right after
@@ -505,6 +559,7 @@ export class Sim {
     if (n.role === 'gas') return this.driveGas(n, dt);
     if (n.role === 'split') return this.driveSplit(n, dt);
     if (n.role === 'beam') return this.driveBeam(n, dt);
+    if (n.role === 'fly') return this.driveFly(n, dt);
     if (n.role === 'leave' && n.model === 'person') { n.d -= this.v * dt; if (n.group) { n.state = Math.abs(n.x) < KERB ? 'go' : 'wait'; n.face = undefined; n.dir = Math.sign(n.x || 1); n.walk += dt * 7 * 3.2; } n.x = approach(n.x, Math.sign(n.x || 1) * KERB, dt * 7); n.dead = n.d < -16; return; }
     if (n.role === 'leave') { this.around(n, dt); n.v = approach(n.v, n.back ? -14 : 20, dt * 25); n.d += n.v * dt; n.yaw = approach(n.yaw, 0, dt); n.roll = approach(n.roll, 0, dt); n.dead = n.d > HORIZON * 1.2 || n.d < -16; return; }
     if (n.role === 'gostan' && n.T <= 3.4) {
@@ -560,7 +615,11 @@ export class Sim {
     } else if (n.role === 'decor') {
       if (T < 2.4 && !n.acted) { n.acted = true; this.emit('act', { habit: 'decor', n }); }
     } else if (n.role === 'straddle') {
-      n.x = n.mid + Math.sin(this.time * 1.7 + n.id) * 0.22;
+      // both lanes are his. Close by he stops swaying and leans over the lane you are in, so you see him close it. Going for the free lane? Then he leaves you alone
+      const mine = !this.pat(n.p)?.safe.includes(this.lane), to = T < LEAN.from && T > -0.4 && mine ? Math.sign(LX[this.lane] - n.mid) * LEAN.by : 0, l0 = n.over || 0;
+      n.over = approach(l0, to, dt * 3.2);
+      n.x = n.mid + n.over + Math.sin(this.time * 1.7 + n.id) * 0.22 * smooth((T - 0.9) / 1.2);
+      n.yaw = approach(n.yaw, clamp((n.over - l0) / dt * 0.06, -0.2, 0.2), dt * 2); n.roll = -n.yaw * 0.4;
       if (T < 3 && !n.acted) { n.acted = true; this.emit('act', { habit: 'straddle', n }); }
     } else if (n.role === 'maybe') {
       const w = Math.sin(this.time * 2.6 + n.id);
@@ -739,6 +798,10 @@ export class Sim {
         const n = this.npc(p, 'sedan', this.lane, 0, { role: 'beam', state: 'come', free: true, beam: 1, lock: lerp(2.4, 1.7, Math.min(1, p.h)) });
         p.exit = exit; n.d = -26; n.T = 0; n.x = LX[this.lane]; this.emit('act', { habit: 'highbeam', n });
       }
+      if (p.type === 'fly' && !p.spawned && !p.done && this.gostanT <= 0) {
+        const T = (p.contact - this.F) / this.cN, q = this.nextStop(), left = Math.min(q ? q.S - BRAKE - 12 : 1e9, this.trip.total - PARK) - this.S;
+        if (T <= p.tell + (this.boosts.minds > 0 ? 0.7 : 0)) { if (T < p.tell - 0.25 || (this.pin === null && left < (T + 0.3) * this.cruise) || this.npcs.some((n) => (n.role === 'cross' && n.d > -5) || (n.role === 'leave' && n.d > 0))) this.dismiss(p); else this.sendFly(p); }
+      }
       if (p.type === 'cross' && !p.spawned && !p.done && (p.contact - this.F) / this.cN <= 4.4 && !this.npcs.some((n) => n.role === 'cross' && n.d > 0)) {
         p.spawned = true; const exit = p.exit, s = this.rnd() < 0.6 ? -1 : 1;
         const n = this.npc(p, 'person', 1 + s, p.contact, { role: 'cross', state: 'wait', still: true, close: true, dir: -s, hand: 0, walk: 0, t: 0, stare: 0, w: 0, mind: Math.floor(this.rnd() * 12) });
@@ -781,7 +844,7 @@ export class Sim {
   dismiss(p) { // everyone in this pattern drives off
     p.done = true;
     if (p.setLast) this.emit('set', { phase: 'end', id: p.set, stage: p.stage, clean: this.setClean });
-    for (const n of this.npcs) if (n.p === p.id && !n.free) this.leave(n);
+    for (const n of this.npcs) if (n.p === p.id) { if (n.role === 'fly') n.off = true; else if (!n.free) this.leave(n); }
   }
   around(n, dt) { // drive round whoever is standing in the road
     const o = this.npcs.find((k) => k.still && !k.free && k.d > n.d - k.hl - n.hl && k.d - n.d < 48 && Math.abs(k.x - n.x) < k.hw + n.hw + 0.25);
@@ -813,9 +876,9 @@ export class Sim {
     const q = stops.find((k) => k.S > A - 60 && k.S < B); if (q) { A = Math.max(A, q.S + 10); a = 0; }
     const hot = stops.some((k) => B > k.S && A < k.S + COIN.rush * c), first = p.id === 1, go = this.dice(), way = this.dice(), brave = this.dice(), blind = Math.floor(this.dice() * 3);
     if (TRICK.includes(p.type)) {
-      const room = { cross: 1.7, highbeam: 2.6 }[p.type] || 0.6, S0 = A + Math.abs(blind - a) * 0.3 * c, S1 = B - room * c;
+      const room = { cross: 1.7, highbeam: 2.6, fly: 1.7 }[p.type] || 0.6, S0 = A + 0.6 * c, S1 = B - room * c;
       this.coinLane = p.safe.length ? near(p.safe, a) : a;
-      if (S1 < S0 || go > (hot ? 0.3 : 0.35)) return;
+      if (S1 < S0 || go > (hot ? 0.4 : 0.48)) return;
       const risk = room === 0.6 && !p.safe.includes(blind), n = Math.min(4, 1 + Math.floor((S1 - S0) / step));
       if (n < 3 && brave < 0.33) this.put(S1, blind, p.id, 'big', { risk }); else for (let i = n - 1; i >= 0; i--) this.put(S1 - i * step, blind, p.id, 'coin', { risk });
       return;
@@ -926,6 +989,13 @@ export class Sim {
 
   collide(n) {
     if (n.role === 'split' || n.role === 'leave' || n.role === 'beam') return;
+    if (n.role === 'fly') { // one touch and the trip is over, whatever your energy or booster. He tumbles off, stands up and scolds you
+      if (n.off || n.hit || Math.abs(n.d) >= n.hl + P.hl || Math.abs(n.x - this.x) >= n.hw + P.hw) return;
+      const p = this.pat(n.p); if (p) p.touched = true;
+      if (this.parking || this.stopping || (this.invul > 0 && this.boosts.turbo <= 0)) return;
+      n.hit = true; n.state = 'tumble'; n.lean = 0; n.d = n.hl + P.hl + 0.7;
+      this.over = { cause: 'police', habit: 'fly', n }; this.emit('over', this.over); return;
+    }
     let ox = n.hw + P.hw - Math.abs(n.x - this.x);
     if (n.role === 'door' && n.step > 0.5 && ox <= 0 && (this.x - n.x) * n.side < 0) ox = Math.min(0.3, ox + 2.35); // the open door scrapes you: never worse than a bump
     const long = n.hl + P.hl - Math.abs(n.d) > 0;
@@ -948,7 +1018,8 @@ export class Sim {
     n.hit = true;
     const p = this.pat(n.p); if (p) p.touched = true;
     const habit = p ? p.type : 'block';
-    const soft = side || n.model === 'moto' || n.model === 'bicycle' || ox < 0.4;
+    const shut = n.role === 'straddle' && !side && p && !p.safe.includes(this.lane); // you tried to squeeze past the two-lane driver
+    const soft = !shut && (side || n.model === 'moto' || n.model === 'bicycle' || ox < 0.4);
     if (!soft) { n.hit = false; return this.hurt('crash', n, habit); }
     if (side && Math.sign(n.x - this.x) === Math.sign(this.vx) && !(this.uncleT > 0 && this.uncleArmed)) this.lane = this.fromLane;
     this.softHit(n, habit);

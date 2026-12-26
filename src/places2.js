@@ -10,14 +10,14 @@ const onion = (b, r, x, y, z, c, seg) => { lathe(b, DOME.map(([a, v]) => [a * r,
 const crescent = (b, x, y, z, s) => { b.cyl(0.05 * s, 0.7 * s, x, y + 0.3 * s, z, GOLD, 'y', 6); b.ball(0.13 * s, x, y + 0.25 * s, z, GOLD, 1); b.add(new THREE.TorusGeometry(0.27 * s, 0.065 * s, 5, 16, T * 0.72), GOLD, x, y + 0.95 * s, z, 0, 0, T * 0.39); };
 const arch = (b, w, h, x, y, z, c, trim) => { if (trim) { b.box(w + 0.34, h, 0.1, x, y + h / 2, z, trim); b.cyl(w / 2 + 0.17, 0.1, x, y + h, z, trim, 'z', 18); } b.box(w, h, 0.18, x, y + h / 2, z + 0.02, c); b.cyl(w / 2, 0.18, x, y + h, z + 0.02, c, 'z', 18); };
 // Curved tile roof, ridge along x: strips of two colours, eaves and ridge ends sweeping up.
-function sweep(b, x, y, z, w, d, h, lift, c1, c2, n = 22) {
+function sweep(b, x, y, z, w, d, h, lift, c1, c2, n = 22, ridge = '#e9dcc0', eave = '#2f8f7a') {
   for (const s of [-1, 1]) for (let i = 0; i < n; i++) {
     const p = [], ix = []; for (let j = 0; j <= 5; j++) for (let k = 0; k < 2; k++) { const v = j / 5, u = ((i + k) / n) * 2 - 1; p.push(u * w * 0.5 * (1 + v * 0.03), h * (1 - v) ** 1.5 + lift * Math.abs(u) ** 3.5, s * d * 0.5 * v); }
     for (let j = 0; j < 5; j++) { const a = j * 2; s > 0 ? ix.push(a, a + 2, a + 1, a + 1, a + 2, a + 3) : ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); b.add(g, i % 2 ? c1 : c2, x, y, z);
   }
-  const R = (u, o) => [x + u * w * 0.5, y + h + lift * Math.abs(u) ** 3.5 + o, z]; for (let i = 0; i < 10; i++) b.cap(0.17, R(i / 5 - 1, 0.1), R((i + 1) / 5 - 1, 0.1), '#e9dcc0', 7);
-  for (const s of [-1, 1]) for (let i = 0; i < 10; i++) { const E = (u) => [x + u * w * 0.515, y + lift * Math.abs(u) ** 3.5 - 0.03, z + s * d * 0.5]; b.cap(0.1, E(i / 5 - 1), E((i + 1) / 5 - 1), '#2f8f7a', 6); }
+  const R = (u, o) => [x + u * w * 0.5, y + h + lift * Math.abs(u) ** 3.5 + o, z]; for (let i = 0; i < 10; i++) b.cap(0.17, R(i / 5 - 1, 0.1), R((i + 1) / 5 - 1, 0.1), ridge, 7);
+  for (const s of [-1, 1]) for (let i = 0; i < 10; i++) { const E = (u) => [x + u * w * 0.515, y + lift * Math.abs(u) ** 3.5 - 0.03, z + s * d * 0.5]; b.cap(0.1, E(i / 5 - 1), E((i + 1) / 5 - 1), eave, 6); }
 }
 // ridge dragon: a wavy tapering body with fins, facing the pearl. s = direction it looks (+1 right)
 function dragon(b, x, y, z, s, k = 1, c = '#2f9a80') {
@@ -31,6 +31,7 @@ const louvre = (b, x, y, z, w, h, c, trim) => { b.box(w + 0.3, h + 0.3, 0.12, x,
 const hillside = (b, list) => list.forEach(([x, y, z, r, s = 0.8], i) => b.orb(r, r * s, r * 0.8, x, y, z, ['#5f9d58', '#4b8b52', '#3c7a4c', '#6fae62'][i % 4], 14));
 const bush = (b, x, y, z, r, i = 0) => b.ball(r, x, y, z, LEAF[i % 3], 1);
 
+export const KIT = { T, GOLD, WHITE, DARK, LEAF, lathe, onion, crescent, arch, sweep, dragon, lantern, greet, pot, louvre, hillside, bush }; // shared with places3.js
 export const BUILD2 = {
   // low brick star fort, the old bronze cannon on the bastion, the white steel harbour light behind
   cornwallis(b, h) {

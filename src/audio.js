@@ -34,9 +34,9 @@ export const TRACKS = {
 import { speak, VISIT } from './voice.js';
 export const SOUNDS = ['horn', 'move', 'coin', 'kopi', 'tri', 'read', 'bump', 'crash', 'gostan', 'rev', 'beep', 'blink', 'stage', 'click', 'newbest', 'caught', 'motor', 'screech', 'eat', 'low', 'turbo', 'superhorn', 'door', 'win', 'signal', 'oi', 'wasted',
   'crash_light', 'crash_side', 'crash_full', 'door_open', 'seatbelt', 'engine_start', 'wok', 'cup', 'cheer', 'map_pick', 'unlock', 'page', 'rough', 'stall_in', 'stall_eat', 'stall_go',
-  'coin_big', 'rush', 'rush_end', 'hungry', 'skipped', 'buy', 'broke', 'count'];
+  'coin_big', 'rush', 'rush_end', 'hungry', 'skipped', 'buy', 'broke', 'count', 'fly', 'fly_by'];
 export const TIMES = ['morning', 'noon', 'evening', 'night'];
-export const ZONES = ['armenian', 'pantai', 'weld', 'bridge', 'penang', 'chulia', 'gurney', 'airitam'];
+export const ZONES = ['armenian', 'pantai', 'weld', 'bridge', 'penang', 'chulia', 'gurney', 'airitam', 'bayan', 'balik', 'ferringhi', 'hill'];
 
 const PC = { C: 0, 'C#': 1, D: 2, 'D#': 3, E: 4, F: 5, 'F#': 6, G: 7, 'G#': 8, A: 9, 'A#': 10, B: 11 };
 export const midi = (n) => PC[n.slice(0, -1)] + 12 * (+n.slice(-1) + 1);
@@ -275,6 +275,9 @@ export function createAudio(test = {}) {
   const cricket = () => { for (let i = 0; i < 8; i++) beep({ w: 'sine', f: 4350, t: i * 0.055 + (i > 3 ? 0.35 : 0), d: 0.035, v: 0.06, a: 0.008 }); };
   const mahjong = () => { for (let i = 0; i < 10; i++) hiss({ t: i * 0.075 + Math.random() * 0.05, d: 0.035, v: 0.2 + Math.random() * 0.14, a: 0.001, f: 2300 + Math.random() * 1700, q: 5 }); };
   const farMoto = () => { beep({ w: 'sawtooth', f: 128, f2: 205, d: 1.2, hold: 0.8, v: 0.1, a: 0.4, lp: 700 }); beep({ w: 'sawtooth', f: 205, f2: 118, t: 1.1, d: 1.3, hold: 0.5, v: 0.1, a: 0.1, lp: 600 }); };
+  const jet = () => { hiss({ d: 3.4, v: 0.2, a: 1.6, f: 420, f2: 230, q: 0.8 }); hiss({ d: 3, v: 0.07, a: 1.3, f: 1900, f2: 900, q: 3 }); }; // a plane coming down over the houses
+  const hum = () => { for (const f of [98, 147]) beep({ w: 'triangle', f, d: 2.4, hold: 1.7, v: 0.09, a: 0.4, lp: 420 }); }; // factory hall
+  const rooster = () => { for (const [t, f, g, d] of [[0, 560, 720, 0.13], [0.17, 640, 860, 0.15], [0.36, 700, 1040, 0.3], [0.64, 1000, 610, 0.55]]) beep({ w: 'sawtooth', f, f2: g, t, d, hold: d * 0.55, v: 0.07, a: 0.03, lp: 2100 }); };
   const kapcai = () => FX.motor();
   const toot = () => beep({ w: pulse, f: 494, d: 0.13, hold: 0.09, v: 0.1, lp: 2200 });
   const AMB = {
@@ -288,6 +291,10 @@ export function createAudio(test = {}) {
   Object.assign(AMB, {
     gurney: { f: 360, q: 0.5, v: 0.1, every: [2.2, 2.5], s: [lap, murmur, lap, wok, murmur, cup] },
     airitam: { f: 560, q: 0.5, v: 0.06, every: [3, 3], s: [bus, roti, kapcai, murmur, bell] },
+    bayan: { f: 380, q: 0.5, v: 0.08, every: [2.6, 3.2], s: [bus, jet, birds, toot, bus, hum, kapcai] },
+    balik: { f: 2100, q: 0.5, v: 0.03, every: [2.4, 3], s: [rooster, birds, gust, cicada, kapcai, birds, stir] },
+    ferringhi: { f: 340, q: 0.5, v: 0.11, every: [2.2, 2.6], s: [lap, birds, lap, murmur, boat, lap, gust] },
+    hill: { f: 3200, q: 0.7, v: 0.03, every: [2.4, 2.8], s: [cicada, birds, koel, gust, birds, cicada, bus] },
   });
   // Time of day, on top of the zone. am = [flutter rate, depth] for insect noise.
   const SKY = {
@@ -309,9 +316,10 @@ export function createAudio(test = {}) {
     lorry: { f: 49, lp: 560, e: 0.26, n: 0.42, nf: 1300, r: 9.5, dp: 0.45 },
     bus: { f: 55, lp: 420, e: 0.3, n: 0.34, nf: 560, r: 12, dp: 0.3 },
     moto: { f: 168, lp: 1900, e: 0.13, n: 0.07, nf: 1600, r: 27, dp: 0.3 },
+    fly: { f: 255, lp: 3000, e: 0.17, n: 0.1, nf: 2300, r: 40, dp: 0.25 },
     pedal: { f: 60, lp: 100, e: 0, n: 0.36, nf: 3600, r: 6.5, dp: 0.9, bell: true },
   };
-  const KIND = { van: 'van', mpv: 'van', lorry: 'lorry', truck: 'lorry', bus: 'bus', moto: 'moto', motor: 'moto', kapcai: 'moto', trishaw: 'pedal', bicycle: 'pedal', bike: 'pedal' };
+  const KIND = { van: 'van', mpv: 'van', lorry: 'lorry', truck: 'lorry', bus: 'bus', moto: 'moto', motor: 'moto', kapcai: 'moto', flymoto: 'fly', trishaw: 'pedal', bicycle: 'pedal', bike: 'pedal' };
   const REACH = 45, bestI = [-1, -1, -1, -1], bestD = [0, 0, 0, 0];
   function roadOn() {
     roadAt = now();
@@ -520,6 +528,15 @@ export function createAudio(test = {}) {
     motor() { // kapcai going past: thin buzz, up then down
       beep({ w: 'sawtooth', f: 150, f2: 245, d: 0.36, hold: 0.28, v: 0.12, a: 0.1, lp: 1700, vib: 90 }); beep({ w: 'sawtooth', f: 235, f2: 128, t: 0.3, d: 0.5, v: 0.13, a: 0.05, lp: 1500, vib: 90 });
     },
+    // Flying motor on his way: a tiny tuned engine held at full scream, louder and higher until he is there (secs = how long that takes, 1.4 if not told)
+    fly(o) {
+      const d = Math.max(0.6, Math.min(3, +o.secs || 1.4)); duckTo(0.6, d);
+      for (const [w, k, v] of [['sawtooth', 1, 0.17], ['square', 2.01, 0.05]]) beep({ w, f: 215 * k, f2: 430 * k, d: d + 0.12, hold: d, v, a: d * 0.75, lp: 3400, vib: 130 });
+      hiss({ d: d + 0.1, v: 0.12, a: d * 0.85, f: 1500, f2: 3300, q: 2.4 }); for (const t of [0, 0.12]) beep({ w: pulse, f: 1240, t, d: 0.09, hold: 0.05, v: 0.12, a: 0.003 }); // two pips on a cheap horn: look up
+    },
+    fly_by() { // past your window: the note drops and the air follows
+      beep({ w: 'sawtooth', f: 440, f2: 205, d: 0.55, hold: 0.1, v: 0.18, a: 0.01, lp: 2600, vib: 110 }); hiss({ d: 0.6, v: 0.36, a: 0.05, f: 2600, f2: 420, q: 0.9 }); beep({ w: 'sawtooth', f: 210, f2: 150, t: 0.4, d: 0.7, v: 0.06, a: 0.08, lp: 900 });
+    },
     blink() { beep({ f: 1700, d: 0.018, v: 0.09, a: 0.001 }); beep({ f: 1150, t: 0.16, d: 0.018, v: 0.08, a: 0.001 }); },
     screech(o) { // power 0..1: a chirp at 0, a long four-wheel lock at 1
       const p = o.power === undefined ? 0.5 : clamp01(o.power), d = 0.2 + 0.45 * p, v = 0.6 + 0.8 * p;
@@ -655,7 +672,7 @@ export function createAudio(test = {}) {
       if (!ready || api.muted || hidden || !SOUNDS.includes(name)) return;
       const t = now();
       if (last[name] !== undefined && t - last[name] < 0.045) return; // same sound twice in one frame
-      if (liveAt(t) >= CAP && !name.startsWith('crash') && !['crash', 'caught', 'horn', 'superhorn', 'wasted', 'oi'].includes(name)) return;
+      if (liveAt(t) >= CAP && !name.startsWith('crash') && !['crash', 'caught', 'horn', 'superhorn', 'wasted', 'oi', 'fly'].includes(name)) return;
       last[name] = t;
       if (CLEAR.includes(name)) { loudT = t; duckTo(0.3, 0.55, street); } // nothing on the street may cover these
       const o = opts || {}; routed(name === 'move' && o.dir && o.pan === undefined ? { ...o, pan: o.dir * 0.4 } : o, FX[name], sfx, LV[name]);

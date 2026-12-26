@@ -12,9 +12,9 @@ const BASE = {
   evening: { top: '#4a4f96', bot: '#ffa07a', fog: '#e09a86', sky: '#edbfc0', gnd: '#6a577a', hemi: 1.7, sun: '#ff9d68', sunI: 1.8, night: 0.55, lean: 0, at: [-0.05, 0.1, -0.99], key: [-6, 12, 9], shade: 0, long: 2.3, near: 45, far: 135, mist: 0.55, blob: 0.6 },
   night: { top: '#0b1036', bot: '#33458f', fog: '#2c3670', sky: '#a3b0f2', gnd: '#514a7c', hemi: 1.75, sun: '#b4c4ff', sunI: 0.95, night: 1, lean: 0.14, at: [-0.17, 0.3, -0.94], key: [-5, 12, 9], shade: 0, long: 1.3, near: 45, far: 135, mist: 0.5, blob: 0.5 },
 };
-const LEAN = { armenian: '#ffdcae', pantai: '#cdeeff', weld: '#ffc48c', bridge: '#ffd2b4', penang: '#ffaac6', chulia: '#c2a6ff', gurney: '#ffbfae', airitam: '#c2ecba' };
-const KEEP = { armenian: 0.28, pantai: 0.22, airitam: 0.28, weld: 0.75, bridge: 0.85, penang: 0.85, chulia: 0.85, gurney: 0.8 }; // evening: share of the street's own dusk; the first three are daytime colours
-const DUSK = { armenian: 0.42, pantai: 0.42, weld: 0.42, bridge: 0.45, penang: 0.75, chulia: 0.95, gurney: 0.5, airitam: 0.45 }; // how far the evening has gone on each street
+const LEAN = { armenian: '#ffdcae', pantai: '#cdeeff', weld: '#ffc48c', bridge: '#ffd2b4', penang: '#ffaac6', chulia: '#c2a6ff', gurney: '#ffbfae', airitam: '#c2ecba', bayan: '#cfe8f4', balik: '#dcf0ac', ferringhi: '#ffdfae', hill: '#b2e6b6' };
+const KEEP = { armenian: 0.28, pantai: 0.22, airitam: 0.28, weld: 0.75, bridge: 0.85, penang: 0.85, chulia: 0.85, gurney: 0.8, bayan: 0.7, balik: 0.75, ferringhi: 0.8, hill: 0.32 }; // evening: share of the street's own dusk; the first three are daytime colours
+const DUSK = { armenian: 0.42, pantai: 0.42, weld: 0.42, bridge: 0.45, penang: 0.75, chulia: 0.95, gurney: 0.5, airitam: 0.45, bayan: 0.48, balik: 0.38, ferringhi: 0.5, hill: 0.45 }; // how far the evening has gone on each street
 // zones = ZONES of street.js, whose own colours are the evening ones. Returns { morning: [light per zone], ... }
 export function palettes(zones) {
   return Object.fromEntries(TIMES.map((t) => [t, zones.map((z) => {

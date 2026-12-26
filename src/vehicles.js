@@ -8,9 +8,9 @@ import { DIM as HIT } from './sim.js';
 // Toy cars: soft hull, thin pillars, big clear windows and a big-headed driver. Every design is generic, no badges.
 const RUB = '#2a262c', TRIM = '#4a4650', CREAM = '#fff3dc', STEEL = '#c9ccd2', TUB = '#a58873', WOOD = '#a8703f', TOMATO = '#e8402c';
 const PAINT = ['#4b8fd0', '#f1ead8', '#93a3b0', '#2f9a86', '#a9c56a', '#8f5fb0', '#e79bb4', '#7a8fc9']; // no orange, yellow or red: those belong to the lamps and the player
-const SIZE = { ...HIT, player: [0.85, 1.78], uncle: HIT.moto, tiny: [0.78, 1.6], taxi: [0.88, 2.08], vintage: [0.86, 1.86], ev: [0.85, 1.76], defender: [0.89, 1.84], racer: [0.9, 1.98], bicycle: HIT.bicycle || [0.34, 0.9] };
+const SIZE = { ...HIT, player: [0.85, 1.78], uncle: HIT.moto, tiny: [0.78, 1.6], taxi: [0.88, 2.08], vintage: [0.86, 1.86], ev: [0.85, 1.76], defender: [0.89, 1.84], racer: [0.9, 1.98], bicycle: HIT.bicycle || [0.34, 0.9], flymoto: HIT.flymoto || [0.36, 1.1] };
 const KIDS = ['uncle', 'auntie', 'student', 'makcik', 'boss', 'hawker', 'nenek', 'tourist'];
-const BIKE = new Set(['moto', 'uncle', 'bicycle']);
+const BIKE = new Set(['moto', 'uncle', 'bicycle', 'flymoto']);
 export const PLAYER_CARS = ['player', 'tiny', 'sedan', 'mpv', 'taxi', 'vintage', 'ev', 'defender', 'racer'];
 const OWN = { sedan: '#2f6cc0', mpv: '#7a55a8' }; // your own ones; traffic keeps the PAINT colours
 // npc.variant picks the look; the first one is the default
@@ -149,6 +149,13 @@ const BUILD = {
     b.orb(0.17, 0.07, 0.2, 0, 0.96, 0.68, RUB, 8); rider(b, { y: 0.98, z: 0.64, style: 'uncle', skin: SKIN[3], hat: full ? 'hat' : 'cap', scale: 0.78 });
   },
   moto(b, c, i, G, o, variant) { underbone(b, c); MOTO[variant](b, i); },
+  // Superman style: belly on the seat, legs straight out behind, loose shirt flapping (legL and legR are the two shirt tails here)
+  flymoto(b, c, i) {
+    underbone(b, c); const T = TEE[(i + 1) % 5], H = HELMET[(i + 2) % 5], k = SKIN[i % 4], P = '#3d4a68';
+    b.tag(PART.load, [0, 0.92, 0.3], () => { b.cap(0.2, [0, 1.06, 0.42], [0, 1.13, -0.1], T, 12, 0.19); for (const s of [-1, 1]) { b.cap(0.07, [s * 0.18, 1.13, -0.12], [s * 0.38, 1.05, -0.24], T, 6); b.cap(0.055, [s * 0.38, 1.05, -0.24], [s * 0.3, 1.08, -0.42], k, 6); b.ball(0.075, s * 0.3, 1.08, -0.43, k, 1); b.cap(0.105, [s * 0.1, 1.04, 0.46], [s * 0.14, 1.07, 0.86], P, 8, 0.085); b.cap(0.065, [s * 0.14, 1.07, 0.86], [s * 0.17, 1.12, 1.18], k, 6); b.orb(0.075, 0.13, 0.05, s * 0.17, 1.1, 1.29, '#3aa0e0', 8, 0.25); } });
+    b.tag(PART.head, [0, 1.16, -0.2], () => { b.ball(0.27, 0, 1.29, -0.42, k, 2); b.orb(0.33, 0.31, 0.34, 0, 1.36, -0.36, H, 14); b.orb(0.25, 0.13, 0.1, 0, 1.28, -0.64, '#24303a', 10); b.orb(0.336, 0.05, 0.346, 0, 1.36, -0.36, H === '#fbf7ec' ? '#d8402f' : CREAM, 14, 0.5); });
+    for (const [bone, s] of [[PART.legL, -1], [PART.legR, 1]]) b.tag(bone, [0, 1.24, 0.2], () => { b.rbox(0.23, 0.035, 0.36, s * 0.115, 1.25, 0.38, T, 0.015); b.rbox(0.2, 0.03, 0.26, s * 0.125, 1.27, 0.66, T, 0.012); });
+  },
   bicycle(b, c, i, G, o, variant) { // tall, thin, upright: a different outline from every motorbike
     const col = { uncle: '#2f7a55', tourist: '#ff9fc0', student: '#4b8fd0' }[variant]; for (const z of [-0.54, 0.54]) wire(b, 0, z, 0.36);
     b.cap(0.028, [0, 0.36, 0.54], [0, 0.44, 0.06], col, 5); b.cap(0.028, [0, 0.44, 0.06], [0, 0.96, 0.24], col, 5); b.cap(0.028, [0, 0.44, 0.06], [0, 0.88, -0.38], col, 5); b.cap(0.028, [0, 0.36, -0.54], [0, 1.12, -0.36], col, 5); b.cap(0.02, [0, 0.36, 0.54], [0, 0.86, 0.22], col, 5);
@@ -234,7 +241,12 @@ const M = {
   amber: solid('#ffa212'), amberG: glow('#ff8c08', 0.62), hazard: glow('#ffa01c', 0.8), blue: glow('#2f7dff', 1), red: solid('#ff3324'), redDim: solid('#8a1a1c'), redG: glow('#ff2a18', 0.7), white: solid('#ffffff'), whiteG: glow('#ffd494'),
   revG: glow('#e8f0ff', 0.75), // own material: street.js fades whiteG with the time of day
   beam: glow('#ffe7b0', 0.35), flash: glow('#f2f6ff', 0.85),
+  flare: bendy(new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); [[0, '255,255,255,1'], [0.2, '255,253,235,1'], [0.3, '255,226,110,.95'], [0.5, '255,205,70,.42'], [1, '255,190,50,0']].forEach(([k, c]) => r.addColorStop(k, `rgba(${c})`)); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }), transparent: true, opacity: 1, depthWrite: false, fog: false, side: THREE.DoubleSide })), dust: bendy(new THREE.MeshBasicMaterial({ color: '#d9bd93', map: softTex, transparent: true, opacity: 0.8, depthWrite: false, side: THREE.DoubleSide })), wind: bendy(new THREE.MeshBasicMaterial({ color: '#f4fbff', map: softTex, transparent: true, opacity: 0.75, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide })),
 };
+// Flying motor: a rolling dust trail and white wind streaks behind it, and a big head lamp, so he is seen from far off. Two meshes, shared by all of them.
+let trailGeo; const trail = () => (trailGeo ||= (() => { const at = (g, x, y, z) => g.translate(x, y, z), P = (w, h) => new THREE.PlaneGeometry(w, h), F = (w, l) => new THREE.PlaneGeometry(w, l).rotateX(-Math.PI / 2);
+  return [mergeGeometries([at(F(1.5, 9), 0, 0.07, 5.2), ...[[1.4, 1.3, 0.42], [2.6, 1.8, 0.6], [4.1, 2.3, 0.75], [6.0, 2.6, 0.8]].map(([z, w, y], i) => at(P(w, w * 0.72), (i % 2 ? 0.16 : -0.16), y, z))]),
+    mergeGeometries([at(P(2.6, 2.4), 0, 1.02, -1.0), ...[[-0.52, 1.5, 7], [0.55, 1.15, 6], [-0.3, 0.5, 8], [0.34, 1.75, 5]].flatMap(([x, y, l]) => [at(F(0.16, l), x, y, l / 2 + 0.3), at(P(l, 0.12).rotateY(Math.PI / 2), x, y, l / 2 + 0.3)])])]; })());
 const glassMat = bendy(new THREE.MeshPhongMaterial({ color: 0xa9d3e2, transparent: true, opacity: 0.13, shininess: 60, specular: 0x99a8b0, depthWrite: false }));
 
 // rear lamp layout per model: [x, y, width, height, z] for indicator, brake, reverse. z defaults to the tail.
@@ -313,10 +325,11 @@ export class Vehicle extends THREE.Group {
       this.arm = quad(b.build(), paintMat); this.arm.position.set(0.19, 1.24, 0.14); this.body.add(this.arm);
     }
     if ([...PLAYER_CARS, 'van', 'trishaw', 'lorry'].includes(model)) { this.beam = quad(flat, M.beam); this.beam.position.set(0, 0.05, -hl - 5); this.beam.scale.set(5, 1, 11); this.beam.visible = false; this.add(this.beam); }
+    if (model === 'flymoto') { const [a, c] = trail(); this.dust = quad(a, M.dust); this.wind = quad(c, M.wind); this.flare = quad(plane, M.flare); this.flare.position.set(0, 1.15, -1.15); this.dust.renderOrder = 1; this.wind.renderOrder = 2; this.flare.renderOrder = 3; this.add(this.dust, this.wind, this.flare); }
     this.lights(0, false, false, 0);
   }
   paint(tint = 0) { if (this.tint !== tint) { for (const k of ['door', 'hole', 'walker']) if (this[k]) { this[k].removeFromParent(); this[k] = null; } this.tint = tint; } const [g, k] = vehicleGeo(this.model, tint, this.variant, !!this.driver); this.mesh.geometry = g.userData.rig; this.glass.visible = !!k; if (k) this.glass.geometry = k; }
-  reset() { this.s.fill(0); this.last = null; this.vx = 0; this.sp = 0; this.roll = 0; this.pedal = 0; this.glance = 0; this.wheelA = 0; this.body.rotation.set(0, 0, 0); this.body.position.set(0, 0, 0); this.body.scale.set(1, 1, 1); this.rotation.x = this.rotation.z = 0; for (const o of this.bones) o.rotation.set(0, 0, 0); this.free = 0; if (this.bag) this.bones[PART.bag].position.set(-0.22, 2.0, 0.5); }
+  reset() { this.s.fill(0); this.last = null; this.vx = 0; this.sp = 0; this.roll = 0; this.pedal = 0; this.glance = 0; this.wheelA = 0; this.body.rotation.set(0, 0, 0); this.body.position.set(0, 0, 0); this.body.scale.set(1, 1, 1); this.rotation.x = this.rotation.z = 0; for (const o of this.bones) { o.rotation.set(0, 0, 0); if (this.dust) o.scale.set(1, 1, 1); } this.fallT = 0; if (this.faller) this.faller.visible = false; if (this.dust) this.dust.visible = this.wind.visible = true; this.free = 0; if (this.bag) this.bones[PART.bag].position.set(-0.22, 2.0, 0.5); }
   // travelled = metres rolled so far (goes down as the car goes forward), null = leave the spin alone. steer in radians, + = left.
   // Past 13 m/s the eye can't follow a wheel and it would seem to turn backwards, so main's distance is slowed down there.
   wheels(travelled, steer, v = 0) {
@@ -347,8 +360,21 @@ export class Vehicle extends THREE.Group {
     this.wheels((this.rolled ?? 0) - sp * dt, Math.max(-0.5, Math.min(0.5, -vx * 0.05)), sp);
     const lug = spring(s, 4, Math.max(-0.05, Math.min(0.05, ax * 0.001)) + (n.brake ? 0.02 : 0), 15, 0.18, dt); B[PART.load].rotation.set(lug * 0.4 * A, 0, lug * A);
     if (M === 'trishaw' || M === 'bicycle') { this.pedal = (this.pedal + Math.min(8.5, Math.abs(sp) * 0.9) * dt) % 6.2832; const a = Math.sin(this.pedal), k = Math.min(1, Math.abs(sp) / 1.5); B[PART.legL].rotation.x = a * 0.34 * k; B[PART.legR].rotation.x = -a * 0.34 * k; if (M === 'bicycle') this.roll += a * 0.028 * k * A; else this.roll += a * 0.01 * k * A; }
+    if (M === 'flymoto') return this.flying(n, dt);
     // heads: a glance now and then, straight ahead while they actually move across
     const slot = Math.floor(t / 1.9), h = hash(slot * 31 + n.id * 7), look = Math.abs(vx) > 0.6 || n.acted ? 0 : h < 0.3 ? 1 : h > 0.7 ? -1 : 0; const y = spring(s, 6, look * (bike ? 0.75 : 0.45), 8, 0.75, dt); B[PART.head].rotation.set(-Math.abs(y) * 0.08 - pitch * 0.8, y, bike ? -(n.roll + this.roll) * 0.6 : 0);
+  }
+  flying(n, dt) { // flat out: shirt tails whip, he bounces on the seat. When you hit him the bike goes down and he rolls off, sits up and tells you off
+    const B = this.bones, t = road.t * 1.3 + n.id, C = motion.calm ? 0.25 : 1, down = n.state === 'tumble', still = down ? 0 : 1;
+    B[PART.legL].rotation.x = -(0.34 + Math.sin(t * 31) * 0.3 * C) * still; B[PART.legR].rotation.x = -(0.34 + Math.sin(t * 31 + 1.9) * 0.3 * C) * still; B[PART.load].rotation.x += Math.sin(t * 17) * 0.02 * C * still; B[PART.head].rotation.set(0.05 + Math.sin(t * 13) * 0.03 * C, 0, -(n.roll + this.roll) * 0.7);
+    const w = 1 + Math.sin(t * 23) * 0.08 * C; const far = n.from === 'ahead' ? Math.max(0, Math.min(1, n.d / 100)) : 0; this.dust.scale.set(w * (1 + far * 1.6), (1 + Math.sin(t * 19 + 1) * 0.1 * C) * (1 + far * 1.8), 1 + Math.sin(t * 11) * 0.06 * C); // cloud and lamp are drawn bigger far away, so he can be read in time
+    this.flare.visible = !down && far > 0.02; this.flare.scale.setScalar((1.8 + far * 8.5) * (motion.calm || Math.sin(t * 24) > -0.3 ? 1 : 0.7)); this.wind.scale.set(1, 1, 1 + Math.sin(t * 27) * 0.16 * C); this.dust.visible = this.wind.visible = !down; if (!down) return;
+    if (!this.faller) { const b = new Builder(), i = Math.abs(this.tint || 0), k = SKIN[i % 4], H = HELMET[(i + 2) % 5]; addPerson(b, { style: 'student', pose: 'sit', shirt: TEE[(i + 1) % 5], skin: k, hat: 'none' }); b.shell(0.42, 0, 1.24, -0.01, H, { to: 1.72, ws: 16, hs: 6, rx: -0.22 }); b.shell(0.434, 0, 1.24, -0.01, H === '#fbf7ec' ? '#d8402f' : CREAM, { gap: Math.PI - 0.17, from: 0.05, to: 1.6, ws: 2, hs: 6, rx: -0.22 }); this.faller = new THREE.Group(); this.faller.rotation.order = 'YXZ'; this.faller.add(b.mesh()); this.faller.children[0].position.y = -0.55; this.add(this.faller); }
+    const T = (this.fallT += dt), side = n.x > 1 ? 1 : -1, q = Math.min(1, T / 0.85), e = 1 - (1 - q) ** 2, s = Math.min(1, T / 0.5), yaw = n.yaw || 0; for (const i of [PART.load, PART.head, PART.legL, PART.legR]) B[i].scale.setScalar(0.001);
+    this.roll = 1.42 * Math.sign(Math.cos(yaw) || 1) * side * (s * s * (3 - 2 * s)) - n.roll; // bike flat on its side, away from where he lands (kerb side, so the police car has room)
+    // world offsets: he flies up over the bars, two turns, lands on his bottom beside the bike, facing you. Turned back by the bike's own heading
+    const X = side * 2.25 * e, Z = 1.1 * e, up = Math.sin(q * Math.PI) * 1.5 * (motion.calm ? 0.5 : 1) + (q < 1 ? 0 : Math.max(0, Math.sin((T - 0.85) * 15)) * 0.16 * Math.exp(-(T - 0.85) * 6)), c = Math.cos(yaw), d = Math.sin(yaw), F = this.faller; F.visible = true;
+    F.position.set(X * c + Z * d, 0.12 + (1 - e) * 0.95 + up, Z * c - X * d); F.rotation.set((1 - e) * -12.566 * C, yaw - side * 0.35 + (q < 1 ? 0 : Math.sin(T * 7) * 0.12 * C), q < 1 ? 0 : Math.sin(T * 14) * 0.05 * C * (T < 3.4 ? 1 : 0));
   }
   setDriver(look) { // the chosen character sits behind the wheel
     if (!PLAYER_CARS.includes(this.model)) return; if (this.driver) { this.body.remove(this.driver); this.driver.geometry.dispose(); }

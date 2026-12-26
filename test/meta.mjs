@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { createMeta, KEY, CARS } from '../src/meta.js';
 import { Sim } from '../src/sim.js';
-import { DESTS, makeTrip } from '../src/levels.js';
+import { AREAS, DESTS, makeTrip } from '../src/levels.js';
 const mem = (init) => { const m = new Map(init ? [[KEY, init]] : []); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) }; };
 const run = (o = {}) => ({ won: false, time: 100, energy: 0, eaten: [], S: 1000, startS: 0, trip: makeTrip({ dest: o.dest || 'ckt' }), ...o });
+const ids = DESTS.map((d) => d.id), OLD = ['chewjetty', 'clocktower', 'cornwallis', 'peranakan', 'mural', 'khookongsi', 'kapitan', 'chowrasta', 'chendul', 'komtar', 'bluemansion', 'ckt', 'gurney', 'keklok', 'hill', 'ferringhi']; // the 16 places before the areas
 const tests = {
   'null, throwing, corrupt and old-format storage all still play'() {
     const boom = { getItem() { throw 1; }, setItem() { throw 1; } };
@@ -29,20 +30,41 @@ const tests = {
     const m = createMeta(mem()); m.finish(run({ won: true, time: 120 })); assert.equal(m.finish(run({ won: true, time: 130 })).newBest, false); assert.equal(m.finish(run({ won: true, time: 110 })).newBest, true);
     assert.equal(m.view().best.ckt, 110); m.finish(run({ won: true, time: 5, startS: 3000 })); assert.equal(m.view().best.ckt, 110); assert.equal(m.view().wins, 3);
   },
-  'places open one by one: a new place opens the next, a replay does not'() {
-    const st = mem(), m = createMeta(st); assert.deepEqual(m.view().unlocked, DESTS.slice(0, 3).map((d) => d.id));
-    for (let i = 0; i < 16; i++) {
-      const d = m.nextDest(); assert.equal(d, DESTS[i].id); assert.equal(m.view().level(d), i + 1);
-      assert.equal(m.finish(run({ dest: d })).opened, null);
-      const r = m.finish(run({ won: true, dest: d })); assert.equal(r.opened, DESTS[i + 3]?.id ?? null); assert.equal(m.finish(run({ won: true, dest: d })).opened, null);
-    }
-    const v = createMeta(st).view(); assert.equal(v.unlocked.length, 16); assert.equal(v.visited.length, 16); assert.equal(m.nextDest(), DESTS[0].id);
-    assert.deepEqual(createMeta(mem('{"visited":["ferringhi","x",3]}')).view().unlocked, [...DESTS.slice(0, 4).map((d) => d.id), 'ferringhi']);
+  'the table: 35 places in 6 areas, one long journey, no old id lost'() {
+    assert.deepEqual(AREAS.map((a) => [a.id, a.dests.length]), [['bayanlepas', 5], ['georgetown', 12], ['airitam', 4], ['gurney', 5], ['ferringhi', 5], ['balikpulau', 4]]);
+    assert.deepEqual(AREAS.flatMap((a) => a.dests), ids); assert.equal(new Set(ids).size, 35); for (const id of OLD) assert.ok(ids.includes(id), id);
+    DESTS.forEach((d, i) => { assert.equal(d.level, i + 1); assert.equal(d.from, i ? ids[i - 1] : 'bridge'); assert.equal(d.tier, i < 6 ? 'easy' : i < 17 ? 'mid' : i < 26 ? 'hard' : 'siao'); assert.ok(AREAS.find((a) => a.id === d.area).dests.includes(d.id)); });
+    const t = makeTrip({ dest: 'mural' }); assert.deepEqual([t.from, t.area], ['peranakan', 'georgetown']);
+  },
+  'areas: two places open at a time, the next area opens when this one is done'() {
+    const st = mem(), m = createMeta(st), left = (a) => a.dests.filter((d) => !m.view().visited.includes(d)); assert.deepEqual(m.view().unlocked, ids.slice(0, 2));
+    assert.deepEqual(m.view().areas, AREAS.map((a, i) => ({ id: a.id, open: i === 0, done: false, reached: 0, total: a.dests.length })));
+    AREAS.forEach((a, k) => a.dests.forEach((d) => {
+      const i = ids.indexOf(d), last = left(a).length === 1, now = m.view().unlocked; assert.equal(m.nextDest(), d); assert.equal(m.view().level(d), i + 1);
+      const no = m.finish(run({ dest: d })); assert.deepEqual([no.opened, no.areaOpened, no.areaDone], [null, null, null]);
+      const r = m.finish(run({ won: true, dest: d })), next = AREAS[k + 1];
+      assert.equal(r.opened, last ? next?.dests[0] ?? null : left(a)[1] ?? null); assert.equal(r.areaOpened, last && next ? next.id : null); assert.equal(r.areaDone, last ? a.id : null);
+      assert.ok(now.every((x) => m.view().unlocked.includes(x))); const again = m.finish(run({ won: true, dest: d })); assert.deepEqual([again.opened, again.areaOpened, again.areaDone], [null, null, null]);
+      const v = createMeta(st).view(); assert.deepEqual(v.areas.map((x) => x.open), AREAS.map((_, q) => q <= k + (last ? 1 : 0))); assert.equal(v.areas[k].done, last);
+    }));
+    const v = createMeta(st).view(); assert.equal(v.unlocked.length, 35); assert.ok(v.areas.every((a) => a.open && a.done && a.reached === a.total)); assert.equal(m.nextDest(), ids[0]);
+  },
+  'areas: either of the two open places may come first'() {
+    const m = createMeta(mem()); const r = m.finish(run({ won: true, dest: 'snaketemple' })); assert.deepEqual([r.opened, m.nextDest()], ['airport', 'queensbay']); assert.deepEqual(m.view().unlocked, ids.slice(0, 3));
+  },
+  'old saves lose nothing: whatever was reached stays open, and so does its area'() {
+    const old = mem(JSON.stringify({ name: 'Mei', wins: 5, trips: 9, last: 'mural', visited: ['chewjetty', 'clocktower', 'mural', 'gurney', 'ferringhi', 'x', 3], best: { mural: 80.5, ferringhi: 99 }, fails: { hill: 3 }, seen: ['nosig', 'highbeam'], tasted: ['laksa'], coins: 321, owned: ['player', 'tiny'], car: 'tiny' }));
+    const m = createMeta(old), v = m.view(); assert.deepEqual([v.name, v.wins, v.trips, v.coins, v.car, v.best, v.seen, v.tasted, m.ease('hill')], ['Mei', 5, 9, 321, 'tiny', { mural: 80.5, ferringhi: 99 }, ['nosig', 'highbeam'], ['laksa'], 1]);
+    assert.deepEqual(v.visited, ['chewjetty', 'clocktower', 'mural', 'gurney', 'ferringhi']); for (const d of v.visited) assert.ok(v.unlocked.includes(d));
+    assert.deepEqual(v.areas.map((a) => [a.open, a.reached]), [[true, 0], [true, 3], [false, 0], [true, 1], [true, 1], [false, 0]]);
+    assert.deepEqual(v.unlocked, ['queensbay', 'snaketemple', 'chewjetty', 'clocktower', 'cornwallis', 'peranakan', 'mural', 'gurney', 'watchaya', 'burmese', 'ferringhi', 'spicegarden', 'tbahang']); assert.equal(m.nextDest(), 'cornwallis'); // carries on where they were
+    const all = createMeta(mem(JSON.stringify({ visited: OLD, wins: 16 }))); assert.deepEqual(all.view().visited.slice().sort(), OLD.slice().sort()); assert.equal(all.view().areas[1].done, true); assert.equal(all.nextDest(), 'queensbay');
   },
   'development phase: every place is open, and the save still remembers only what was reached'() {
-    const st = mem(), m = createMeta(st, { allOpen: true }); assert.equal(m.view().unlocked.length, 16); assert.equal(m.nextDest(), DESTS[0].id);
-    const r = m.finish(run({ won: true, dest: 'ferringhi' })); assert.deepEqual([r.newPlace, r.opened, m.view().visited], [true, null, ['ferringhi']]);
-    assert.equal(createMeta(st).view().unlocked.length, 5);
+    const st = mem(), m = createMeta(st, { allOpen: true }); assert.equal(m.view().unlocked.length, 35); assert.ok(m.view().areas.every((a) => a.open && !a.done)); assert.equal(m.nextDest(), ids[0]);
+    const r = m.finish(run({ won: true, dest: 'ferringhi' })); assert.deepEqual([r.newPlace, r.opened, r.areaOpened, m.view().visited], [true, null, null, ['ferringhi']]);
+    assert.deepEqual(createMeta(st).view().unlocked, ['queensbay', 'snaketemple', 'ferringhi', 'spicegarden', 'tbahang']);
+    for (const d of AREAS[0].dests) assert.equal(m.finish(run({ won: true, dest: d })).areaDone, d === 'warmuseum' ? 'bayanlepas' : null); // the area is done, though nothing new opens
   },
   'look and cast are saved, rubbish is dropped'() {
     const st = mem(), m = createMeta(st); assert.equal(m.view().look, null); m.setCast('ah-hock'); m.setLook({ base: 'uncle', skin: 2, hair: {}, top: 'x'.repeat(99), evil: 1 });
@@ -80,7 +102,7 @@ const tests = {
   },
   'works with a real trip'() {
     const m = createMeta(mem()), s = new Sim({ trip: makeTrip({ dest: 'mural' }) }); while (!s.over) { s.step(1 / 60); for (const e of s.events) m.event(e, s); s.events.length = 0; }
-    const r = m.finish(s); assert.equal(r.won, false); assert.equal(r.energyLeft, 0); JSON.stringify([m.view(), r]);
+    const r = m.finish(s); assert.equal(r.won, false); assert.equal(r.energyLeft, s.over.cause === 'police' ? Math.round(s.energy) : 0); JSON.stringify([m.view(), r]);
   },
 };
 let bad = 0;

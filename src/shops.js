@@ -159,9 +159,39 @@ export const REAL = {
     ~JUS PALA|豆蔻水|o
     ~TOPI & PAYUNG||o
     ~BUNGA|花店|o`),
+  bayan: L(`KAFE SRI NIBONG||k
+    CARGAS CAFE||k
+    GALERI PERABOT ENG WAH|家私|d
+    JOO SENG BEE CAFE|茶室|k
+    FARMASI BAYAN||d
+    NAM KOO COFFEE SHOP|茶室|k
+    KEDAI RUNCIT BEAN HENG CHAN|杂货|o
+    RESTORAN MINAH||k
+    EYE-SPEC OPTICAL|眼镜|d
+    TONG KAYU CAFE|茶室|k
+    LENG LEE MOTOR|摩托|r
+    KEDAI JAM SEONG HENG|钟表|d
+    RESTORAN HANIFFA||k
+    LIM BICYCLE SHOP|脚车|r
+    SIN HWA LAM SEAFOOD|海鲜|k`),
+  balik: L(`KIM SENG KOPITIAM|茶室|k
+    KEDAI RUNCIT CHOP OON HUAT|杂货|o
+    KEDAI BASIKAL AIK SENG|脚车|r
+    KEDAI KOPI AIK HOE|茶室|k
+    THEAN HOE TONG MEDICAL HALL|药材店|o
+    KEDAI KOPI GREEN GARDEN|茶室|k
+    GHEE HENG GOLDSMITHS|金铺|d
+    LIAN CHOON MOTOR|摩托|r
+    HIN BEE FOOD CAFE|茶室|k
+    KEDAI RUNCIT GHEE FOH SIN|杂货|o
+    ISLAND CAKE HOUSE|饼屋|o
+    RESTORAN KALIK||k
+    KEDAI DAWOOD||o
+    HTY COLOUR PHOTO|照相|d
+    KAFE CHUAN HEONG|茶室|k`),
 };
 // where the painted shop fronts come from, and a light wash over them
-const FROM = { airitam: ['penang', '#e9f0d8'], gurney: ['pantai', '#ffeee6'], ferringhi: ['weld', '#fff4d8'], hill: ['weld', '#e2f0dc'] };
+const FROM = { airitam: ['penang', '#e9f0d8'], gurney: ['pantai', '#ffeee6'], ferringhi: ['weld', '#fff4d8'], hill: ['weld', '#e2f0dc'], bayan: ['pantai', '#e8f2f6'], balik: ['penang', '#f6ecd2'] };
 const F = [24, 336, 336, 56], GROUND = [0, 400, 384, 208], CJK = '"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif';
 const COL = [['#c4303a', '#ffe08a'], ['#1f8060', '#fff6e2'], ['#f2bb35', '#a3241b'], ['#2f62a8', '#fff6e2']];
 const CW = 416, CH = 512, TW = CW * 4, KIND = { kopi: 'k', open: 'o', door: 'd', roll: 'r' };

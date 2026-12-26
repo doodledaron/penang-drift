@@ -127,3 +127,39 @@ No source ranks given names by age in Penang, so the picks are a judgement. Hokk
 Mild and medium only. "PIN PIN PIN" and "PONNNN" are horn sounds, not the start of a real curse. No strong word, parent or body part is used.
 
 - "Fake" is the word for a pretend lane change: "Fake you ah", "Fake 9 you ah", "I want to fake you". Given by the game's owner. Never use "bluff".
+
+## Added 26 Dec 2026: areas, 19 places, flying moto
+The player, who lives in Penang, has edited the older lines. The 19 new places, the areas and the flying moto still need that check.
+
+| Chinese name in the game | For | Source | Status |
+|---|---|---|---|
+| 峇六拜, 峇都丁宜, 浮罗山背, 亚依淡, 直落巴巷 | Bayan Lepas, Batu Ferringhi, Balik Pulau, Air Itam, Teluk Bahang | zh.wikipedia, [Teluk Bahang](https://www.penang-traveltips.com/teluk-bahang.htm) | sure |
+| 乔治市, 新关仔角 | George Town, Gurney Drive | zh.wikipedia | sure |
+| 皇后湾 | Queensbay | zh.wikipedia has 皇后湾广场 for the mall | sure for the mall, likely for the waterfront |
+| 蛇庙, 槟城国际机场, 槟城植物园, 槟城国家公园, 水上清真寺 | Snake Temple, airport, Botanic Gardens, National Park, Floating Mosque | zh.wikipedia | sure |
+| 三宝宫 | Sam Poh temple | [page](https://www.penang-traveltips.com/sam-poh-footprint-temple.htm), written 三寶宮 | sure |
+| 战争博物馆, 瑟福屋 | War Museum, Suffolk House | zh.wikipedia, article 槟城 | sure for the first; one source only for 瑟福屋 |
+| 卧佛寺, 缅佛寺 | Wat Chaiyamangalaram, Burmese temple | zh.wikipedia (槟城卧佛寺, 槟城缅寺), travel pages | sure |
+| 浮罗池滑巴刹 | Pulau Tikus Market | 浮罗池滑 in zh.wikipedia; 巴刹 added by us | likely |
+| 热带香料园, 蝴蝶公园 | Tropical Spice Garden, Entopia (new name 虫鸣大地) | zh.wikipedia, 西南县 and the Hop-On Hop-Off list | sure |
+| 稻田, 榴梿园 | paddy fields, durian orchard | ordinary words, not place names | likely |
+| (none) | Pantai Pasir Panjang | no Chinese name found | left empty |
+
+| Expression | Meaning | Whose | Status |
+|---|---|---|---|
+| Sempat lagi | still in time (Pak Cik at the Floating Mosque) | M | likely |
+| 飞车 | racing, speeding | shared Chinese | likely |
+| Jalan Sultan Azlan Shah, Jalan Stesen Bukit Bendera, Jalan Batu Ferringhi | real roads ([Snake Temple page](https://www.penang-traveltips.com/snake-temple.htm), docs/geography.md) | P | sure |
+| Jalan Balik Pulau | road name in addresses on the [Balik Pulau page](https://www.penang-traveltips.com/balik-pulau.htm) | P | sure |
+
+### Spelling the player uses (from the edited texts, use these)
+| Write | Meaning | Not |
+|---|---|---|
+| jiak, "Lu jiak ba buey?", Ho Jiak | eat, eaten yet?, tasty | ciak, "Lu ciak pa boey?" |
+| "Lu ki ta lok?" | where are you going? | khi |
+| Kam sia | thanks | Kam siah |
+| sui lah | nice | cin sui |
+| gao liao | arrived | reach liao |
+| bo lat | no energy | 没力 |
+| beh sai, beh tahan | cannot, cannot stand it | be tahan |
+| Zhun Zhun | just right | Ngam ngam (the player kept it in some lines) |

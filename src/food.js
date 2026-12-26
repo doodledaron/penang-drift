@@ -41,6 +41,11 @@ export const FOODS = {
   nyonyakuih: f('Nyonya kuih', '娘惹糕', 'calm', 35, 'Peel one layer first!'),
   serabai: f('Serabai', '', 'calm', 35, 'So soft!'),
   durianice: f('Durian ice cream', '榴莲冰淇淋', 'horn', 35, 'Wah, the smell!'),
+  icekacang: f('Ice kacang', '红豆冰', 'calm', 40, 'Brain freeze liao!'),
+  satay: f('Satay', '沙爹', 'turbo', 40, 'Ten sticks not enough!'),
+  roticanai: f('Roti canai', '印度煎饼', 'shield', 45, 'Kuah more, boss!'),
+  meerebus: f('Mee rebus', '', 'horn', 45, 'The kuah so thick!'),
+  nutmeg: f('Nutmeg juice', '豆蔻水', 'minds', 35, 'Wah, so fresh!'),
 };
 
 // Dishes that usually have pork or lard, or come from kitchens that use it. Muslim characters get another dish.
@@ -56,6 +61,13 @@ const VP = 'https://www.visitpenang.com/food/michelin-guide';
 const TRIP = 'https://mytrip.my/top-20-michelin-approved-street-food-spots-in-george-town-penang/';
 const CJ = 'https://cj.my/160685/nasi-kandar-enters-michelin-guide-penang-for-first-time';
 const ATLAS = 'https://laoujin.github.io/Atlas/research/2026-06-10-a-first-visit-guide-to-penang/eat-penang/views/catalog.html';
+const LAKSA10 = 'https://penangfoodie.com/top-10-best-laksa-in-penang-2024-guide';
+const NK10 = 'https://newswav.com/article/top-10-nasi-kandar-in-penang-2026-A2606_04m1cJ';
+const BEEGHAH = 'https://penangfoodie.com/bee-ghah-kopi-butter-teluk-kumbar-penang';
+const NANGUANG = 'https://johorkaki.blogspot.com/2019/05/kim-laksa-in-nan-guang-coffee-shop-in.html';
+const LILY = 'https://chiefeater.com/chiefeaters/pep-up-at-lily-penang-hill-ice-kacang';
+const LONGBEACH = 'https://wanderlog.com/place/details/1983504';
+const CE = (page) => 'https://chiefeater.com/chiefeaters/' + page + '/';
 const KIM = s('koaychap', 'Kimberley Street Duck Koay Chap', 'KOAY CHAP', '135 Lebuh Kimberley', TRAIL, 'Flat rice sheets, braised duck, dark duck soup.');
 
 export const STOPS = {
@@ -130,6 +142,37 @@ export const STOPS = {
     s('cendol', 'Air Itam Market Annex Food Court', 'CENDOL', 'Jalan Pasar, Air Itam', TRAIL, 'Eat after Kek Lok Si.'),
     s('duckrice', 'Air Itam Duck Rice', 'DUCK RICE', 'Air Itam Market, Jalan Pasar', TRIP, 'Braised duck beside the wet market.'),
     s('serabai', 'Serabai Istimewa', 'SERABAI', 'Astaka Taman Tun Sardon, Gelugor', 'https://cj.my/161312/penang-serabai-stall-from-1975-earns-a-michelin-bib-gourmand', 'Since 1975. By 10am often sold out.'),
+  ],
+  bayan: [
+    s('nasikandar', 'Nasi Kandar Beratur 786', 'NASI KANDAR', 'Jalan Sungai Tiram 8, Bayan Lepas', NK10, 'The Bayan Lepas branch. People come for the telur sotong.'),
+    s('kopi', 'Bee Ghah Kopitiam', 'KOPI BUTTER', '34 MK9, Jalan Teluk Kumbar', BEEGHAH, 'They put butter inside the kopi. About 80 years already.'),
+    s('nasikandar', 'Bee Ghah Kopitiam', 'NASI KANDAR', '34 MK9, Jalan Teluk Kumbar', BEEGHAH, 'Old nasi kandar stall inside an old kopitiam.'),
+    s('laksa', '新港大树下 Laksa', 'LAKSA', 'Jalan Dato Ismail Hashim', LAKSA10, 'The name means under the big tree. Closed on Monday.'),
+    s('meerebus', 'Restoran Mee Sidek', 'MEE REBUS', 'Jalan Gertak Sanggul, Teluk Kumbar', CE('restoran-mee-sidek-teluk-kumbar-2'), 'Opens 4pm. Got mee goreng sotong also.'),
+    s('wantanmee', 'Kedai Kopi Sin Kek Seng', 'WANTAN MEE', 'Lebuh Nipah, Sungai Nibong', CE('kedai-kopi-sin-kek-seng-wantan-mee'), 'Morning only. Finish by noon.'),
+  ],
+  balik: [
+    s('laksa', 'Kim Laksa', 'KIM LAKSA', 'Nan Guang Kopitiam, 67 Main Road', NANGUANG, 'About 80 years already. Got asam and Siam laksa.'),
+    s('nutmeg', 'Nan Guang Kopitiam', 'NUTMEG JUICE', '67 Main Road, Balik Pulau', NANGUANG, 'Balik Pulau grows nutmeg. Drink it with laksa.'),
+    s('laksa', 'Laksa Janggus Kak Timah', 'LAKSA JANGGUS', 'Kampung Perlis, Balik Pulau', LAKSA10, 'Janggus means cashew. Opens 3.30pm, not on Wednesday.'),
+    s('laksa', 'Laksa Ikan Sekoq', 'LAKSA IKAN SEKOQ', '26 Jalan Komplek Pasar Awam', LAKSA10, 'Very spicy one. Closed on Tuesday.'),
+    s('cendol', 'Best Cendol Balik Pulau', 'BEST CENDOL', 'Balik Pulau town car park', CE('best-cendol-balik-pulau-is-recommended'), 'Mobile stall. 2pm to 6.30pm. Got rojak also.'),
+    s('nasilemak', "Sukri's Cafe", 'NASI LEMAK', 'Jalan Sungai Rusa, Balik Pulau', CE('sukris-cafe-nasi-lemak'), 'Wrapped like a pyramid. Opens 3pm.'),
+  ],
+  hill: [
+    s('icekacang', 'Lily Penang Hill Ice Kacang', 'ICE KACANG', 'Bukit Bendera, up the hill', LILY, 'Aunty Lily started it in 1986.'),
+    s('cendol', 'Lily Penang Hill Ice Kacang', 'CENDOL', 'Bukit Bendera, up the hill', LILY, 'Cendol at the top of Penang Hill.'),
+    s('nasikandar', 'Nasi Kandar Sulaiman', 'NASI KANDAR', '739 Jalan Air Itam', NK10, 'One family, four generations. Over 60 years.'),
+    s('nasikandar', 'Nasi Kandar Kampung Melayu', 'NASI KANDAR', 'A-29 Jalan Kampung Melayu, Air Itam', NK10, 'Since 1970. Opens at 6.30am.'),
+    s('laksa', 'Farlim Shell Station Laksa Cafe', 'LAKSA', 'Medan Angsana 4, Air Itam', LAKSA10, 'They use kembong fish. Most stalls use sardine.'),
+    s('satay', '118 Cafe', 'SATAY', 'Jalan Stesen Bukit Bendera', 'https://penang-traveltips.com/118-cafe.htm', 'Hawker centre below Penang Hill. Last time called Asia Cafe.'),
+  ],
+  ferringhi: [
+    s('satay', 'Long Beach Food Court', 'SATAY', 'Jalan Batu Ferringhi', LONGBEACH, 'Night time only, from 6pm.'),
+    s('ohchien', 'Long Beach Food Court', 'OH CHIEN', 'Jalan Batu Ferringhi', LONGBEACH, 'Oyster omelette near the beach hotels.'),
+    s('cendol', 'Cendol Asli Pak Haji', 'CENDOL', 'Pantai Miami, Batu Ferringhi', 'https://adriancheah.com/lemaklicious/378-all-things-cendol-and-more', 'Cendol in a cup, beside Miami Beach.'),
+    s('roticanai', 'Restoran Khaleel', 'ROTI CANAI', 'Lorong Sungai Emas, Batu Ferringhi', 'https://penang-traveltips.com/restoran-khaleel.htm', 'Nasi kandar chain, with many shops in Penang.'),
+    s('ckt', 'Golden River', 'CHAR KOAY TEOW', 'Jalan Sungai Emas, Batu Ferringhi', CE('golden-river-char-koay-teow'), 'Can ask for duck egg. Closed on Monday.'),
   ],
 };
 // Every famous stop once, for the food guide.

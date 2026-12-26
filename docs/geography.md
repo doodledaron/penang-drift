@@ -16,8 +16,10 @@ Lettering is plain. No logos. Blade signs in Chinese are generic trade words we 
 | Persiaran Gurney (9) | Bali Hai at No. 90 ([Time Out](https://www.timeout.com/penang/restaurants-and-cafes/bali-hai)); current status of the restaurants unconfirmed | listed [G] |
 | Jalan Batu Ferringhi (9) | none | Boatman Restaurant, Roomies Suites listed [F]; the rest invented and generic |
 | Jalan Stesen Bukit Bendera (7) | none | 118 Cafe, Thong Thai Cafe listed [H]; the rest invented and generic |
+| Bayan Lepas road (15) | none | listed [Y], [K], [T]: names from the Jalan Sultan Azlan Shah, Bayan Lepas and Teluk Kumbar pages, put together on one game road |
+| Balik Pulau road (15) | none | listed [Q]: names from the Balik Pulau town and Jalan Balik Pulau pages |
 
-Hotel, condo and mall boards at Gurney Drive and Batu Ferringhi are invented.
+Hotel, condo and mall boards at Gurney Drive and Batu Ferringhi are invented. So are the hotels, flats and factories in Bayan Lepas (Kilang Cip & Wayar, Kilang Skru Kecil, Kilang Kipas), the wooden houses, farms and fruit stalls in Balik Pulau, and all their boards.
 Left out: Tai Buan and Kong Thai Lai (closures reported).
 
 ## Food stops (src/stops.js)
@@ -32,6 +34,10 @@ Dish, place and source come from src/food.js. The shopfront is a typical stall, 
 [I]: https://www.penang-traveltips.com/air-itam.htm
 [F]: https://www.penang-traveltips.com/batu-ferringhi.htm
 [H]: https://www.penang-traveltips.com/jalan-stesen-bukit-bendera.htm
+[Y]: https://penang-traveltips.com/jalan-sultan-azlan-shah.htm
+[K]: https://penang-traveltips.com/jalan-bayan-lepas.htm
+[T]: https://penang-traveltips.com/teluk-kumbar.htm
+[Q]: https://penang-traveltips.com/balik-pulau.htm , https://penang-traveltips.com/jalan-balik-pulau.htm
 
 **Invented**: all other hawker carts and their lightboxes (dish names only), notices on walls, side-street scenes, stage shows.
 
@@ -43,6 +49,9 @@ Dish, place and source come from src/food.js. The shopfront is a typical stall, 
 | Street names in Malay with English and Chinese | multilingual signs confirmed | [List of streets](https://en.wikipedia.org/wiki/List_of_streets_in_George_Town,_Penang). Green plate colour not confirmed |
 | Sehala, Kurangkan Laju, Lorong Bas, Perlahan, black and white kerbs, signal heads | not confirmed | drawn from general knowledge |
 | Signal itu percuma, Selipar di hadapan, Uncle melintas, Hon sekali = hai, Kopi O 200 m | invented jokes | never on a mosque or temple sign |
+| Roads in Bayan Lepas and Balik Pulau: Jalan Sultan Azlan Shah, Jalan Aziz Ibrahim, Jalan Tun Dr Awang, Jalan Mahsuri, Jalan Kampung Jawa, Jalan Batu Maung, Jalan Balik Pulau, Jalan Tun Sardon, Jalan Sungai Pinang, Jalan Pulau Betong, Jalan Genting | real roads | [Federal Route 6](https://en.wikipedia.org/wiki/Malaysia_Federal_Route_6), [Bayan Lepas](https://en.wikipedia.org/wiki/Bayan_Lepas), [Balik Pulau](https://en.wikipedia.org/wiki/Balik_Pulau), [Jalan Sungai Pinang](https://penang-traveltips.com/jalan-sungai-pinang_balik-pulau.htm). Which junction comes first is ours. Postcodes: 11900 and 11000 are the town's, used for every side street without checking each (one page gives 11020 for Jalan Tun Sardon) |
+| Gantries in the new areas | directions are ours | they change with where the trip is going |
+| Durian jatuh, Ayam melintas, Jangan bagi monyet makan | invented jokes | same rule as above |
 
 ## Morning, noon, evening, night (src/daylight.js)
 Lebuh Chulia's night hawkers set up only in the evening and at night, the Batu Ferringhi night market too, and Air Itam's market tables are gone at night. Which shutters are down, half open or up is a guess by type of shop, not real hours.
@@ -62,8 +71,11 @@ On the bridge the island lies roughly west, so the evening sun is ahead and the 
 - The bridge has one carriageway and no median. Toll booths stand at the sides only.
 - The yellow car ferry is retired; it stays for nostalgia. Harbour cranes are on the right.
 - Durian lorry, ko-tai and Chingay appear all year. Every street has three lanes one way.
-- Destinations placed on a nearby or stand-in street: Peranakan Mansion (Church St), Khoo Kongsi (Cannon Square), Cheong Fatt Tze Mansion (Leith St), Batu Ferringhi (the north coast, far past Gurney Drive).
+- Destinations placed on a nearby or stand-in street: Peranakan Mansion (Church St), Khoo Kongsi (Cannon Square), Cheong Fatt Tze Mansion (Leith St).
 
-- When the trip ends at Batu Ferringhi, the Gurney leg becomes Jalan Batu Ferringhi. When it ends at Penang Hill, the Air Itam leg becomes Jalan Stesen Bukit Bendera (formerly Hill Railway Road).
+- Batu Ferringhi, Penang Hill road, Bayan Lepas and Balik Pulau are now roads of their own. A trip can start on any of them, and only the first one starts on the bridge.
+- One game road stands for a whole area: Bayan Lepas runs from Queensbay to Batu Maung, Balik Pulau from the town to Pasir Panjang.
+- Near the goal the sea can come or go to suit the place: Queensbay, Batu Maung and Pasir Panjang get water on the left, and inland places such as the Thai and Burmese temples lose it behind a small headland that is not there in real life.
+- Bayan Lepas and Balik Pulau have three lanes one way like every other street. The real Balik Pulau roads are narrow.
 - Gurney Drive is shown with open sea on the left. The real shore there is being reclaimed as Gurney Bay, and the hawker centre is due to move there in 2027 ([FMT](https://www.freemalaysiatoday.com/category/nation/2026/05/14/famous-gurney-drive-food-court-to-move-to-gurney-bay)).
 - The other ten landmarks are in src/places2.js.

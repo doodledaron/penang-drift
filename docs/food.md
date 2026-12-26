@@ -122,6 +122,46 @@ This table is what the game uses, and replaces the stop table above where they d
 
 Koay chap: the user wrote "kuey chap". The game uses the Penang spelling, like koay teow. Lebuh Kimberley stall: food trail blog of 15 March 2026. We found no Michelin award for it.
 
+## New roads (26 December 2026)
+
+Bayan Lepas, Balik Pulau, Penang Hill road and Batu Ferringhi. Same rules as the table above: the street is the real one, the spot on the game road is not.
+
+| Road in the game | Dish | Place | Street | What the card says | Source |
+|---|---|---|---|---|---|
+| bayan | Nasi kandar | Nasi Kandar Beratur 786 | Jalan Sungai Tiram 8, Bayan Lepas | The Bayan Lepas branch. People come for the telur sotong. | https://newswav.com/article/top-10-nasi-kandar-in-penang-2026-A2606_04m1cJ |
+| bayan | Kopi-o kau | Bee Ghah Kopitiam | 34 MK9, Jalan Teluk Kumbar | They put butter inside the kopi. About 80 years already. | https://penangfoodie.com/bee-ghah-kopi-butter-teluk-kumbar-penang |
+| bayan | Nasi kandar | Bee Ghah Kopitiam | 34 MK9, Jalan Teluk Kumbar | Old nasi kandar stall inside an old kopitiam. | https://penangfoodie.com/bee-ghah-kopi-butter-teluk-kumbar-penang |
+| bayan | Asam laksa | 新港大树下 Laksa | Jalan Dato Ismail Hashim | The name means under the big tree. Closed on Monday. | https://penangfoodie.com/top-10-best-laksa-in-penang-2024-guide |
+| bayan | Mee rebus | Restoran Mee Sidek | Jalan Gertak Sanggul, Teluk Kumbar | Opens 4pm. Got mee goreng sotong also. | https://chiefeater.com/chiefeaters/restoran-mee-sidek-teluk-kumbar-2/ |
+| bayan | Wantan mee | Kedai Kopi Sin Kek Seng | Lebuh Nipah, Sungai Nibong | Morning only. Finish by noon. | https://chiefeater.com/chiefeaters/kedai-kopi-sin-kek-seng-wantan-mee/ |
+| balik | Asam laksa | Kim Laksa | Nan Guang Kopitiam, 67 Main Road | About 80 years already. Got asam and Siam laksa. | https://johorkaki.blogspot.com/2019/05/kim-laksa-in-nan-guang-coffee-shop-in.html |
+| balik | Nutmeg juice | Nan Guang Kopitiam | 67 Main Road, Balik Pulau | Balik Pulau grows nutmeg. Drink it with laksa. | https://johorkaki.blogspot.com/2019/05/kim-laksa-in-nan-guang-coffee-shop-in.html |
+| balik | Asam laksa | Laksa Janggus Kak Timah | Kampung Perlis, Balik Pulau | Janggus means cashew. Opens 3.30pm, not on Wednesday. | https://penangfoodie.com/top-10-best-laksa-in-penang-2024-guide |
+| balik | Asam laksa | Laksa Ikan Sekoq | 26 Jalan Komplek Pasar Awam | Very spicy one. Closed on Tuesday. | https://penangfoodie.com/top-10-best-laksa-in-penang-2024-guide |
+| balik | Cendol | Best Cendol Balik Pulau | Balik Pulau town car park | Mobile stall. 2pm to 6.30pm. Got rojak also. | https://chiefeater.com/chiefeaters/best-cendol-balik-pulau-is-recommended/ |
+| balik | Nasi lemak | Sukri's Cafe | Jalan Sungai Rusa, Balik Pulau | Wrapped like a pyramid. Opens 3pm. | https://chiefeater.com/chiefeaters/sukris-cafe-nasi-lemak/ |
+| hill | Ice kacang | Lily Penang Hill Ice Kacang | Bukit Bendera, up the hill | Aunty Lily started it in 1986. | https://chiefeater.com/chiefeaters/pep-up-at-lily-penang-hill-ice-kacang |
+| hill | Cendol | Lily Penang Hill Ice Kacang | Bukit Bendera, up the hill | Cendol at the top of Penang Hill. | https://chiefeater.com/chiefeaters/pep-up-at-lily-penang-hill-ice-kacang |
+| hill | Nasi kandar | Nasi Kandar Sulaiman | 739 Jalan Air Itam | One family, four generations. Over 60 years. | https://newswav.com/article/top-10-nasi-kandar-in-penang-2026-A2606_04m1cJ |
+| hill | Nasi kandar | Nasi Kandar Kampung Melayu | A-29 Jalan Kampung Melayu, Air Itam | Since 1970. Opens at 6.30am. | https://newswav.com/article/top-10-nasi-kandar-in-penang-2026-A2606_04m1cJ |
+| hill | Asam laksa | Farlim Shell Station Laksa Cafe | Medan Angsana 4, Air Itam | They use kembong fish. Most stalls use sardine. | https://penangfoodie.com/top-10-best-laksa-in-penang-2024-guide |
+| hill | Satay | 118 Cafe | Jalan Stesen Bukit Bendera | Hawker centre below Penang Hill. Last time called Asia Cafe. | https://penang-traveltips.com/118-cafe.htm |
+| ferringhi | Satay | Long Beach Food Court | Jalan Batu Ferringhi | Night time only, from 6pm. | https://wanderlog.com/place/details/1983504 |
+| ferringhi | Oh chien | Long Beach Food Court | Jalan Batu Ferringhi | Oyster omelette near the beach hotels. | https://wanderlog.com/place/details/1983504 |
+| ferringhi | Cendol | Cendol Asli Pak Haji | Pantai Miami, Batu Ferringhi | Cendol in a cup, beside Miami Beach. | https://adriancheah.com/lemaklicious/378-all-things-cendol-and-more |
+| ferringhi | Roti canai | Restoran Khaleel | Lorong Sungai Emas, Batu Ferringhi | Nasi kandar chain, with many shops in Penang. | https://penang-traveltips.com/restoran-khaleel.htm |
+| ferringhi | Char koay teow | Golden River | Jalan Sungai Emas, Batu Ferringhi | Can ask for duck egg. Closed on Monday. | https://chiefeater.com/chiefeaters/golden-river-char-koay-teow/ |
+
+New dishes: ice kacang, satay, roti canai, mee rebus, nutmeg juice. Mee rebus has no Chinese name in the game because none was found.
+
+Not sure about these, check before you rely on them:
+- **118 Cafe**: the page naming it is undated. Nothing recent found that shows it is open.
+- **Lily Penang Hill Ice Kacang**: she worked from a temporary site during the 2025 rebuild on the hill, so the card only says "up the hill".
+- **Cendol Asli Pak Haji** (May 2021) and **Restoran Khaleel** (undated): no newer proof found.
+- **Kim Laksa / Nan Guang Kopitiam**: newest proof is 2024.
+- **Farlim Shell Station Laksa Cafe**: called pork-free in one list, but some reviews mention pork there. The game goes by the dish, not the shop.
+- **Bee Ghah Kopitiam**: opening hours differ between pages, so the card gives none.
+
 ## Michelin Guide 2027, Penang: all 79
 
 Names and awards: the 2027 list printed by AsiaOne (https://www.asiaone.com/lifestyle/michelin-guide-kuala-lumpur-penang-2027-winners) and SAYS (https://says.com/my/lifestyle/eats/michelin-guide-kuala-lumpur-penang-2027), counts 2 + 34 + 43. Streets: Visit Penang, George Town City, mytrip.my and web search results. Michelin pages were not bulk-read (their rules forbid it), no review text is copied, and no Michelin logo is used.

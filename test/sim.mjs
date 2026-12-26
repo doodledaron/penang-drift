@@ -1,12 +1,12 @@
 // Fairness and difficulty checks. Bots only know what a player could see, and react late on purpose.
-// `node test/sim.mjs` runs every part at once in separate processes; `node test/sim.mjs only MT` runs just those parts; `node test/sim.mjs B 300 16` runs one job.
-import { NOPORK } from '../src/food.js';
+// `node test/sim.mjs` runs every part at once in separate processes; `node test/sim.mjs only MT` runs just those parts (JOBS=2 for two at a time); `node test/sim.mjs B 300 16` runs one job.
+import { NOPORK, PLACES } from '../src/food.js';
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Sim, HABITS, LX, ENERGY, COIN } from '../src/sim.js';
 import { BASE, CARS, carOf } from '../src/cars.js';
-import { DESTS, HARD, levelAt, makeTrip, setTrip, stageAt } from '../src/levels.js';
+import { AREAS, DESTS, HARD, PLATE, levelAt, makeTrip, setTrip, stageAt } from '../src/levels.js';
 const DT = 1 / 60;
 const med = (a, q = 0.5) => a.slice().sort((x, y) => x - y)[Math.floor(a.length * q)];
 const rng = (n) => () => { n = (n * 1103515245 + 12345) & 0x7fffffff; return (n >> 8) / 0x7fffff; };
@@ -15,8 +15,9 @@ const rng = (n) => () => { n = (n * 1103515245 + 12345) & 0x7fffffff; return (n 
 //      human: looks at one pattern at a time (the next one once level with this one), varying reaction, sometimes misreads and has to correct (difficulty meter)
 //      eat: true, false, or (stall, index) => boolean. coins: null, 'safe' (every coin on the safe way), 'brave' (risky ones too), 'human' (some of them, when it looks safe)
 //      trust / naive / idle: believes blinkers / only looks at lanes / does nothing
+const TOP = DESTS.length;
 const trip = (level, seed) => makeTrip({ dest: DESTS[level - 1].id, seed, ease: +process.env.EASE || 0, avoid: process.env.AVOID ? process.env.AVOID.split(',') : [] }); // seed picks the detours
-function play({ opt = {}, level = 16, seed, delay = 0.3, secs = 400, mode = 'read', slip = 0.12, eat = true, coins = mode === 'human' ? 'human' : null, energy, boost, watch, onEvent, paced }) {
+function play({ opt = {}, level = TOP, seed, delay = 0.3, secs = 400, mode = 'read', slip = 0.12, eat = true, coins = mode === 'human' ? 'human' : null, energy, boost, watch, onEvent, paced }) {
   const s = new Sim({ trip: opt.trip || trip(level, seed), seed, ...opt }); const pinState = () => { if (energy) s.energy = energy; if (boost) s.boosts[boost] = boost === 'shield' ? 1 : 2; }; pinState();
   const rnd = rng(seed * 7919 + 13), taste = rng(seed * 104729 + 7), likes = new Map();
   // coins: go for one if its lane is open, or if there is time to get out again before whoever is in it
@@ -49,7 +50,7 @@ function play({ opt = {}, level = 16, seed, delay = 0.3, secs = 400, mode = 'rea
       if (!p.revealed) return null;
       if (look.t === null) { look.t = s.time + delay * (0.8 - 0.6 * Math.log(1 - rnd() * 0.999)); look.wrong = rnd() < slip * (s.boosts.minds > 0 ? 0.3 : 1) ? Math.floor(rnd() * 3) : null; look.fix = look.t + delay * 2; }
       if (s.time < look.t) return null;
-      if (s.boosts.horn > 0 && p.type !== 'cross' && !p.safe.includes(s.lane)) { s.horn(); return null; }
+      if (s.boosts.horn > 0 && !['cross', 'fly'].includes(p.type) && !p.safe.includes(s.lane)) { s.horn(); return null; }
       if (p.type === 'cross' && seed % 2 && !look.b) { look.b = true; s.brake(); } // half of the players brake first
       safe = look.wrong !== null && s.time < look.fix ? [look.wrong] : p.safe;
     } else if (p.revealed && mode === 'read') {
@@ -66,7 +67,7 @@ function play({ opt = {}, level = 16, seed, delay = 0.3, secs = 400, mode = 'rea
     if (p.type === 'hog' && mode === 'read' && !p.revealed) { if (mem[0].T < 2.2) s.horn(); return null; }
     return safe; };
     const safe = decide(), c = coinAhead();
-    if (c && (Tp > 4 || (safe?.includes(c.lane) && (Math.abs(c.lane - s.lane) < 2 || safe.includes(1) || Tp > margin)) || Tp - (c.S - s.S) / s.v > margin + 0.15 * (Math.abs(c.lane - s.lane) - 1))) {
+    if (c && (Tp > 4 || (safe?.includes(c.lane) && (Math.abs(c.lane - s.lane) < 2 || safe.includes(1) || Tp > margin * (s.boosts.turbo > 0 ? 1.6 : 1))) || Tp - (c.S - s.S) / s.v > margin + 0.15 * (Math.abs(c.lane - s.lane) - 1))) {
       const dir = Math.sign(c.lane - s.lane); if (dir && s.time >= nextAct && !beside(s.lane + dir)) { s.move(dir); nextAct = s.time + 0.12 + (mode === 'human' ? delay * 0.2 : 0); }
       continue;
     }
@@ -84,29 +85,30 @@ let bad = 0;
 const said = new Set();
 const need = (ok, msg) => { if (!ok) { bad++; if (!said.has(msg)) console.log('  FAIL', msg); said.add(msg); } };
 const pct = (n, of) => `${Math.round((100 * n) / of)}%`;
-const LV = DESTS.map((d) => d.level), AT = [4, 8, 12, 16];
-const PLAYERS = [['slow', 700, 0.2], ['casual', 600, 0.17], ['average', 500, 0.15], ['good', 350, 0.1], ['sharp', 250, 0.05], ['improving', 0, 0]]; // improving: 700 ms on level 1 to 350 ms on level 16
-const who = (i, l) => { const [, ms, slip] = PLAYERS[i], k = (l - 1) / 15; return ms ? [ms, slip] : [700 - 350 * k, 0.2 - 0.1 * k]; }; // reaction ms, misread rate
+const LV = DESTS.map((d) => d.level), AT = [4, 13, 24, TOP];
+const PLAYERS = [['slow', 700, 0.2], ['casual', 600, 0.17], ['average', 500, 0.15], ['good', 350, 0.1], ['sharp', 250, 0.05], ['improving', 0, 0]]; // improving: 700 ms on level 1 to 350 ms on the last
+const goal = (l) => 91 - (56 * (l - 1)) / (TOP - 1); // % of trips the average player should arrive: 91 on level 1, 35 on the last
+const who = (i, l) => { const [, ms, slip] = PLAYERS[i], k = (l - 1) / (TOP - 1); return ms ? [ms, slip] : [700 - 350 * k, 0.2 - 0.1 * k]; }; // reaction ms, misread rate
 if (!part || part === 'only') {
   let jobs = [];
   for (let i = 0; i < 9; i++) jobs.push(['A', i]);
   for (const l of LV) jobs.push(['B', 300, l]);
-  for (const l of LV.slice(0, 12)) jobs.push(['B', 400, l]);
-  for (const l of [6, 11, 16]) jobs.push(['K', l]);
-  jobs.push(['G'], ['U'], ['O']);
-  const NL = [1, 2, 4, 8, 12, 16]; for (const l of NL) for (const i of [2, 3]) jobs.push(['N', i, l]);
-  for (const m of ['idle', 'trust']) for (const l of m === 'idle' ? [1, 2, 3, 8, 16] : [1, 8, 16]) jobs.push(['C', m, l]);
+  for (const l of LV.slice(0, 26)) jobs.push(['B', 400, l]);
+  for (const l of [13, 24, TOP]) jobs.push(['K', l]);
+  jobs.push(['G'], ['U'], ['O'], ['Y'], ['Z']);
+  const NL = [1, 2, 6, 13, 24, TOP]; for (const l of NL) for (const i of [2, 3]) jobs.push(['N', i, l]);
+  for (const m of ['idle', 'trust']) for (const l of m === 'idle' ? [1, 2, 3, 17, TOP] : [1, 17, TOP]) jobs.push(['C', m, l]);
   PLAYERS.forEach((_, i) => { for (const l of LV) jobs.push(['P', i, l]); });
   jobs.push(['X'], ['R'], ['F', 'fps'], ['F', 'mess'], ['F', 'ease'], ['F', 'boost'], ['F', 'avoid']); jobs.push(['I'], ['T'], ['M'], ['E'], ['L'], ['H'], ['Q'], ['W']);
-  const DRIVE = ['player', 'mpv', 'defender', 'racer'], DL = [8, 12, 16]; for (const c of DRIVE) for (const l of DL) jobs.push(['D', c, l]);
+  const DRIVE = ['player', 'mpv', 'defender', 'racer'], DL = [17, 26, TOP]; for (const c of DRIVE) for (const l of DL) jobs.push(['D', c, l]);
   if (part === 'only') jobs = jobs.filter((j) => a1.includes(j[0]));
   const out = []; let k = 0;
   const lane = async () => { while (k < jobs.length) { const i = k++; await new Promise((done) => {
     const c = spawn(process.execPath, [fileURLToPath(import.meta.url), ...jobs[i].map(String)]); let t = '';
     c.stdout.on('data', (d) => (t += d)); c.stderr.on('data', (d) => (t += d));
     c.on('close', (code) => { out[i] = t.trimEnd(); if (code) bad++; done(); }); }); } };
-  await Promise.all(Array.from({ length: Math.max(1, availableParallelism() - 2) }, lane));
-  console.log('A each habit alone (level 4/8/12/16). B whole trips, perfect reader with late reactions. C arrival by belief. I what each level teaches.\nT pacing. M motorbikes. E events, edge cases. L 30 min in one leg. P arrival rate per level, human-like. K low energy and each booster, perfect reader. G food stops. N never eats. U the five fakes. H hunger. Q coins. W what each car does. D arrival by car.');
+  await Promise.all(Array.from({ length: +process.env.JOBS || Math.max(1, availableParallelism() - 2) }, lane));
+  console.log('A each habit alone (level 4/13/24/35). B whole trips, perfect reader with late reactions. C arrival by belief. I what each level teaches.\nT pacing. M motorbikes. E events, edge cases. L 30 min in one leg. P arrival rate per level, human-like. K low energy and each booster, perfect reader. G food stops. N never eats. U the five fakes. H hunger. Q coins. W what each car does. Y the flying motor. Z the two-lane driver. D arrival by car.');
   const get = (k) => out.filter((_, i) => jobs[i][0] === k);
   console.log(out.filter((_, i) => !'PND'.includes(jobs[i][0])).join('\n'));
   const pr = get('P').map((x) => x.split(' ').map(Number)), p = pr.map((x) => x[0]), nn = get('N').map((x) => +x.split(' ')[0]), dd = get('D').map((x) => x.split(' ').map(Number));
@@ -114,11 +116,11 @@ if (!part || part === 'only') {
   if (dd.length) { DRIVE.forEach((c, i) => console.log('D', c.padEnd(9), DL.map((l, k) => `level ${l} ${Math.round(dd[i * 3 + k][0] * 100)}% ${dd[i * 3 + k][1]} coins`).join(', '))); DL.forEach((l, k) => [1, 2, 3].forEach((i) => need(dd[i * 3 + k][0] > dd[k][0] + 0.05, `level ${l}: ${DRIVE[i]} doesn't help`))); }
   if (p.length) {
     console.log('P level  ' + PLAYERS.map(([n, ms]) => `${n} ${ms || '700-350'}ms`.padEnd(15)).join(''));
-    const at = (i, l) => p[i * 16 + l - 1];
+    const at = (i, l) => p[i * TOP + l - 1];
     for (const l of LV) console.log('P', String(l).padStart(2), DESTS[l - 1].id.padEnd(12), ...PLAYERS.map((_, i) => `${Math.round(at(i, l) * 100)}%`.padEnd(14)));
-    console.log('P coins, average player, by level. Arriving: ' + LV.map((l) => Math.round(pr[32 + l - 1][1])).join(' ') + '. Not arriving: ' + LV.map((l) => Math.round(pr[32 + l - 1][2])).join(' '));
-    for (const l of [1, 2, 3]) need(at(0, l) >= 0.5, 'levels 1-3: slow should arrive every second try'); [87, 91, 96, 98, 92, 84, 79, 73, 72, 69, 58, 54, 54, 46, 39, 34].forEach((t, i) => need(Math.abs(at(2, i + 1) * 100 - t) <= 8, `level ${i + 1}: average should arrive about ${t}%`)); // measured on 500 trips a level
-    need(at(0, 7) >= 0.12, 'level 7: slow should get there in several tries'); need(at(3, 16) >= 0.6, 'level 16: a good human should be able to win');
+    console.log('P coins, average player, by level. Arriving: ' + LV.map((l) => Math.round(pr[2 * TOP + l - 1][1])).join(' ') + '. Not arriving: ' + LV.map((l) => Math.round(pr[2 * TOP + l - 1][2])).join(' '));
+    for (const l of [1, 2, 3]) need(at(0, l) >= 0.5, 'levels 1-3: slow should arrive every second try'); LV.forEach((l) => need(Math.abs(at(2, l) * 100 - goal(l)) <= 8, `level ${l}: average should arrive about ${Math.round(goal(l))}%`)); // one straight line for the 35 levels
+    need(at(0, 13) >= 0.12, 'level 13: slow should get there in several tries'); need(at(3, TOP) >= 0.6, 'last level: a good human should be able to win');
     PLAYERS.forEach(([n], i) => LV.slice(1).forEach((l) => { need(at(i, l) <= at(i, l - 1) + (n === 'average' ? 0.12 : 0.35), `${n}: level ${l} easier than ${l - 1}`); need(at(i, l) >= at(i, l - 1) - (n === 'average' ? 0.15 : 0.4), `${n}: spike at level ${l}`); }));
   }
   console.log(bad ? `FAILED: ${bad} part(s)` : 'ALL PASS');
@@ -140,7 +142,7 @@ if (!part || part === 'only') {
   if (a1 === 'idle') need(w <= (+a2 === 1 ? 2 : 0), `never steering arrives at level ${a2}`);
   console.log(`C ${a1.padEnd(5)} level ${a2}: arrives ${Math.round(w / 0.6)}%, gets ${Math.round(med(t) * 100)}% of the way`);
 } else if (part === 'P' || part === 'N') {
-  const [ms, slip] = who(+a1, +a2), n = +process.env.SEEDS || (part === 'N' ? 80 : { 2: 250, 4: 30, 5: 120 }[a1] || 60); if (process.env.HARD) HARD[a2 - 1] = +process.env.HARD; let won = 0; const why = {}, end = {}, paid = {}, purse = [[], []], road = [], ability = carOf(a3 || 'player').ability;
+  const [ms, slip] = who(+a1, +a2), n = +process.env.SEEDS || (part === 'N' ? 80 : { 2: 250, 4: 30, 5: 120 }[a1] || 60); if (process.env.HARD) HARD[a2 - 1] = +process.env.HARD; if (process.env.PLATE) PLATE[a2 - 1] = +process.env.PLATE; let won = 0; const why = {}, end = {}, paid = {}, purse = [[], []], road = [], ability = carOf(a3 || 'player').ability;
   for (let seed = 1; seed <= n; seed++) { const r = play({ seed, level: +a2, mode: 'human', delay: ms / 1000, slip, coins: process.env.NOCOINS ? null : 'human', opt: { ability }, eat: part === 'P', onEvent: (e) => { if (e.type === 'hit') why[e.habit] = (why[e.habit] || 0) + 1; if (e.type === 'bonus') paid[e.why] = (paid[e.why] || 0) + e.coins / n; } }); if (r.won) won++; purse[r.won ? 0 : 1].push(r.s.coins); if (r.won) road.push(r.s.picked); const k = r.won ? 'won' : r.over?.cause; end[k] = (end[k] || 0) + 1; }
   const avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
   if (process.env.V) console.error(JSON.stringify(why), JSON.stringify(end), JSON.stringify(paid, (k, v) => (typeof v === 'number' ? +v.toFixed(1) : v)));
@@ -155,7 +157,7 @@ if (!part || part === 'only') {
   console.log(`K level ${a1} untouched:`, row.join(', '));
 } else if (part === 'U') { // fakes: quiet until you are close, never over the line, all five really different, and holding your lane is always right
   const kinds = {}, order = []; let real = 9, hold = 0, all = 0;
-  for (const level of [2, 8, 16]) for (let seed = 1; seed <= 30; seed++) {
+  for (const level of [2, 17, TOP]) for (let seed = 1; seed <= 30; seed++) {
     const seen = new Set(), done = new Map(); const r = play({ seed, level, energy: 100, opt: { only: 'fake', pin: 1 }, secs: 60, watch: (s) => { for (const n of s.npcs) if (n.role === 'fake') {
       const lane = (n.t - n.L) * (n.x - (n.L - 1) * 3.2), k = (kinds[n.act] ??= { n: 0, start: [], metres: [], peak: 0, back: 0, nose: 0, brake: 0, blink: 0 });
       if (!seen.has(n.id)) { seen.add(n.id); k.n++; order.push(n.act); }
@@ -169,7 +171,7 @@ if (!part || part === 'only') {
   let twice = 0; order.forEach((a, i) => { if (i && a === order[i - 1]) twice++; }); console.log(`U drove through untouched ${hold}/${all}`);
   need(Object.keys(kinds).length === 5 && Object.values(kinds).every((k) => k.n > 20), 'not five fakes'); need(Object.values(kinds).every((k) => k.peak <= 0.121), 'a fake crosses the line'); need(hold === all, 'a fake cost a perfect reader something');
 } else if (part === 'H') { // hunger: how far a tank goes, and what eating is worth
-  const n = 60, row = []; let off = 0, offSecs = [], first = 99, warn = 0;
+  const n = 25, row = []; let off = 0, offSecs = [], first = 99, warn = 0;
   for (const level of LV) {
     const dry = [], left = [], one = [0, 0];
     for (let seed = 1; seed <= n; seed++) {
@@ -192,8 +194,8 @@ if (!part || part === 'only') {
   console.log(`H dryAt() is off by ${off.toFixed(1)} m at most, tank() by ${med(offSecs).toFixed(1)} s (usual), ${Math.max(...offSecs).toFixed(1)} s (worst). Energy left at the first stall after one crash: ${first.toFixed(0)} or more`);
   need(off < 1.5 && Math.max(...offSecs) < 2.5, 'dryAt or tank wrong'); need(!warn, 'still hungry after eating everything');
 } else if (part === 'Q') { // coins on the road
-  const tale = { nosig: [0, 0], fake: [0, 0] }; let safe = 0, gotSafe = 0, risky = 0, gotRisky = 0, dirty = 0, inside = 0, near = 0, most = 0, stall = 0, stalls = 0, late = 0, tight = 9; const why = {}, per = [], sig = (s) => s.items.map((c) => [c.id, c.S.toFixed(3), c.lane, c.kind].join()).join();
-  for (const level of LV) { let laid = 0; const N = 14;
+  const tale = { nosig: [0, 0], fake: [0, 0] }, trail = { nosig: [0, 0], fake: [0, 0] }; let safe = 0, gotSafe = 0, risky = 0, gotRisky = 0, dirty = 0, inside = 0, near = 0, most = 0, stall = 0, stalls = 0, late = 0, tight = 9; const why = {}, per = [], sig = (s) => s.items.map((c) => [c.id, c.S.toFixed(3), c.lane, c.kind].join()).join();
+  for (const level of LV) { let laid = 0; const N = 7;
     for (let seed = 1; seed <= N; seed++) for (const coins of ['safe', 'brave']) {
       const all = new Map(), lead = new Map(); let taken = 0, value = 0, last = 0, rushed = 0; let was = 0;
       const r = play({ seed, level, coins, onEvent: (e, s) => { if (e.type === 'coin') { taken++; value += e.value; need(e.value === COIN[e.item.kind] * (was > 0 ? 2 : 1), 'coin value'); need(e.row === ++last, 'coin row'); } if (e.type === 'rush' && e.on) { rushed++; need(s.rush === COIN.rush, 'rush length'); } if (e.type === 'bonus') value += e.coins; },
@@ -206,12 +208,14 @@ if (!part || part === 'only') {
     } per.push(Math.round(laid / N)); }
   console.log(`Q coins per trip by level: ${per.join(' ')}. Most at once ${most}\nQ perfect reader takes ${pct(gotSafe, safe)} of the safe ones and, when brave, ${pct(gotRisky, risky)} of the ${risky} risky ones; trips with a scratch ${dirty}. Inside somebody when you get there: ${inside} ${JSON.stringify(why)}. Trail into the stall ${stall}/${stalls}`);
   need(gotSafe / safe >= 0.85, 'safe coins out of reach'); need(gotRisky / risky >= 0.7, 'risky coins out of reach'); need(!dirty, 'going for coins costs a perfect reader a scratch'); need(!inside, 'a coin inside a vehicle or a person'); need(!late, 'coins in the last 45 m'); need(stall === stalls, 'no trail into a stall');
-  const [real, fake] = [tale.nosig, tale.fake].map(([n, k]) => k / n); console.log(`Q coins in the lane of someone about to cut in ${pct(real, 1)}, of someone faking it ${pct(fake, 1)} (${tale.nosig[0]} and ${tale.fake[0]} coins)`); need(Math.abs(real - fake) < 0.12, 'coins give a fake away');
+  // counted by trail, not by coin (coins of one trail share a lane), on many more trips: a few hundred coins are too few to tell 35% from 45%
+  for (let seed = 1; seed <= 1400; seed++) { const s = new Sim({ trip: trip(1 + (seed % TOP), seed), seed }), r = rng(seed), met = new Set(); while (s.time < 100 && !s.over && !s.won) { s.invul = 1; s.energy = 100; if (r() < 0.01) s.move(r() < 0.5 ? -1 : 1); s.step(DT); s.events.length = 0; for (const c of s.items) { if (!c.p || met.has(c.p)) continue; const q = trail[s.pat(c.p)?.type], n = q && s.npcs.find((v) => v.p === c.p && (v.role === 'cut' || v.role === 'fake')); if (n) { met.add(c.p); q[0]++; if (n.L === c.lane) q[1]++; } } } }
+  const [real, fake] = [trail.nosig, trail.fake].map(([n, k]) => k / n); console.log(`Q coins in the lane of someone about to cut in ${pct(real, 1)}, of someone faking it ${pct(fake, 1)} (${trail.nosig[0]} and ${trail.fake[0]} trails)`); need(trail.fake[0] > 150, 'too few coins near fakes to tell'); need(Math.abs(real - fake) < 0.12, 'coins give a fake away');
   // same seed, same coins; and the traffic never knows about them
   const film = (seed, level, o = {}) => { const s = new Sim({ trip: trip(level, seed), seed }); if (o.none) { s.lay = s.stallTrail = s.homeRun = () => {}; } const r = rng(seed); let h = 0, c = '', k = 0; while (s.time < 150 && !s.over && !s.won) { s.energy = 90; if (r() < 0.02) s.move(r() < 0.5 ? -1 : 1); if (r() < 0.004) s.brake(); s.step(DT); s.events.length = 0; for (const n of s.npcs) h = (h * 31 + Math.round((n.x * 7 + n.d) * 100) + n.id) % 1e9; if (++k % 60 === 0) c += sig(s); } return [h, c]; };
-  for (const level of [1, 6, 11, 16]) for (let seed = 1; seed <= 8; seed++) { const a = film(seed, level), b = film(seed, level), c = film(seed, level, { none: true }); need(a[1] === b[1] && a[0] === b[0], 'same seed, other coins'); need(a[0] === c[0], 'coins change the traffic'); }
+  for (const level of [1, 11, 22, TOP]) for (let seed = 1; seed <= 8; seed++) { const a = film(seed, level), b = film(seed, level), c = film(seed, level, { none: true }); need(a[1] === b[1] && a[0] === b[0], 'same seed, other coins'); need(a[0] === c[0], 'coins change the traffic'); }
   // clumsy players: after crashes and hard braking nothing is left inside a car either
-  let mess = 0, seenAll = 0; for (let seed = 1; seed <= 200; seed++) { const s = new Sim({ trip: trip(1 + (seed % 16), seed), seed }), r = rng(seed); while (s.time < 150 && !s.over && !s.won) { s.energy = 90; if (r() < 0.03) s.move(r() < 0.5 ? -1 : 1); if (r() < 0.02) s.brake(); s.step(DT); s.events.length = 0; for (const c of s.items) { const d = c.S - s.S; if (Math.abs(d) < 1 && !c.seen && !c.got) { c.seen = true; seenAll++; if (s.npcs.some((v) => !v.free && !v.hit && Math.abs(v.d - d) < v.hl && Math.abs(v.x - c.x) < v.hw)) mess++; } } } }
+  let mess = 0, seenAll = 0; for (let seed = 1; seed <= 200; seed++) { const s = new Sim({ trip: trip(1 + (seed % TOP), seed), seed }), r = rng(seed); while (s.time < 150 && !s.over && !s.won) { s.energy = 90; if (r() < 0.03) s.move(r() < 0.5 ? -1 : 1); if (r() < 0.02) s.brake(); s.step(DT); s.events.length = 0; for (const c of s.items) { const d = c.S - s.S; if (Math.abs(d) < 1 && !c.seen && !c.got) { c.seen = true; seenAll++; if (s.npcs.some((v) => !v.free && !v.hit && Math.abs(v.d - d) < v.hl && Math.abs(v.x - c.x) < v.hw)) mess++; } } } }
   console.log(`Q clumsy driving: ${mess} of ${seenAll} coins end up inside somebody`); need(mess / seenAll < 0.01, 'coins inside cars after a crash');
   for (const o of [{ only: 'nosig' }, { pin: 1 }]) { const s = new Sim({ trip: trip(8, 3), seed: 3, ...o }); let any = 0; while (s.time < 60 && !s.over) { s.energy = 100; s.invul = 1; s.step(DT); any += s.items.length + s.coins + s.events.filter((e) => ['coin', 'bonus', 'rush'].includes(e.type)).length; s.events.length = 0; } need(!any && !s.mustEat, 'coins in practice'); }
 } else if (part === 'W') { // what each car really does
@@ -252,8 +256,13 @@ if (!part || part === 'only') {
     const a = trip(d.level, seed), b = makeTrip({ dest: d.id, seed, avoid: NO }); need(a.stops.length === b.stops.length && !b.stops.some((q) => NO.includes(q.food)) && b.legs.at(-1).zone === d.zone && b.total <= a.total * 1.2, `avoid list, level ${d.level}`);
     for (const t of [a, b]) t.stops.forEach((q, i) => need(t.total - q.S >= 250 && (!i || q.S - t.stops[i - 1].S >= 350), `stops too close, level ${d.level}`));
   }
+  // stalls are on the way: none from the other end of the island, and every one of them is on some trip
+  const seenAt = new Map(); for (const d of DESTS) for (let seed = 1; seed <= 400; seed++) for (const avoid of [[], NO]) for (const q of makeTrip({ dest: d.id, seed, avoid }).stops) { if (!seenAt.has(q.id)) seenAt.set(q.id, new Set()); seenAt.get(q.id).add(d.id); }
+  const only = (re, ids) => { for (const q of PLACES) if (re.test(q.where)) for (const id of seenAt.get(q.id) || []) need(ids.includes(id), `${q.place} is not on the way to ${id}`); };
+  only(/Teluk Kumbar/, ['airport', 'sampoh', 'warmuseum']); only(/up the hill/, ['hill']); only(/Gelugor/, ['queensbay']); only(/Lembah Permai|Jalan Fettes/, ['floatmosque']);
+  const never = PLACES.filter((q) => !seenAt.has(q.id)); need(!never.length, 'stalls on no trip: ' + never.map((q) => q.place)); console.log(`G ${seenAt.size} of ${PLACES.length} famous stalls are on some trip, at least ${Math.min(...DESTS.map((d) => [...seenAt.values()].filter((s) => s.has(d.id)).length))} to choose from on every trip`);
   let n = 0, got = 0, crossed = 0, skipOk = 0, secs = []; const per = [];
-  for (const d of DESTS) for (let seed = 1; seed <= 12; seed++) {
+  for (const d of DESTS) for (let seed = 1; seed <= 6; seed++) {
     const t = trip(d.level, seed); per[d.level - 1] = t.stops.length;
     for (const q of t.stops) { const l = t.legs.find((k) => q.S >= k.start && q.S < k.start + k.len); need(l.zone === q.zone && q.zone !== 'bridge' && q.S - l.start >= 150 && t.total - q.S >= 150, 'badly placed stop'); }
     let e0 = null, t0 = 0;
@@ -266,19 +275,20 @@ if (!part || part === 'only') {
     const u = play({ seed, level: d.level, delay: 0.3, watch: (s) => { const q = s.nextStop(); if (q && !s.stopping && Math.abs(q.S - s.S - s.quietLen(q)) < 0.6 && !s.over) { s.lane = 2; s.x = 3.2; } } }); crossed += u.s.eaten.length;
     const v = play({ seed, level: d.level, eat: false }); if (!v.s.eaten.length && !v.hits && !v.bumps && v.over?.cause === 'empty') skipOk++; // driving past is easy, arriving hungry isn't possible
   }
-  console.log(`G stops per trip by level ${per.join(' ')}. Eaten ${got}/${n}, from the far lane ${crossed}/${n}, skipped cleanly ${skipOk}/192 trips. A stop takes ${med(secs).toFixed(1)}s`);
-  need(got === n && crossed === n, 'a stop could not be reached'); need(skipOk === 192, 'could not drive past');
+  console.log(`G stops per trip by level ${per.join(' ')}. Eaten ${got}/${n}, from the far lane ${crossed}/${n}, skipped cleanly ${skipOk}/${6 * TOP} trips. A stop takes ${med(secs).toFixed(1)}s`);
+  need(got === n && crossed === n, 'a stop could not be reached'); need(skipOk === 6 * TOP, 'could not drive past');
 } else if (part === 'I') { // every level teaches its one new thing early, and shows nothing from later levels
   const WHAT = { trishaw: 'trishaw' }, row = [];
   for (const d of DESTS) {
     const when = [];
-    for (let seed = 1; seed <= 20; seed++) {
+    for (let seed = 1; seed <= 12; seed++) {
       let first = null;
       play({ seed, level: d.level, onEvent: (e, s) => { if (e.type === 'intro' && first === null) { first = s.S / s.trip.total; need(e.what === d.intro, `level ${d.level} teaches ${e.what}`); }
         if (e.type === 'act') need(DESTS.findIndex((q) => q.intro === e.habit || q.also === e.habit) < d.level, `${e.habit} too early, level ${d.level}`); },
       watch: (s) => { for (const n of s.npcs) if (WHAT[n.model]) { const l = DESTS.find((q) => q.intro === WHAT[n.model]).level; need(d.level >= l, `${n.model} too early, level ${d.level}`); } else if (d.level === 1) need(!['bus', 'lorry'].includes(n.model), 'level 1 has no buses or lorries'); } });
-      need(first !== null, `level ${d.level}: nothing taught`); when.push(first ?? 1);
+      need((first !== null) === !!d.intro, `level ${d.level}: ${d.intro ? 'nothing taught' : 'a lesson out of nowhere'}`); when.push(first ?? 1);
     }
+    if (!d.intro) continue;
     need(med(when) < 0.34, `level ${d.level}: ${d.intro} comes late`); row.push(`${d.level} ${d.intro} ${Math.round(med(when) * 100)}%`);
   }
   console.log('I first met at (% of the trip):', row.join(', '));
@@ -304,12 +314,12 @@ if (!part || part === 'only') {
     secs.push(Math.round(med(t))); dense.push(Math.round((60 * med(cnt)) / med(t)));
   }
   console.log(`T trip seconds by level: ${secs.join(' ')}\nT vehicles met per minute: ${dense.join(' ')}`);
-  console.log(`T set pieces finished in their own leg ${setOk}/${sets}. Per trip, average player: ${(close / 192).toFixed(1)} close calls`);
-  need(!wrong.size, 'wrong on the bridge: ' + [...wrong]); need(secs[0] >= 50 && secs[0] <= 70 && secs[15] >= 80 && secs[15] <= 105 && LV.every((l) => [1, 2, 3].every((q) => trip(l, q).total === (15 + l) * 96 && trip(l, q).total <= 3000)), 'trip length'); need(!late, 'traffic at the parking space'); need(!abreast, 'three vehicles across all three lanes'); need(lull <= 4 && med(lulls) <= 2.6, `empty road before the destination: usual ${med(lulls).toFixed(1)} s, longest ${lull.toFixed(1)} s`);
+  console.log(`T set pieces finished in their own leg ${setOk}/${sets}. Per trip, average player: ${(close / 12 / TOP).toFixed(1)} close calls`);
+  need(!wrong.size, 'wrong on the bridge: ' + [...wrong]); need(secs[0] >= 50 && secs[0] <= 70 && secs[TOP - 1] >= 80 && secs[TOP - 1] <= 105 && LV.every((l) => [1, 2, 3].every((q) => trip(l, q).total === (16 + Math.round((15 * (l - 1)) / (TOP - 1))) * 96 && trip(l, q).total <= 3000)), 'trip length'); need(!late, 'traffic at the parking space'); need(!abreast, 'three vehicles across all three lanes'); need(lull <= 4 && med(lulls) <= 2.6, `empty road before the destination: usual ${med(lulls).toFixed(1)} s, longest ${lull.toFixed(1)} s`);
   console.log(`T empty road before the car pulls over: usual ${med(lulls).toFixed(1)} s, longest ${lull.toFixed(1)} s. Three abreast: ${abreast} frames`); need(setOk / sets > 0.9, 'set piece timing');
 } else if (part === 'E') {
   for (let seed = 1; seed <= 300; seed++) { // clumsy lane-spam: awkward crashes anywhere, including right before arrival
-    const r = rng(seed), s = new Sim({ trip: trip(1 + (seed % 16), seed), seed, startS: seed % 3 ? trip(1 + (seed % 16), seed).total - 600 : 0 }); let arrive = 0, over = 0, stop = 0;
+    const r = rng(seed), s = new Sim({ trip: trip(1 + (seed % TOP), seed), seed, startS: seed % 3 ? trip(1 + (seed % TOP), seed).total - 600 : 0 }); let arrive = 0, over = 0, stop = 0;
     s.energy = seed % 2 ? 100 : 1e4; let prevHit = -9;
     while (s.time < 400 && stop < 60) {
       if (r() < 0.05) s.move(r() < 0.5 ? -1 : 1); if (r() < 0.01) s.brake(); if (r() < 0.02) s.horn(); s.step(DT);
@@ -325,16 +335,16 @@ if (!part || part === 'only') {
     if (s.won) need(s.v === 0 && s.S === s.trip.total && Math.abs(s.x + 4.1) < 0.1, `seed ${seed}: not parked, x ${s.x.toFixed(2)}`); else need(s.over && (s.energy === 0 || s.over.cause === 'police'), 'over with energy left');
   }
   const a = JSON.stringify(play({ seed: 5, mode: 'human' }).time); need(a === JSON.stringify(play({ seed: 5, mode: 'human' }).time), 'not deterministic');
-  for (const d of DESTS) for (let seed = 0; seed < 50; seed++) { const t = makeTrip({ dest: d.id, seed }), z = t.legs.map((l) => l.zone); need(z[0] === 'bridge' && z.at(-1) === d.zone && new Set(z).size === z.length && t.legs.every((l) => l.len % 96 === 0 && l.len > 0), 'bad trip'); setTrip(t); for (let S = 0; S <= t.total + 50; S += 50) { const a = levelAt(S); need(Object.keys(a.mix).length && Number.isFinite(a.speed + a.h + a.breath), 'bad level'); } }
+  for (const d of DESTS) for (let seed = 0; seed < 50; seed++) { const t = makeTrip({ dest: d.id, seed }), z = t.legs.map((l) => l.zone); need(z[0] === (DESTS.find((q) => q.id === d.from)?.zone || 'bridge') && z.at(-1) === d.zone && t.from === d.from && t.area === d.area && z.slice(1).every((k) => k !== 'bridge') && z.length === (d.level < 3 ? 2 : d.level < 14 ? 3 : 4) && t.legs.every((l) => l.len % 96 === 0 && l.len > 0), 'bad trip'); setTrip(t); for (let S = 0; S <= t.total + 50; S += 50) { const a = levelAt(S); need(Object.keys(a.mix).length && Number.isFinite(a.speed + a.h + a.breath), 'bad level'); } }
   console.log('E 300 chaotic trips: every one ends exactly once, parked at the door or out of energy');
 } else if (part === 'L') {
   let most = [0, 0, 0];
   const r = play({ seed: 1, energy: 100, opt: { pin: 3 }, secs: 1800, delay: 0.25, watch: (s) => { most = [Math.max(most[0], s.npcs.length), Math.max(most[1], s.items.length), Math.max(most[2], s.patterns.length)]; for (const n of s.npcs) if (!Number.isFinite(n.x + n.d + n.yaw + n.roll)) throw new Error('bad npc'); } });
   console.log(`L ${r.time.toFixed(0)}s: most npcs ${most[0]}, items ${most[1]}, patterns ${most[2]}`); need(r.clean && most[0] < 60 && most[1] < 20 && most[2] < 25, 'long run');
 } else if (part === 'X') { // someone crossing, rows of parked cars, and what a collision costs
-  const LVX = [8, 12, 16], n = 40, row = [];
+  const LVX = [10, 22, TOP], n = 40, row = [];
   const alone = (level, seed, act, opt = {}) => { // one habit on repeat for 40 s; act() is called every step with the person ahead
-    const s = new Sim({ trip: trip(level, seed), seed, only: 'cross', pin: 1 + (seed % 3) }), st = { read: 0, met: 0 }; s.lane = s.fromLane = seed % 3; s.x = LX[s.lane];
+    const s = new Sim({ trip: trip(level, seed), seed, only: 'cross', pin: 1 + (seed % (trip(level, seed).legs.length - 1)) }), st = { read: 0, met: 0 }; s.lane = s.fromLane = seed % 3; s.x = LX[s.lane];
     while (s.time < 40 && !s.over) { s.energy = opt.energy || 100; if (opt.boost) s.boosts[opt.boost] = 2; s.step(DT); for (const e of s.events) { if (e.type === 'read') st.read++; if (e.type === 'act') st.met++; if (e.type === 'hit' || e.type === 'bump') need(false, 'cross: ordinary hit'); } s.events.length = 0;
       const w = s.npcs.find((v) => v.model === 'person' && v.d > 0 && v.role === 'cross'); if (w) { if (w.state === 'go') w.since ??= s.time; act(s, w); } }
     return { s, ...st };
@@ -369,46 +379,90 @@ if (!part || part === 'only') {
         else if (prev.has(v.id) && v.d > 0 && v.d < 60 && s.gostanT <= 0) { still++; if (Math.abs(S - prev.get(v.id)) > 0.02) drift++; } prev.set(v.id, S);
         for (const o of s.npcs) if (o !== v && o.d > -3 && o.d < 90 && Math.abs(o.d - v.d) < o.hl + v.hl && Math.abs(o.x - v.x) < o.hw + v.hw) { through++; const k = `${v.role}/${o.role}`; by[k] = (by[k] || 0) + 1; }
       } } });
-    for (const k in cnt) (per[k] ??= {})[DESTS[level - 1].tier] = ((per[k][DESTS[level - 1].tier] || 0) + cnt[k].size / 64);
+    for (const k in cnt) (per[k] ??= {})[DESTS[level - 1].tier] = ((per[k][DESTS[level - 1].tier] || 0) + cnt[k].size / 16 / DESTS.filter((q) => q.tier === DESTS[level - 1].tier).length);
   }
   console.log(`X in whole trips: a person is on show ${seen.toFixed(1)} s or more before you reach them, never closer than ${near.toFixed(0)} m to a stall. Moved while standing still ${drift}/${still} steps. Overlaps with traffic ${through} ${JSON.stringify(by)}`);
   console.log('X per trip:', Object.entries(per).map(([k, v]) => `${k} ` + Object.entries(v).map(([t, c]) => `${t} ${c.toFixed(1)}`).join(' ')).join(', '));
   need(seen >= 2.2 && near >= 60 && !two, 'crossing rules'); need(!per.double.easy && !per.cross.easy, 'too early'); need(through === 0, 'someone drives through a parked car or a person'); need(drift < still * 0.01, 'parked things move'); need(walk > 5000 && slide < walk * 0.001, 'a tour group slides instead of walking'); need(per.stroll.easy > 0.4 && per.stroll.siao < 3, 'tour groups: too few or too many');
-  for (const level of [2, 8, 16]) for (let seed = 1; seed <= 30; seed++) { // tour groups: seeing them 300 ms late is fine in any state, running into one ends the trip
+  for (const level of [2, 17, TOP]) for (let seed = 1; seed <= 30; seed++) { // tour groups: seeing them 300 ms late is fine in any state, running into one ends the trip
     const run = (act, boost, energy = 100) => { const s = new Sim({ trip: trip(level, seed), seed, only: 'stroll', pin: 1 }); if (boost) s.boosts[boost] = 2; let met = 0, id = -1, t0 = 0, at = 0;
       while (s.time < 25 && !s.over) { s.energy = energy; if (boost) s.boosts[boost] = 2; const p = s.patterns.find((q) => !q.done); if (p && p.id !== id && (p.contact - s.F) / s.cN < 4) { id = p.id; t0 = s.time; met++; } if (act && p?.id === id && s.time - t0 > 0.3 && !p.safe.includes(s.lane) && s.time > at) { s.move(Math.sign(p.safe.reduce((a, b) => (Math.abs(b - s.lane) < Math.abs(a - s.lane) ? b : a)) - s.lane)); at = s.time + 0.2; } s.step(DT); s.events.length = 0; } return { s, met }; };
     for (const b of [null, 'turbo', 'calm']) { const r = run(true, b); need(!r.s.over && r.met > 4, `level ${level}: tour group not fair ${b || ''}`); } need(!run(true, null, 15).s.over, 'tour group not fair when tired');
-    const r = run(false); need(level < 5 || !r.s.over || (r.s.over.cause === 'police' && r.s.over.habit === 'stroll'), 'tour group without police');
+    const r = run(false); need(level < 7 || !r.s.over || (r.s.over.cause === 'police' && r.s.over.habit === 'stroll'), 'tour group without police');
   }
   let min = 9, prac = 0; // a flashing Myvi and you, whatever you do; and no food stops in practice
-  for (const what of ['highbeam', 'gas']) for (let seed = 1; seed <= 60; seed++) { const r = rng(seed), s = new Sim({ trip: trip(13 + (seed % 4), seed), seed, only: what }); if (s.nextStop()) prac++;
+  for (const what of ['highbeam', 'gas']) for (let seed = 1; seed <= 60; seed++) { const r = rng(seed), s = new Sim({ trip: trip(TOP - (seed % 4), seed), seed, only: what }); if (s.nextStop()) prac++;
     while (s.time < 40 && !s.over && !s.won) { s.energy = 100; if (seed % 3 && r() < 0.03) s.move(r() < 0.5 ? -1 : 1); if (seed % 3 === 2 && r() < 0.02) s.brake(); s.step(DT); if (s.stopping) prac++; for (const v of s.npcs) if (v.role === 'beam' && v.state === 'pass') min = Math.min(min, Math.max(Math.abs(v.x - s.x) - v.hw - 0.8, Math.abs(v.d) - v.hl - 1.75)); s.events.length = 0; } }
   console.log(`X a flashing car never gets closer than ${min.toFixed(2)} m while passing`); need(min > -0.01, 'high beam drives through you'); need(!prac, 'food stop in practice');
-  const cost = [1, 5, 9, 13].map((level) => { const s = new Sim({ trip: trip(level, 1), seed: 1 }); let k = 0; while (!s.over) { s.hurt('crash', { p: -1 }, 'block'); if (!s.over) { k++; need(s.invul - s.gostanT >= 2.5, 'protection'); } } return k; });
+  const cost = [1, 17, 18, TOP].map((level) => { const s = new Sim({ trip: trip(level, 1), seed: 1 }); let k = 0; while (!s.over) { s.hurt('crash', { p: -1 }, 'block'); if (!s.over) { k++; need(s.invul - s.gostanT >= 2.5, 'protection'); } } return k; });
   console.log('X collisions survived from full energy (easy, medium, hard, very hard):', cost.join(' ')); need(cost[0] === 4 && cost[1] === 4 && cost[2] === 3 && cost[3] === 3, 'collision cost');
+} else if (part === 'Y') { // the flying motor: warned in time, one lane only, never in bad company, and touching him ends the trip
+  const per = [], warn = [9], sides = {}, ks = [0, 0, 0], near = {}; let through = 0, blocked = 0, back = 0, pair = 0, all = 0, hitClean = 0, reads = 0, passes = 0; const by = {};
+  const check = (level, seed, o = {}) => { // follows every one of them through a trip
+    const born = new Map(), r = play({ seed, level, ...o, onEvent: (e, s) => { if (e.type === 'act' && e.habit === 'fly') { const n = e.n; all++; born.set(n.id, s.time); ks[n.k]++; if (n.back) back++; sides[`${n.from}${n.dir}`] = (sides[`${n.from}${n.dir}`] || 0) + 1; if (s.npcs.some((v) => v.p === n.p && v.role === 'block')) pair++;
+        need(n.model === 'flymoto' && n.role === 'fly' && Math.abs(n.dir) === 1 && ['ahead', 'behind'].includes(n.from), 'fly: shape'); need(!s.stopping && !s.parking, 'fly: starts while you stop'); } if (e.type === 'read' && e.habit === 'fly') reads++; },
+      watch: (s) => { for (const n of s.npcs) if (n.role === 'fly' && !n.off) {
+        need(Math.abs(n.lean) <= 1 && Number.isFinite(n.x + n.d + n.yaw + n.roll), 'fly: lean');
+        if (n.T > 0) for (const v of s.npcs) if (['cross'].includes(v.role) && v.d > 0) need(false, 'fly: together with somebody crossing');
+        if (Math.abs(n.d) < n.hl + 1.75 && !s.stopping) { // level with you
+          if (!n.seenBy) { n.seenBy = 1; passes++; warn.push(s.time - born.get(n.id)); const q = s.nextStop(); if (q) near.stop = Math.min(near.stop ?? 1e9, q.S - s.S); if (s.pin === null) near.end = Math.min(near.end ?? 1e9, s.trip.total - s.S); }
+          for (const l of [0, 1, 2]) if (l !== n.k) need(Math.abs(n.x - LX[l]) > n.hw + 0.8, 'fly: touches a second lane');
+          if (![0, 1, 2].some((l) => l !== n.k && !s.npcs.some((v) => v !== n && !v.free && v.d > -3 && v.d < 8 && Math.abs(v.x - LX[l]) < v.hw + 0.8))) blocked++;
+        }
+        for (const v of s.npcs) if (v !== n && v.d > -3 && v.d < 90 && n.d > -3 && n.d < 90 && Math.abs(v.d - n.d) < v.hl + n.hl && Math.abs(v.x - n.x) < v.hw + n.hw) { through++; const k = `${n.from} ${v.role}/${v.model}/${v.flav || ''}`; by[k] = (by[k] || 0) + 1; }
+      } } }); return r; };
+  for (const level of LV) { const was = all; for (let seed = 1; seed <= 12; seed++) { const r = check(level, seed, seed % 3 ? {} : { mode: 'human', delay: 0.5 }); if (seed % 3) need(r.clean && r.won, `fly: perfect reader hurt on level ${level} (${r.why})`); } per.push((all - was) / 12); }
+  need(!per[0] && !per[1], 'fly: too early'); need(per.slice(2).every((x) => x > 0.2) && per.at(-1) > per[5], 'fly: too rare'); need(Math.max(...per) < 5, 'fly: too many');
+  for (const level of [3, 17, TOP]) for (const o of [{ boost: 'turbo' }, { boost: 'calm' }, { boost: 'minds' }, { energy: 15 }, { delay: 0.8 }]) for (let seed = 1; seed <= 12; seed++) if (check(level, seed, { ...o, opt: { only: 'fly', pin: 1 }, secs: 40 }).over) hitClean++;
+  need(!hitClean, 'fly: hits somebody who moves within 0.8 s, or on a booster');
+  console.log(`Y a trip by level: ${per.map((x) => x.toFixed(1)).join(' ')}\nY ${all} seen (${JSON.stringify(sides)}), ${pair} with a car beside him, ${back} coming back, level with you in lane ${ks.join('/')}. Warning before he is beside you ${Math.min(...warn).toFixed(2)} s at least, usual ${med(warn).toFixed(1)} s. Never closer than ${near.stop?.toFixed(0)} m to a stall, ${near.end?.toFixed(0)} m to the end. No open lane: ${blocked}. Overlaps with traffic ${through} ${JSON.stringify(by)}`);
+  need(Math.min(...warn) >= 1.4, 'fly: less than 1.4 s of warning'); need(!blocked, 'fly: no open lane'); need(!through, 'fly: rides through somebody'); need(reads > passes * 0.6, 'fly: reading him is not counted'); need(near.stop > 30 && near.end > 45, 'fly: at a stall or the parking space'); need(ks.every((k) => k > all * 0.15) && Object.keys(sides).length === 4 && back > 20 && pair > 50, 'fly: always the same');
+  // braking hard or crashing just as he comes: the warning stays as long
+  const w2 = []; for (let seed = 1; seed <= 200; seed++) { const s = new Sim({ trip: trip(3 + (seed % (TOP - 2)), seed), seed, only: 'fly', pin: 1 }), r = rng(seed), t = new Map(); while (s.time < 40) { s.over = null; s.energy = 100; if (r() < 0.03) s.brake(); if (r() < 0.03) s.move(r() < 0.5 ? -1 : 1); if (r() < 0.002 && s.invul <= 0) s.hurt('crash', { p: -1 }, 'block'); s.step(DT); for (const e of s.events) if (e.type === 'act') t.set(e.n.id, s.time); s.events.length = 0; for (const n of s.npcs) if (n.role === 'fly' && !n.w && Math.abs(n.d) < n.hl + 1.75) { n.w = 1; w2.push(s.time - t.get(n.id)); } } }
+  need(Math.min(...w2) >= 1.4, 'fly: braking or a crash shortens the warning');
+  // standing in his way: the end, whatever protects you
+  const res = {}; for (const what of ['nothing', 'shield', 'turbo', 'full tank']) { let n = 0; for (let seed = 1; seed <= 30; seed++) { const s = new Sim({ trip: trip(3 + seed, seed), seed, only: 'fly', pin: 1 }); let ev = 0; while (s.time < 60 && !s.over) { s.energy = what === 'full tank' ? 130 : 60; if (s.boosts[what] !== undefined) s.boosts[what] = what === 'shield' ? 1 : 2; const f = s.npcs.find((v) => v.role === 'fly' && v.T > 0); if (f && f.T < 0.8 && s.lane !== f.k && s.time > ev) { s.move(Math.sign(f.k - s.lane)); ev = s.time + 0.1; } s.step(DT); } if (s.over?.cause === 'police' && s.over.habit === 'fly' && s.over.n.state === 'tumble' && s.over.n.role === 'fly' && s.energy > 50) n++; } res[what] = n; }
+  console.log(`Y shortest warning with braking and crashes ${Math.min(...w2).toFixed(2)} s. Driving into him ends the trip: ${JSON.stringify(res)} of 30`); need(Object.values(res).every((n) => n === 30), 'fly: hitting him must end the trip');
+} else if (part === 'Z') { // the two-lane driver: both of his lanes are shut, the third is free, and there is time to get there
+  const sum = {}, how = { 'his left lane': [0], 'his right lane': [1], 'from lane to lane beside him': [0, 0.35], 'the third lane': [2], 'out of the near lane 0.35 s before': [1, 0.35, 'out'], 'out of the far lane 0.7 s before': [0, 0.7, 'out'] };
+  let deep = 9, wild = 0, sway = 0;
+  for (const level of LV) for (const [name, [start, when, out]] of Object.entries(how)) for (let seed = 1; seed <= 6; seed++) {
+    const o = (sum[name] ??= { met: 0, full: 0, soft: 0, none: 0, bad: new Set() }), s = new Sim({ trip: trip(level, seed), seed, only: 'straddle', pin: 1 }); let id = 0, got = null, at = 0, gone = 0, turned = 0;
+    while (s.time < 30 && !s.over) {
+      s.energy = 100; s.boosts.shield = 0; s.uncleT = 0; const n = s.npcs.find((v) => v.role === 'straddle' && !v.free && v.d > -3);
+      if (n && n.p !== id) { if (id) { o.met++; o[got || 'none']++; if ((name.includes('third') || out ? got : got !== 'full')) o.bad.add(level); } id = n.p; got = null; turned = 0; }
+      if (n) { const free = s.pat(n.p).safe[0], near = 1, farLane = 2 - free, lanes = free === 2 ? [0, 1] : [2, 1]; // lanes: far from the free one, next to it
+        const base = start === 2 ? free : out ? (start ? near : farLane) : lanes.slice().sort()[start]; let want = base; if (when && n.T < when) turned = 1; if (turned) want = out ? free : lanes.find((l) => l !== base);
+        if (s.lane !== want && s.time > at && (turned || start === 2 || n.T > 0.9)) { s.move(Math.sign(want - s.lane)); at = s.time + 0.12; }
+        if (start === 2 && s.lane === free && n.T < 0.8) wild = Math.max(wild, (n.x - n.mid) * Math.sign(LX[free] - n.mid)); }
+      if (s.gostanT <= 0) s.invul = 0; s.step(DT); for (const e of s.events) if ((e.type === 'hit' || e.type === 'bump') && e.n?.role && e.habit === 'straddle') { got = e.type === 'hit' ? 'full' : 'soft'; if (got === 'full') deep = Math.min(deep, e.n.hw + 0.8 - Math.abs(e.n.x - s.x)); } s.events.length = 0;
+    }
+  }
+  for (const [k, o] of Object.entries(sum)) { const free = k.includes('third') || k.startsWith('out'); console.log('Z', k.padEnd(36), `${o.met} passes: full crash ${o.full}, scrape ${o.soft}, nothing ${o.none}`); need(o.met > 300 && o[free ? 'none' : 'full'] === o.met, `two-lane driver: ${k}, wrong on level ${[...o.bad]}`); }
+  console.log(`Z the cars overlap by ${deep.toFixed(2)} m or more in every crash. Leaning towards somebody in the free lane: ${wild.toFixed(2)} m at most`); need(deep > 0.3, 'two-lane driver: a crash with hardly any contact'); need(wild < 0.3, 'two-lane driver: leans towards the free lane');
 } else if (part === 'R') { // rhythm: gaps, set pieces, the end of the trip, food at the right time
   const gap = [], sets = [], hungry = [], tired = [], first = []; let none = 0;
   for (const level of LV) {
     let worst = 0, set = 0, at = [], low = 0, time = 0;
-    for (let seed = 1; seed <= 20; seed++) {
+    for (let seed = 1; seed <= 10; seed++) {
       let busy = 0, mine = 0, ate = 0;
       const r = play({ seed, level, watch: (s) => { if (s.stopping) busy += DT; const on = s.patterns.some((p) => s.F >= p.contact - (p.still ? 3 * s.cN : 1) && s.F <= p.exit + 1) || s.npcs.some((n) => n.role === 'gas' || n.role === 'beam'); if (on || s.trip.total - s.S < 100) busy = s.time; else if (s.time > 6) worst = Math.max(worst, s.time - busy); },
         onEvent: (e, s) => { if (e.type === 'set' && e.phase === 'end') mine++; } }); if (!mine) none++; set += mine;
       play({ seed, level, mode: 'human', delay: 0.5, slip: 0.15, onEvent: (e) => { if (e.type === 'eat') at.push(e.energy - e.stop.energy); }, watch: (s) => { time++; if (s.low) low++; } });
     }
-    gap.push(worst.toFixed(1)); sets.push((set / 20).toFixed(1)); hungry.push(Math.round(med(at))); tired.push(Math.round((100 * low) / time));
+    gap.push(worst.toFixed(1)); sets.push((set / 10).toFixed(1)); hungry.push(Math.round(med(at))); tired.push(Math.round((100 * low) / time));
     if (level > 3) need(worst <= 6, `level ${level}: ${worst.toFixed(1)} s with nothing happening`);
   }
   console.log(`R longest quiet stretch, seconds: ${gap.join(' ')}\nR set pieces per trip: ${sets.join(' ')}\nR energy when the food arrives, average player: ${hungry.join(' ')}\nR % of the time tired, average player: ${tired.join(' ')}`); need(!none, `${none} trips without a set piece`);
 } else if (part === 'F') {
   if (a1 === 'fps') { // the page never steps longer than 1/60 s; players act once per frame
-    const rows = [['144 fps', (s) => s.step(1 / 144)], ['30 fps', (s) => { s.step(DT); if (!s.over && !s.won) s.step(DT); }], ['uneven', (s) => s.step(0.001 + ((s.time * 7919) % 1) * 0.0157)]].map(([k, paced]) => { let ok = 0, n = 0; for (const level of [4, 8, 12, 16]) for (let seed = 1; seed <= 12; seed++) { const r = play({ seed, level, paced }); n++; if (r.clean && r.won) ok++; } need(ok === n, `${k}: ${n - ok} trips not clean`); return `${k} ${ok}/${n}`; });
-    const p = [(s) => s.step(1 / 144), null, (s) => { s.step(DT); if (!s.over && !s.won) s.step(DT); }].map((paced) => { let w = 0; for (let seed = 1; seed <= 150; seed++) if (play({ seed, level: 12, mode: 'human', delay: 0.4, slip: 0.12, paced }).won) w++; return w / 150; });
-    console.log(`F untouched reader: ${rows.join(', ')}. 400 ms player on level 12 at 144 / 60 / 30 fps: ${p.map((x) => Math.round(x * 100) + '%').join(' ')}`); need(Math.max(...p) - Math.min(...p) < 0.13, 'frame rate changes the difficulty');
+    const rows = [['144 fps', (s) => s.step(1 / 144)], ['30 fps', (s) => { s.step(DT); if (!s.over && !s.won) s.step(DT); }], ['uneven', (s) => s.step(0.001 + ((s.time * 7919) % 1) * 0.0157)]].map(([k, paced]) => { let ok = 0, n = 0; for (const level of AT) for (let seed = 1; seed <= 12; seed++) { const r = play({ seed, level, paced }); n++; if (r.clean && r.won) ok++; } need(ok === n, `${k}: ${n - ok} trips not clean`); return `${k} ${ok}/${n}`; });
+    const p = [(s) => s.step(1 / 144), null, (s) => { s.step(DT); if (!s.over && !s.won) s.step(DT); }].map((paced) => { let w = 0; for (let seed = 1; seed <= 150; seed++) if (play({ seed, level: 26, mode: 'human', delay: 0.4, slip: 0.12, paced }).won) w++; return w / 150; });
+    console.log(`F untouched reader: ${rows.join(', ')}. 400 ms player on level 26 at 144 / 60 / 30 fps: ${p.map((x) => Math.round(x * 100) + '%').join(' ')}`); need(Math.max(...p) - Math.min(...p) < 0.13, 'frame rate changes the difficulty');
   } else if (a1 === 'mess') { // every button and booster at once, everywhere, with people crossing, food and parking in between
     let police = 0, ate = 0, won = 0, turboHit = 0, n = 0;
     for (let seed = 1; seed <= 300; seed++) {
-      const level = 6 + (seed % 11), r = rng(seed * 31), s = new Sim({ trip: trip(level, seed), seed }); let ends = 0, prev = 1e9; n++;
+      const level = 13 + (seed % 23), r = rng(seed * 31), s = new Sim({ trip: trip(level, seed), seed }); let ends = 0, prev = 1e9; n++;
       while (s.time < 300 && !s.over && !s.won) {
         if (r() < 0.03) s.move(r() < 0.6 ? -1 : 1); if (r() < 0.03) s.brake(); if (r() < 0.04) s.horn(); if (r() < 0.004) s.boosts[['turbo', 'calm', 'minds', 'horn', 'shield'][Math.floor(r() * 5)]] = 3; if (r() < 0.002) s.energy = 12; if (r() < 0.003) s.energy = 130;
         const turbo = s.boosts.turbo > 0; s.step(DT);
@@ -420,16 +474,16 @@ if (!part || part === 'only') {
     }
     console.log(`F everything at once: ${n} trips, each ends once. ${won} arrive, ${police} police (${turboHit} on turbo), ${ate} meals`); need(police > 0 && ate > 50, 'too tame');
   } else if (a1 === 'ease') {
-    const row = [8, 12, 16].map((level) => [0, 1, 2].map((ease) => { let w = 0; for (let seed = 1; seed <= 100; seed++) if (play({ seed, level, mode: 'human', delay: 0.45, slip: 0.13, opt: { trip: makeTrip({ dest: DESTS[level - 1].id, seed, ease }) } }).won) w++; return w; }));
-    console.log('F hidden help 0/1/2, 450 ms player: ' + row.map((r, i) => `level ${[8, 12, 16][i]} ${r.map((x) => Math.round(x) + '%').join(' ')}`).join(', ')); row.forEach((r) => need(r[2] >= r[0] - 6 && r[2] - r[0] < 40, 'help should be small and help'));
+    const row = [17, 26, TOP].map((level) => [0, 1, 2].map((ease) => { let w = 0; for (let seed = 1; seed <= 100; seed++) if (play({ seed, level, mode: 'human', delay: 0.45, slip: 0.13, opt: { trip: makeTrip({ dest: DESTS[level - 1].id, seed, ease }) } }).won) w++; return w; }));
+    console.log('F hidden help 0/1/2, 450 ms player: ' + row.map((r, i) => `level ${[17, 26, TOP][i]} ${r.map((x) => Math.round(x) + '%').join(' ')}`).join(', ')); row.forEach((r) => need(r[2] >= r[0] - 6 && r[2] - r[0] < 40, 'help should be small and help'));
   } else if (a1 === 'boost') { // the same meal with each booster, or none: is it worth stopping for?
-    const row = ['none', 'turbo', 'shield', 'calm', 'minds', 'horn'].filter((b) => !a2 || b === a2).map((boost) => { let w = 0; for (let seed = 1; seed <= 120; seed++) { const t = trip(12, seed); t.stops.forEach((q) => { q.energy = 55; q.boost = boost === 'none' ? null : boost; }); if (play({ seed, level: 12, mode: 'human', delay: 0.47, slip: 0.14, opt: { trip: t } }).won) w++; } return [boost, w / 1.2]; });
-    console.log('F level 12, 470 ms player, same meal with each booster: ' + row.map(([k, v]) => `${k} ${Math.round(v)}%`).join(' '));
+    const row = ['none', 'turbo', 'shield', 'calm', 'minds', 'horn'].filter((b) => !a2 || b === a2).map((boost) => { let w = 0; for (let seed = 1; seed <= 120; seed++) { const t = trip(26, seed); t.stops.forEach((q) => { q.energy = 55; q.boost = boost === 'none' ? null : boost; }); if (play({ seed, level: 26, mode: 'human', delay: 0.47, slip: 0.14, opt: { trip: t } }).won) w++; } return [boost, w / 1.2]; });
+    console.log('F level 26, 470 ms player, same meal with each booster: ' + row.map(([k, v]) => `${k} ${Math.round(v)}%`).join(' '));
   } else { // people who don't eat some dishes get an equally hard trip
     const NO = NOPORK, row = [];
-    for (const level of [7, 10, 13, 16]) { const [ms, slip] = who(5, level), w = [[], NO].map((avoid) => { let k = 0; for (let seed = 1; seed <= 120; seed++) if (play({ seed, level, mode: 'human', delay: ms / 1000, slip, opt: { trip: makeTrip({ dest: DESTS[level - 1].id, seed, avoid }) } }).won) k++; return k / 1.2; }); row.push(`level ${level} ${w.map((x) => Math.round(x) + '%').join(' / ')}`); need(Math.abs(w[0] - w[1]) <= 12, `level ${level}: other dishes change the trip`); }
-    let ok = 0; for (const level of LV) for (let seed = 1; seed <= 5; seed++) { const r = play({ seed, level, opt: { trip: makeTrip({ dest: DESTS[level - 1].id, seed, avoid: NO }) } }); if (r.clean && r.won && r.s.eaten.length === r.s.trip.stops.length) ok++; }
-    console.log(`F any dish / some avoided, improving player: ${row.join(', ')}. Reader untouched and fed ${ok}/80`); need(ok === 80, 'avoid: reader');
+    for (const level of [8, 17, 26, TOP]) { const [ms, slip] = who(5, level), w = [[], NO].map((avoid) => { let k = 0; for (let seed = 1; seed <= 120; seed++) if (play({ seed, level, mode: 'human', delay: ms / 1000, slip, opt: { trip: makeTrip({ dest: DESTS[level - 1].id, seed, avoid }) } }).won) k++; return k / 1.2; }); row.push(`level ${level} ${w.map((x) => Math.round(x) + '%').join(' / ')}`); need(Math.abs(w[0] - w[1]) <= 12, `level ${level}: other dishes change the trip`); }
+    let ok = 0; for (const level of LV) for (let seed = 1; seed <= 3; seed++) { const r = play({ seed, level, opt: { trip: makeTrip({ dest: DESTS[level - 1].id, seed, avoid: NO }) } }); if (r.clean && r.won && r.s.eaten.length === r.s.trip.stops.length) ok++; }
+    console.log(`F any dish / some avoided, improving player: ${row.join(', ')}. Reader untouched and fed ${ok}/${3 * TOP}`); need(ok === 3 * TOP, 'avoid: reader');
   }
 } else if (part === 'M') { // overtaking bikes must never overlap you, however you move; first runs must meet a motor early
   let min = 9, minCar = 9, passes = 0, lines = 0, secs = 0, bikes = 0; const perStage = {}, seen = {}, mix = {};
@@ -443,9 +497,9 @@ if (!part || part === 'only') {
     if (n.d > 0 && !n.cnt2) { n.cnt2 = 1; passes++; if (n.line) lines++; }
   } };
   for (let seed = 1; seed <= 40; seed++) {
-    secs += play({ seed, level: 4 + (seed % 13), watch }).time;
-    play({ seed, level: 4 + (seed % 13), watch, mode: 'human', delay: 0.4 });
-    const s = new Sim({ trip: trip(4 + (seed % 13), seed), seed }), r = rng(seed); // pure lane-spam, invulnerable
+    secs += play({ seed, level: 4 + (seed % 32), watch }).time;
+    play({ seed, level: 4 + (seed % 32), watch, mode: 'human', delay: 0.4 });
+    const s = new Sim({ trip: trip(4 + (seed % 32), seed), seed }), r = rng(seed); // pure lane-spam, invulnerable
     while (s.time < 120 && !s.parking && !s.over) { s.invul = 1; if (r() < 0.04) s.move(r() < 0.5 ? -1 : 1); s.step(DT); watch(s); s.events.length = 0; }
   }
   console.log(`M ${passes} overtakes (${lines} on the lane line): closest to player ${min.toFixed(2)} m, to traffic ${minCar.toFixed(2)} m. variants ${JSON.stringify(seen)}`);

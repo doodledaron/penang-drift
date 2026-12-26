@@ -7,14 +7,17 @@ import { AWAY, PLACE, SignGeo, buildSigns, litMat } from './signs.js';
 import { farMat } from './bridge.js';
 import { clockTower, jetty } from './street.js';
 import { BUILD2 } from './places2.js';
+import { BUILD3, GROUND } from './places3.js';
 // The six destinations. Local origin = road centre at S = trip.total, forward is -z, the place is on the left (x < 0).
 // The parking bay is x -7.6..-4.9, z +-7: the car stops with its middle near x = -6.1.
 export const YELL = '#ffcb1f', CREAM = '#fff6e2', RED = '#d8342b';
 export const floor = (b, c, d) => { for (let j = 0; j < 12; j++) b.box(34, 0.2, 4, -24.7, 0.07, 12 - j * 4, j % 2 ? c : d); for (let j = 0; j < 12; j++) if (Math.abs(12 - j * 4) > 7) b.box(3.0, 0.2, 4, -6.2, 0.06, 12 - j * 4, j % 2 ? c : d); };
 // open forecourt on the way in: low planters and parked bikes in front, a far row of shophouses behind
-export const approach = (b, c, d, trees, open) => {
+// wild = no concrete planters (beach, fields, orchard): low bushes and grass instead
+export const approach = (b, c, d, trees, open, wild) => {
   for (let j = 0; j < 8; j++) b.box(37, 0.2, 4.1, -23.3, 0.07, 16 + j * 4, j % 2 ? c : d);
-  for (let i = 0; i < 6; i++) { const z = 12 + i * 6; b.box(1.1, 0.5, 2.6, -9.4, 0.4, z, '#e6dccb'); for (const q of [-0.7, 0, 0.7]) b.ball(0.42, -9.4, 0.85, z + q, (i + q) % 2 ? '#4f9a55' : '#3b8350', 1); b.ball(0.13, -9.2, 1.25, z + 0.3, '#f58fb0', 1); }
+  if (wild) for (let i = 0; i < 12; i++) { const z = 11 + i * 3, x = -9.6 - hash(i + 60) * 5; b.orb(0.7 + hash(i) * 0.4, 0.5, 0.6, x, 0.4, z, i % 3 ? '#4f9a55' : '#6fae5a', 8); if (i % 2) b.ball(0.14, x + 0.3, 0.9, z + 0.3, i % 4 > 1 ? '#f58fb0' : '#ffd25c', 1); }
+  else for (let i = 0; i < 6; i++) { const z = 12 + i * 6; b.box(1.1, 0.5, 2.6, -9.4, 0.4, z, '#e6dccb'); for (const q of [-0.7, 0, 0.7]) b.ball(0.42, -9.4, 0.85, z + q, (i + q) % 2 ? '#4f9a55' : '#3b8350', 1); b.ball(0.13, -9.2, 1.25, z + 0.3, '#f58fb0', 1); }
   if (open) return; // sea or hills behind: nothing may stand in front of them
   for (let i = 0; i < 12; i++) { const z = 44 - i * 6.6, h = 7 + hash(i + 11) * 2.5, x = -29; if (trees) { b.cyl(0.35, 4, x + (i % 3) * 2, 2, z, '#6b4a35', 'y', 7, 0.2); b.ball(3, x + (i % 3) * 2, 6, z, i % 2 ? '#5f9d58' : '#3c8052', 2); continue; }
     b.box(7, h, 6.4, x, h / 2, z, ['#e8b7a0', '#8fc3b4', '#f1d38a', '#9db7dc', '#f6ead0', '#d98d79'][i % 6]); b.box(4.6, 0.3, 6.6, x + 1.8, h + 0.6, z, '#b5553a', 0, 0, -0.35); b.box(0.1, 1.9, 5.6, x + 3.52, 1.3, z, '#4a3440'); b.box(1.2, 0.14, 6, x + 4, 3, z, ['#d8342b', '#2f8f5a', '#ffc93c'][i % 3]); for (const q of [-1.8, 0, 1.8]) b.box(0.1, 1.9, 1, x + 3.52, h - 2, z + q, '#3f7f77'); }
@@ -93,7 +96,7 @@ export class Goal {
   }
   #build(id) {
     const set = new THREE.Group(), M = (g, m, p = set) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; p.add(x); return x; };
-    const b = new Builder(); const own = BUILD[id] || BUILD2?.[id]; (own || BUILD.soon)(b, HELP); if (id !== 'chewjetty') approach(b, id === 'clocktower' ? '#7fae63' : '#c2b3a5', id === 'clocktower' ? '#78a65f' : '#b8a99c', id === 'clocktower', ['ferringhi', 'gurney', 'hill', 'keklok'].includes(id));
+    const b = new Builder(); const own = BUILD[id] || BUILD2[id] || BUILD3[id], gr = GROUND[id]; (own || BUILD.soon)(b, HELP); if (gr) approach(b, ...gr); else if (id !== 'chewjetty') approach(b, id === 'clocktower' ? '#7fae63' : '#c2b3a5', id === 'clocktower' ? '#78a65f' : '#b8a99c', id === 'clocktower', ['ferringhi', 'gurney', 'hill', 'keklok'].includes(id));
     b.box(2.75, 0.03, 14, -6.24, -0.005, 0, '#5b5763'); for (const z of [-6.9, 6.9]) b.box(2.7, 0.02, 0.14, -6.24, 0.02, z, '#fbf6e6'); b.box(0.14, 0.02, 14, -4.95, 0.02, 0, '#fbf6e6'); b.box(0.2, 0.24, 14, -7.65, 0.1, 0, '#fff3dc'); // bay
     for (const x of [-9.1, -5.0]) b.cyl(0.09, 5.4, x, 2.7, -10.6, '#f1ede6', 'y', 8); b.box(4.3, 0.2, 0.26, -7.05, 5.35, -10.6, '#f1ede6'); // name board frame
     for (let i = 0; i < 9; i++) b.add(new THREE.ConeGeometry(0.2, 0.42, 3), ['#e23b2e', '#ffc93c', '#2f8f5a', '#2f6fb5'][i % 4], -9.0 + i * 0.49, 5.68, -10.5, Math.PI); // bunting

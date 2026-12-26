@@ -1,6 +1,6 @@
 // Everything that survives between trips: your name and look, places reached, licence (habits met), cars, best times.
 // No DOM. Storage may be null, throw, or hold rubbish: the game still plays, it just forgets.
-import { DESTS } from './levels.js';
+import { AREAS, DESTS } from './levels.js';
 import { HABITS } from './sim.js';
 import { PLACES } from './food.js';
 
@@ -20,8 +20,8 @@ const tidyLook = (o) => {
   return Object.keys(r).length ? r : null;
 };
 const tidyId = (v) => (typeof v === 'string' && /^[\w-]{1,24}$/.test(v) ? v : null);
-const OPEN = 3; // places open at the start
-export const ALL_OPEN = true; // development phase: every place can be played. Set to false to open them one by one again; saves keep what was really reached
+const OPEN = 2; // places open in an area besides the ones you reached
+export const ALL_OPEN = true; // development phase: every place can be played. Set to false to open them area by area again; saves keep what was really reached
 
 function clean(raw) {
   const o = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -45,8 +45,12 @@ export function createMeta(storage, { allOpen = false } = {}) {
   try { raw = JSON.parse(storage.getItem(KEY)); } catch { /* first visit, blocked or corrupt */ }
   const s = clean(raw);
   const save = () => { try { storage.setItem(KEY, JSON.stringify(s)); } catch { /* full or blocked: keep playing */ } };
-  // every new place opens the next one in the table
-  const unlocked = () => IDS.filter((d, i) => allOpen || i < OPEN + s.visited.length || s.visited.includes(d));
+  const been = (id) => s.visited.includes(id);
+  // An area opens when every place in the one before is reached. One where you already reached a place (saves from before the areas) is open too
+  const isOpen = (i) => allOpen || i === 0 || AREAS[i - 1].dests.every(been) || AREAS[i].dests.some(been);
+  const areas = () => AREAS.map(({ id, dests }, i) => { const reached = dests.filter(been).length; return { id, open: isOpen(i), done: reached === dests.length, reached, total: dests.length }; });
+  // in an open area: every place you reached, and the first two you haven't
+  const unlocked = () => { const open = new Set(AREAS.flatMap(({ dests }, i) => (isOpen(i) ? [...dests.filter(been), ...dests.filter((d) => !been(d)).slice(0, allOpen ? undefined : OPEN)] : []))); return IDS.filter((d) => open.has(d)); };
   const cloneLook = () => (s.look ? { ...s.look } : null);
   let sim = null, result = null;
 
@@ -54,15 +58,15 @@ export function createMeta(storage, { allOpen = false } = {}) {
     view: () => ({
       name: s.name, visited: s.visited.slice(), wins: s.wins, trips: s.trips, seen: s.seen.slice(), tasted: s.tasted.slice(), places: s.places.slice(),
       coins: s.coins, cars: CARS.map((c) => ({ id: c.id, price: c.price, ability: { ...c.ability }, owned: s.owned.includes(c.id), afford: s.coins >= c.price })), car: s.car, ability: { ...carOf(s.car).ability }, best: { ...s.best },
-      look: cloneLook(), castId: s.castId, unlocked: unlocked(), level: (id) => IDS.indexOf(id) + 1, last: s.last,
+      look: cloneLook(), castId: s.castId, unlocked: unlocked(), areas: areas(), level: (id) => IDS.indexOf(id) + 1, last: s.last,
     }),
     // hidden help for makeTrip: 1 after 3 failures in a row at this place, 2 after 6. Arriving resets it
     ease: (id) => Math.min(2, Math.floor((s.fails[id] || 0) / 3)),
     setName(v) { s.name = tidy(v); save(); return s.name; },
     setLook(v) { s.look = tidyLook(v); save(); return cloneLook(); },
     setCast(id) { s.castId = tidyId(id); save(); return s.castId; },
-    // the first open place you haven't reached. All reached: the one after your last trip, round and round
-    nextDest() { return unlocked().find((d) => !s.visited.includes(d)) || IDS[(IDS.indexOf(s.last) + 1) % IDS.length]; },
+    // the first open place you haven't reached, in the area of your last trip if there is one left. All reached: the one after your last trip, round and round
+    nextDest() { const left = unlocked().filter((d) => !been(d)), here = AREAS.find((a) => a.dests.includes(s.last)); return left.find((d) => here?.dests.includes(d)) || left[0] || IDS[(IDS.indexOf(s.last) + 1) % IDS.length]; },
     select(id) { if (!s.owned.includes(id)) return false; s.car = id; save(); return true; },
     buy(id) { // pays, and you drive it right away
       const c = CARS.find((k) => k.id === id), short = c ? Math.max(0, c.price - s.coins) : 0;
@@ -75,7 +79,7 @@ export function createMeta(storage, { allOpen = false } = {}) {
       sim = to;
       const dest = sim.trip.dest, won = !!sim.won, seconds = Math.round(sim.time * 10) / 10;
       const newPlace = won && !s.visited.includes(dest), old = s.best[dest];
-      const open = unlocked();
+      const open = unlocked(), before = areas();
       s.trips++; s.last = dest;
       for (const f of sim.eaten || []) if (tidyId(f) && !s.tasted.includes(f) && s.tasted.length < 60) s.tasted.push(f);
       for (const q of sim.meals || []) if (q.id && !s.places.includes(q.id)) s.places.push(q.id);
@@ -86,12 +90,13 @@ export function createMeta(storage, { allOpen = false } = {}) {
       const total = sim.startS || sim.only ? 0 : int(sim.coins), picked = Math.min(total, int(sim.picked)), had = s.coins; s.coins = int(s.coins + total);
       const can = CARS.filter((c) => !s.owned.includes(c.id) && c.price > had && c.price <= s.coins).map((c) => c.id); // just became affordable
       const opened = unlocked().find((d) => !open.includes(d)) || null;
+      const after = areas(), areaOpened = after.find((a, i) => a.open && !before[i].open)?.id || null, areaDone = after.find((a, i) => a.done && !before[i].done)?.id || null; // areaDone also when every place is open anyway
       const car = CARS.find((c) => !s.owned.includes(c.id)), places = IDS.length - s.visited.length;
       const nextGoal = !won ? { kind: 'place', id: dest, left: Math.ceil(sim.trip.total - sim.S), unit: 'm' }
         : opened ? { kind: 'next', id: opened, left: places, unit: 'places' }
         : car ? { kind: 'car', id: car.id, left: Math.max(0, car.price - s.coins), unit: 'coins' }
         : places ? { kind: 'places', id: 'places', left: places, unit: 'places' } : { kind: 'time', id: dest, left: s.best[dest] ?? seconds, unit: 's' };
-      result = { won, dest, seconds, energyLeft: Math.max(0, Math.round(sim.energy)), eaten: (sim.eaten || []).slice(), meals: (sim.meals || []).map(({ food, place, where }) => ({ food, place, where })), progress: won ? 1 : Math.min(0.99, sim.S / sim.trip.total), newPlace: real && newPlace, opened, newBest: real && !!old && seconds < old, coins: { picked, bonus: total - picked, total, purse: s.coins }, nextCar: car ? { id: car.id, price: car.price, left: Math.max(0, car.price - s.coins) } : null, canBuy: can, unlocked: [], nextGoal };
+      result = { won, dest, seconds, energyLeft: Math.max(0, Math.round(sim.energy)), eaten: (sim.eaten || []).slice(), meals: (sim.meals || []).map(({ food, place, where }) => ({ food, place, where })), progress: won ? 1 : Math.min(0.99, sim.S / sim.trip.total), newPlace: real && newPlace, opened, areaOpened, areaDone, newBest: real && !!old && seconds < old, coins: { picked, bonus: total - picked, total, purse: s.coins }, nextCar: car ? { id: car.id, price: car.price, left: Math.max(0, car.price - s.coins) } : null, canBuy: can, unlocked: [], nextGoal };
       save(); return result;
     },
   };

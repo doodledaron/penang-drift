@@ -41,21 +41,27 @@ const slipper = (g, x, y, s, a) => { g.save(); g.translate(x, y); g.rotate(a); g
 
 // destinations: names come from copy.js when it has them, so the sign and the captions agree
 export const PLACE = Object.fromEntries(Object.entries({ chewjetty: ['Jeti Chew', '姓周桥', MAROON], clocktower: ['Menara Jam', '钟楼', MAROON], mural: ['Lebuh Armenian', '壁画街', MAROON], chowrasta: ['Pasar Chowrasta', '巴刹', BLUE], komtar: ['KOMTAR', '光大', BLUE], ckt: ['Char Koay Teow', '炒粿条', MAROON],
-  cornwallis: ['Fort Cornwallis', '康华丽堡', MAROON], peranakan: ['Peranakan Mansion', '侨生博物馆', MAROON], khookongsi: ['Khoo Kongsi', '邱公司', MAROON], kapitan: ['Masjid Kapitan Keling', '', MAROON], chendul: ['Lebuh Keng Kwee', '煎蕊', MAROON], bluemansion: ['Cheong Fatt Tze Mansion', '张弼士故居', MAROON], gurney: ['Persiaran Gurney', '新关仔角', BLUE], keklok: ['Kek Lok Si', '极乐寺', MAROON], hill: ['Bukit Bendera', '升旗山', MAROON], ferringhi: ['Batu Ferringhi', '峇都丁宜', BLUE] })
+  cornwallis: ['Fort Cornwallis', '康华丽堡', MAROON], peranakan: ['Peranakan Mansion', '侨生博物馆', MAROON], khookongsi: ['Khoo Kongsi', '邱公司', MAROON], kapitan: ['Masjid Kapitan Keling', '', MAROON], chendul: ['Lebuh Keng Kwee', '煎蕊', MAROON], bluemansion: ['Cheong Fatt Tze Mansion', '张弼士故居', MAROON], gurney: ['Persiaran Gurney', '新关仔角', BLUE], keklok: ['Kek Lok Si', '极乐寺', MAROON], hill: ['Bukit Bendera', '升旗山', MAROON], ferringhi: ['Batu Ferringhi', '峇都丁宜', BLUE],
+  queensbay: ['Queensbay', '皇后湾', BLUE], snaketemple: ['Tokong Ular', '蛇庙', MAROON], airport: ['Lapangan Terbang', '槟城国际机场', BLUE], sampoh: ['Tokong Sam Poh', '三宝宫', MAROON], warmuseum: ['Muzium Perang', '战争博物馆', MAROON], suffolk: ['Suffolk House', '瑟福屋', MAROON], botanic: ['Taman Botani', '槟城植物园', MAROON],
+  watchaya: ['Wat Chaiyamangalaram', '卧佛寺', MAROON], burmese: ['Tokong Burma', '缅佛寺', MAROON], tikus: ['Pasar Pulau Tikus', '浮罗池滑巴刹', BLUE], floatmosque: ['Masjid Terapung', '', MAROON], spicegarden: ['Tropical Spice Garden', '热带香料园', MAROON], tbahang: ['Teluk Bahang', '直落巴巷', BLUE], entopia: ['Entopia', '蝴蝶公园', MAROON], natpark: ['Taman Negara', '槟城国家公园', MAROON],
+  balikpulau: ['Balik Pulau', '浮罗山背', BLUE], paddy: ['Sawah Padi', '稻田', MAROON], durianfarm: ['Kebun Durian', '榴梿园', MAROON], pasirpanjang: ['Pantai Pasir Panjang', '', MAROON] })
   .map(([k, [name, zh, bg]]) => [k, { name: COPY.DEST?.[k]?.name || name, zh: COPY.DEST?.[k]?.zh || zh, bg }]));
-// street plates and hotel boards. ferringhi and hill are the gurney and airitam legs when the trip ends there.
+// street plates and hotel boards
 const nm = (z, a, b, c) => { const s = COPY.STAGE?.[z] || {}; return [s.name || a, s.en || b, s.zh || c]; };
 export const ROAD = { ...Object.fromEntries(['armenian', 'pantai', 'weld', 'penang', 'chulia'].map((z) => [z, nm(z, z, z, '')])), gurney: nm('gurney', 'Persiaran Gurney', 'Gurney Drive', '新关仔角'), airitam: nm('airitam', 'Jalan Air Itam', 'Air Itam Road', '亚依淡'),
-  ferringhi: ['Jalan Batu Ferringhi', 'Batu Ferringhi Road', '峇都丁宜'], hill: ['Jalan Stesen Bukit Bendera', 'Hill Railway Road', '升旗山'] };
+  ferringhi: ['Jalan Batu Ferringhi', 'Batu Ferringhi Road', '峇都丁宜'], hill: ['Jalan Stesen Bukit Bendera', 'Hill Railway Road', '升旗山'], bayan: nm('bayan', 'Jalan Sultan Azlan Shah', 'Bayan Lepas', '峇六拜'), balik: nm('balik', 'Jalan Balik Pulau', 'Balik Pulau', '浮罗山背') };
 // George Town street plates: [name, second line, postcode]. The second line is English on the older plates and Chinese, Jawi or Tamil on the newer ones (Jawi and Tamil left out: not checked by a reader).
 // Side streets are ones that really meet or run beside the road you are on. Wording follows photos of the real plates.
 export const PLATE = { armenian: ['Lebuh Armenian', '本頭公巷', '10200'], pantai: ['Lebuh Pantai', 'Beach St', '10300'], weld: ['Pengkalan Weld', 'Weld Quay', '10300'], penang: ['Jalan Penang', 'Penang Rd', '10000'], chulia: ['Lebuh Chulia', 'Chulia St', '10200'],
   gurney: ['Persiaran Gurney', 'Gurney Drive', '10250'], airitam: ['Jalan Air Itam', 'Air Itam Rd', '11500'], ferringhi: ['Jalan Batu Ferringhi', '', '11100'], hill: ['Jalan Stesen Bukit Bendera', '', '11500'],
   acheh: ['Lebuh Acheh', 'Acheen St', '10200'], greenhall: ['Jalan Green Hall', '大咯巷', '10200'], lpenang: ['Lebuh Penang', '唐人街', '10200'], victoria: ['Lebuh Victoria', 'Victoria St', '10300'], kimberley: ['Lebuh Kimberley', 'Kimberley St', '10100'],
-  campbell: ['Lebuh Campbell', 'Campbell St', '10100'], macalister: ['Jalan Macalister', 'GEORGE TOWN', '10450'], pheechoon: ['Jalan Phee Choon', 'GEORGE TOWN', '10050'], lovelane: ['Love Lane', '', '10200'], pintaltali: ['Jalan Pintal Tali', '義福街', '10100'], burma: ['Lorong Burma', '', '10250'] };
-export const SIDE = { armenian: ['acheh', 'lpenang'], pantai: ['greenhall', 'lpenang'], weld: ['victoria', 'armenian'], penang: ['kimberley', 'campbell', 'macalister', 'pheechoon'], chulia: ['lovelane', 'pintaltali', 'lpenang'], gurney: ['burma'] };
+  campbell: ['Lebuh Campbell', 'Campbell St', '10100'], macalister: ['Jalan Macalister', 'GEORGE TOWN', '10450'], pheechoon: ['Jalan Phee Choon', 'GEORGE TOWN', '10050'], lovelane: ['Love Lane', '', '10200'], pintaltali: ['Jalan Pintal Tali', '義福街', '10100'], burma: ['Lorong Burma', '', '10250'],
+  bayan: ['Jalan Sultan Azlan Shah', '', '11900'], balik: ['Jalan Balik Pulau', '', '11000'], aziz: ['Jalan Aziz Ibrahim', '', '11900'], awang: ['Jalan Tun Dr Awang', '', '11900'], mahsuri: ['Jalan Mahsuri', '', '11900'], kgjawa: ['Jalan Kampung Jawa', '', '11900'], maung: ['Jalan Batu Maung', '', '11900'],
+  tsardon: ['Jalan Tun Sardon', '', '11000'], spinang: ['Jalan Sungai Pinang', '', '11000'], pbetong: ['Jalan Pulau Betong', '', '11000'], genting: ['Jalan Genting', '', '11000'], semas: ['Jalan Sungai Emas', '', '11100'] };
+export const SIDE = { armenian: ['acheh', 'lpenang'], pantai: ['greenhall', 'lpenang'], weld: ['victoria', 'armenian'], penang: ['kimberley', 'campbell', 'macalister', 'pheechoon'], chulia: ['lovelane', 'pintaltali', 'lpenang'], gurney: ['burma'], bayan: ['aziz', 'mahsuri', 'kgjawa', 'awang', 'maung'], balik: ['spinang', 'tsardon', 'genting', 'pbetong'], ferringhi: ['semas'], airitam: ['hill'], hill: ['airitam'] };
 // all invented
-export const HOTEL = { gurney: ['PLAZA SENJA', 'HOTEL ANGIN LAUT', 'VISTA OMBAK', 'KONDO CAMAR', 'MENARA RIA'], ferringhi: ['HOTEL OMBAK BIRU', 'TELUK NYIUR', 'RUMAH KETAM', 'NYIUR INN', 'HOTEL SIPUT'] };
+export const HOTEL = { gurney: ['PLAZA SENJA', 'HOTEL ANGIN LAUT', 'VISTA OMBAK', 'KONDO CAMAR', 'MENARA RIA'], ferringhi: ['HOTEL OMBAK BIRU', 'TELUK NYIUR', 'RUMAH KETAM', 'NYIUR INN', 'HOTEL SIPUT'], bayan: ['PANGSAPURI KAPAS', 'HOTEL SAYAP', 'PANGSAPURI KEMBOJA', 'KONDO LAMPU SULUH', 'HOTEL KOPER'] };
+export const KILANG = ['KILANG CIP & WAYAR', 'KILANG SKRU KECIL', 'KILANG KIPAS'];
 export const AWAY = [1000, 500, 300, 100];
 // name -> [px w, px h, draw]
 const ART = {
@@ -100,9 +106,20 @@ const ART = {
   gFerringhi: [1020, 280, gantry(BLUE, [[UP, 'Teluk Bahang', 'Taman Negara'], [LEFT, 'Pantai', 'Batu Ferringhi']])],
   gAiritam: [1020, 280, gantry(BLUE, [[RIGHT, 'Bukit Bendera', 'Penang Hill'], [UP, 'Kek Lok Si', 'Paya Terubong']])],
   gHill: [1020, 280, gantry(BLUE, [[UP, 'Bukit Bendera', 'Stesen Keretapi'], [LEFT, 'Air Itam', 'Kek Lok Si']])],
+  // out of town. Which way each place lies is checked on the map, which board shows it is ours
+  gBayan: [1020, 280, gantry(BLUE, [[UP, 'Lap. Terbang', 'Bayan Lepas'], [LEFT, 'Batu Maung', 'Teluk Tempoyak']])],
+  gMaung: [1020, 280, gantry(BLUE, [[UP, 'Batu Maung', 'Teluk Tempoyak'], [RIGHT, 'Teluk Kumbar', 'Balik Pulau']])],
+  gUtara: [1020, 280, gantry(BLUE, [[UP, 'George Town', 'Pengkalan Weld'], [RIGHT, 'Jambatan P. Pinang', 'Butterworth', true]])],
+  gJeti: [1020, 280, gantry(BLUE, [[UP, 'Jeti Klan', 'Pengkalan Weld'], [LEFT, 'KOMTAR', 'Jalan Penang']])],
+  gBalik: [1020, 280, gantry(BLUE, [[UP, 'Balik Pulau', 'Pekan'], [RIGHT, 'Sungai Pinang', 'Pantai Acheh']])],
+  gBetong: [1020, 280, gantry(BLUE, [[UP, 'Pulau Betong', 'Pantai Pasir Panjang'], [RIGHT, 'Sungai Burung', 'Sawah Padi']])],
+  gBahang: [1020, 280, gantry(BLUE, [[UP, 'Teluk Bahang', 'Taman Negara'], [LEFT, 'Balik Pulau', 'Entopia']])],
+  gBotani: [1020, 280, gantry(BLUE, [[UP, 'Taman Botani', 'Botanic Gardens'], [LEFT, 'George Town', 'KOMTAR']])],
+  gTurun: [1020, 280, gantry(BLUE, [[UP, 'Persiaran Gurney', 'Pulau Tikus'], [RIGHT, 'George Town', 'KOMTAR']])],
+  jDurian: [512, 256, board(YEL, 'DURIAN JATUH', 'JAGA KEPALA', BLACK, RED, BLACK)], jAyam: [512, 256, board(YEL, 'AYAM MELINTAS', 'Ayam dulu', BLACK, RED, BLACK)], jMonyet: [512, 256, board(YEL, 'JANGAN BAGI', 'MONYET MAKAN', BLACK, RED, BLACK)],
   sFood: [512, 220, board(MAROON, 'ANJUNG GURNEY', 'Hawker Centre 小贩')], sNight: [512, 220, board(MAROON, 'PASAR MALAM', 'Night Market 夜市')], sKek: [512, 220, board(MAROON, 'KEK LOK SI', '极乐寺')], sHill: [512, 220, board(MAROON, 'BUKIT BENDERA', 'Penang Hill 升旗山')], sBeach: [512, 220, board(MAROON, 'PANTAI', 'Beach 海滩')],
   ...Object.fromEntries(Object.entries(PLATE).map(([k, q]) => ['n_' + k, [520, 164, (g, w, h) => street(g, w, h, ...q)]])),
-  ...Object.fromEntries(Object.values(HOTEL).flat().map((a) => ['h_' + a, [560, 110, (g, w, h) => { rr(g, 0, 0, w, h, 12, '#2a3350'); text(g, a, w / 2, h / 2 + 4, w - 40, 84, '#fff3dc', 'center', 900); }]])),
+  ...Object.fromEntries([...Object.values(HOTEL).flat(), ...KILANG].map((a) => ['h_' + a, [560, 110, (g, w, h) => { rr(g, 0, 0, w, h, 12, '#2a3350'); text(g, a, w / 2, h / 2 + 4, w - 40, 84, '#fff3dc', 'center', 900); }]])),
   toll: [1020, 130, (g, w, h) => { plate(g, w, h, GREEN, WHITE, 18); text(g, 'PLAZA TOL JAMBATAN P. PINANG', w / 2, h / 2 + 3, w - 60, 76, WHITE); }],
   tTag: [250, 120, (g, w, h) => { plate(g, w, h, '#1b1b22', WHITE, 16); text(g, '↓ TAG', w / 2, h / 2 + 3, w - 30, 74, '#39e58a'); }], tKad: [250, 120, (g, w, h) => { plate(g, w, h, '#1b1b22', WHITE, 16); text(g, '↓ KAD', w / 2, h / 2 + 3, w - 30, 74, '#39e58a'); }],
   pasar: [1020, 170, (g, w, h) => { rr(g, 0, 0, w, h, 14, '#f7efd9'); text(g, 'PASAR CHOWRASTA', w / 2, h / 2 + 4, w - 50, 122, '#a3342b', 'center', 900); }],
@@ -148,6 +165,7 @@ const POST = {
   sehala: [['sehala', 1.7, 2.5]], awas: [['awas', 1.3, 2.45], ['awasP', 1.2, 1.55]], cross: [['cross', 1.35, 2.35]], laju: [['laju', 1.7, 2.3]], bas: [['bas', 1.05, 2.3]], basLane: [['basLane', 1.7, 2.5]], moto: [['moto', 1.2, 2.4]], park: [['park', 1.05, 2.4]],
   seni: [['seni', 1.75, 2.45]], jeti: [['jeti', 1.75, 2.45]], jam: [['jam', 1.75, 2.45]], sFood: [['sFood', 1.75, 2.45]], sNight: [['sNight', 1.75, 2.45]], sKek: [['sKek', 1.75, 2.45]], sHill: [['sHill', 1.75, 2.45]], sBeach: [['sBeach', 1.75, 2.45]],
   jSignal: [['jSignal', 1.75, 2.3]], jSlip: [['jSlip', 1.25, 2.5], ['jSlipP', 1.45, 1.55]], jUncle: [['jUncle', 1.25, 2.5], ['jUncleP', 1.45, 1.55]], jHorn: [['jHorn', 1.75, 2.3]], jKopi: [['jKopi', 1.75, 2.3]], jWind: [['jWind', 1.9, 2.35]], jSelfie: [['jSelfie', 1.9, 2.35]],
+  jDurian: [['jDurian', 1.75, 2.3]], jAyam: [['jAyam', 1.75, 2.3]], jMonyet: [['jMonyet', 1.75, 2.3]],
 };
 export function signGeo(key, s) {
   const k = new SignGeo();
@@ -156,7 +174,7 @@ export function signGeo(key, s) {
     const x = s * 5.7; k.bar(0.22, 9.5, 0.22, x, 4.75, 0); k.bar(4.6, 0.16, 0.16, x - s * 2.3, 9.25, 0); for (const l of [4.4, 1.6]) k.panel('head', s * l, 8.3, 0.16, 0.66);
     k.bar(0.5, 1.4, 0.2, x, 2.75, 0.08, DARK).panel('head', x, 2.75, 0.24, 0.6); return k.build();
   }
-  const list = POST[key], top = Math.max(...list.map((q) => q[2])); k.bar(0.09, top, 0.09, 0, top / 2, 0, STEEL); for (const [n, w, y] of list) k.panel(n, 0, y, 0.09, w); return k.build();
+  const list = POST[key] || [[key, 1.9, 2.45]], top = Math.max(...list.map((q) => q[2])); k.bar(0.09, top, 0.09, 0, top / 2, 0, STEEL); for (const [n, w, y] of list) k.panel(n, 0, y, 0.09, w); return k.build();
 }
 
 // ---- paint on the road

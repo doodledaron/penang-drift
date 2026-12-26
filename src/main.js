@@ -30,7 +30,7 @@ const CAST = COPY.CAST || [], IDLE_S = 330; // where the parked car waits behind
 async function boot() {
   await Promise.all(['900 20px Nunito', '400 20px Bungee', '600 20px "Barlow Semi Condensed"'].map((f) => document.fonts.load(f).catch(() => {}))); // shop signs are painted on canvas, so fonts must be in first
   const canvas = document.getElementById('c');
-  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch { document.getElementById('ui').innerHTML = '<p style="padding:40px 24px;font-size:20px">This browser has no WebGL, so the 3D game cannot run. Try Chrome or Safari.</p>'; return; }
+  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch { document.getElementById('ui').innerHTML = `<p style="padding:40px 24px;font-size:20px">${COPY.UI.noWebgl}</p>`; return; }
 
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.3, 700); scene.add(camera);
   const street = new Street(scene), look = createLook(renderer, scene, camera), smoke = new Smoke(scene), minds = new Minds(scene), pool = new VehiclePool(scene), effects = createEffects(scene, { calm }), coins = new Coins(scene), feel = effects.feel;
@@ -52,7 +52,7 @@ async function boot() {
   setCar(meta.view().car || 'player'); dress();
   const who = () => CAST.find((c) => c.id === meta.view().castId) || CAST[0];
   const myName = () => meta.view().name || who()?.name || 'Ah Kao';
-  const vars = (o = {}) => ({ name: myName(), place: placeName(trip?.dest || dest), energy: Math.max(0, Math.round(sim?.energy ?? 100)), left: sim ? Math.ceil(Math.max(0, trip.total - sim.S)) : 0, ...o });
+  const vars = (o = {}) => ({ name: myName(), place: placeName(trip?.dest || dest), from: placeName(trip?.from || 'bridge'), energy: Math.max(0, Math.round(sim?.energy ?? 100)), left: sim ? Math.ceil(Math.max(0, trip.total - sim.S)) : 0, ...o });
   const line = (a, o) => fill(pick(a), vars(o));
 
   function resize() {
@@ -117,7 +117,7 @@ async function boot() {
     introT = 0; intro = createIntro({ scene, camera, car, avatar, bend, cam: { pos: camera.position.clone(), look: camera.position.clone().addScaledVector(dir, 12), fov: camera.fov } });
   }
   function go() { intro?.dispose(); intro = null; avatar.visible = false; car.setDoor?.(0); car.position.set(0, 0, 0); state = 'run'; uncleZ = 5.2; ui.clear(); ui.screen('hud'); ui.hud(sim, stageAt(sim.S)); audio.play('rev');
-    ui.big(line(COPY.TRIP.start)); after(1.7, () => ui.bubble(pick(COPY.UNCLE.start), atUncle, 1.8)); }
+    { const hi = COPY.TRIP.start.filter((t) => trip.from === 'bridge' || !/bridge/i.test(t)); ui.big(line(hi.length ? hi : COPY.TRIP.start)); } after(1.7, () => ui.bubble(pick(COPY.UNCLE.start), atUncle, 1.8)); }
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); if (state === 'intro') intro?.skip(); pause(); ui.lost(true); }); canvas.addEventListener('webglcontextrestored', () => ui.lost(false));
   function pause() { if (state !== 'run') return; state = 'pause'; ui.paused(); audio.hungry?.(0); audio.engine(0, false); audio.setIntensity(0); }
   function resume() { if (state !== 'pause') return; ui.closeSheet(); state = 'run'; hurry = 0.6; }
@@ -141,10 +141,10 @@ async function boot() {
       const f = { over: () => (endInfo?.r.won ? toMap() : begin(only)), pause: resume, intro: () => intro?.skip(), menu: () => !ui.sheetOpen && (meta.view().name ? toMap() : toCast()), cast: toMap, map: () => begin(null, true) }[state]; if (f) { e.preventDefault(); f(); }
     }
   });
-  let tp = null; // a swipe fires as soon as it is 22 px long, and one long drag can chain two lane changes
+  let tp = null; // a swipe fires as soon as it is 22 px long. One touch does one thing: lift your finger before the next
   let swiped = 0; const road = (e) => e.target === canvas || e.target.closest?.('.sig');
   addEventListener('pointerdown', (e) => { if (!road(e)) return; audio.unlock(); if (state === 'intro') return intro?.skip(); if (state === 'run') { tp = { id: e.pointerId, x: e.clientX, y: e.clientY, ox: e.clientX, oy: e.clientY, t: performance.now(), used: false, sig: e.target !== canvas }; try { e.target.setPointerCapture(e.pointerId); } catch {} } });
-  addEventListener('pointermove', (e) => { if (!tp || e.pointerId !== tp.id) return; const dx = e.clientX - tp.x, dy = e.clientY - tp.y, need = tp.used ? 58 : 22; if (Math.max(Math.abs(dx), Math.abs(dy)) < need) return; act(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'l' : 'r') : dy < 0 ? 'u' : 'd'); tp.x = e.clientX; tp.y = e.clientY; tp.used = true; swiped = performance.now(); });
+  addEventListener('pointermove', (e) => { if (!tp || tp.used || e.pointerId !== tp.id) return; const dx = e.clientX - tp.x, dy = e.clientY - tp.y; if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return; act(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'l' : 'r') : dy < 0 ? 'u' : 'd'); tp.used = true; swiped = performance.now(); });
   const up = (e) => { if (!tp || e.pointerId !== tp.id) return; const dx = e.clientX - tp.ox, dy = e.clientY - tp.oy, m = Math.max(Math.abs(dx), Math.abs(dy)); if (!tp.used && e.type === 'pointerup' && m > 9) { act(Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'l' : 'r') : dy < 0 ? 'u' : 'd'); swiped = performance.now(); } else if (!tp.used && !tp.sig && e.type === 'pointerup' && performance.now() - tp.t < 260) act('u'); tp = null; };
   addEventListener('pointerup', up); addEventListener('pointercancel', up);
   for (const t of ['touchmove', 'gesturestart', 'contextmenu', 'dblclick']) document.addEventListener(t, (e) => { if (!e.target.closest?.('.scroll,.tabs,.opts,#mapbox,input')) e.preventDefault(); }, { passive: false });
@@ -156,7 +156,7 @@ async function boot() {
   const atUncle = (o) => proj(o, uncle.position.x, 2.4, uncle.position.z); const atMe = (o) => proj(o, car.position.x, 2.4, 0);
   const pan = (n) => clamp(n.x / 5, -1, 1);
   const sfx = (a, b, o) => audio.play(audio.has?.(a) ? a : b, o);
-  const SOUND = { gas: 'rev', gostan: 'beep', snake: 'motor', hog: 'motor', nosig: 'screech', insta: 'screech', follow: 'screech', wrong: 'blink', decor: 'blink', fake: 'blink', maybe: 'blink', door: 'bump', highbeam: 'horn', cross: 'oi', double: 'blink' };
+  const SOUND = { gas: 'rev', gostan: 'beep', snake: 'motor', fly: 'fly', hog: 'motor', nosig: 'screech', insta: 'screech', follow: 'screech', wrong: 'blink', decor: 'blink', fake: 'blink', maybe: 'blink', door: 'bump', highbeam: 'horn', cross: 'oi', double: 'blink' };
   function onEvent(e) {
     if (!only) meta.event(e, sim);
     const n = e.n;
@@ -165,7 +165,7 @@ async function boot() {
       case 'horn': if (sim.boosts?.horn > 0) sfx('superhorn', 'horn', { long: true }); else audio.play('horn'); haptic('horn'); hop = 0.2; break;
       case 'brake': audio.play('screech', { vol: 0.5, power: clamp(sim.v / 40, 0.2, 1) }); for (const s of [-0.7, 0.7]) for (let i = 0; i < 3; i++) smoke.puff(s, 0.2, 1.6, { size: 0.6 }); break;
       case 'near': if ((HABITS.includes(e.habit) || e.habit === 'stroll') && !met.has(e.habit)) { met.add(e.habit); ui.tell(e.habit); } break;
-      case 'act': { const h = e.habit, s = h === 'fake' && !n.sig ? 'screech' : SOUND[h]; if (s) audio.play(s, { pan: pan(n), vol: h === 'highbeam' || s === 'screech' ? 0.35 : undefined }); /* a fake must not sound different from a real one */ break; }
+      case 'act': { const h = e.habit, s = h === 'fake' && !n.sig ? 'screech' : SOUND[h]; if (s) audio.play(s, { pan: pan(n), secs: h === 'fly' ? n.T : undefined, vol: h === 'highbeam' || s === 'screech' ? 0.35 : undefined }); /* a fake must not sound different from a real one */ break; }
       case 'part': audio.play('motor', { pan: pan(n) }); break;
       case 'close': if (Math.random() < 0.3) ui.bubble(pick(COPY.LINES.close), atMe, 1); break;
       case 'read': audio.play('read', { combo: e.combo }); if (e.combo % 4 === 0) ui.big(pick(COPY.LINES.read), '', true); break;
@@ -197,9 +197,9 @@ async function boot() {
     if (o.cause === 'crash') { smash(o.n, 'final'); sfx('crash_full', 'crash'); shake = 1.1; spin = (o.n.x - sim.x || Math.random() - 0.5) > 0 ? 1 : -1; smoke.burst(sim.x, 0.9, -1.8, ['#fff', '#ffc93c', '#e8392b', '#ff9a3c'], 26); for (let i = 0; i < 10; i++) smoke.puff(sim.x, 0.7, -1.7, { size: 1.1, life: 1, color: '#d8ccc8' }); after(0.45, () => ui.bubble(pick(COPY.UNCLE.caught), atUncle, 1.4)); }
     else if (o.cause === 'police') { // nobody is hurt: they sit on the road and scold you while the police arrive
       const P = COPY.POLICE || {}; audio.play('screech', { vol: 0.6 }); shake = 0.6; feel.hitStop(0.1); audio.siren?.(true); smoke.burst(sim.x, 0.6, -1.8, ['#fff', '#ffe28a'], 10);
-      after(0.4, () => ui.bubble(pick((o.habit === 'stroll' ? P.walker : P.person) || ['Eh! My hand is up!']), atCar(o.n), 1.6)); after(1.1, () => { police ||= addPolice(); if (police) { uncleZ = 14; police.visible = true; police.position.set(sim.x > 1 ? sim.x - 3.6 : sim.x + 3.6, 0, 16); } });
-      after(1.7, () => { document.body.classList.add('wasted'); sfx('wasted', 'caught'); ui.wasted(P.title || 'WASTED!'); }); after(2.6, () => ui.bubble(pick(P.officer || ['Licence, please.']), (q) => proj(q, police ? police.position.x : 0, 2.7, police ? police.position.z : 0), 1.7));
-      after(4.4, () => { state = 'over'; audio.siren?.(false); ui.clear(); ui.screen(null); ui.result(o, r, sim, { practice, signals, fails: (meta.ease?.(trip.dest) || 0) * 3, title: P.title || 'WASTED!', sub: line((o.habit === 'stroll' ? P.walkerLines : P.lines) || ['Police come liao.']) }); audio.music('over'); }); return;
+      after(0.4, () => ui.bubble(pick((o.habit === 'stroll' ? P.walker : o.habit === 'fly' ? P.fly : P.person) || ['Eh! My hand is up!']), atCar(o.n), 1.6)); after(1.1, () => { police ||= addPolice(); if (police) { uncleZ = 14; police.visible = true; police.position.set(sim.x > 1 ? sim.x - 3.6 : sim.x + 3.6, 0, 16); } });
+      after(1.7, () => { document.body.classList.add('wasted'); sfx('wasted', 'caught'); ui.wasted(P.title || 'WASTED!'); }); after(2.6, () => ui.bubble(pick((P.officer || ['Licence, please.']).filter((t) => o.habit !== 'fly' || !/hand/i.test(t))), (q) => proj(q, police ? police.position.x : 0, 2.7, police ? police.position.z : 0), 1.7));
+      after(4.4, () => { state = 'over'; audio.siren?.(false); ui.clear(); ui.screen(null); ui.result(o, r, sim, { practice, signals, fails: (meta.ease?.(trip.dest) || 0) * 3, title: P.title || 'WASTED!', sub: line((o.habit === 'stroll' ? P.walkerLines : o.habit === 'fly' ? P.flyLines : P.lines) || ['Police come liao.']) }); audio.music('over'); }); return;
     } else if (o.cause === 'empty') { audio.play('gostan'); for (let i = 0; i < 12; i++) after(i * 0.1, () => smoke.puff(sim.x, 1, -1.6, { size: 0.9, life: 1.1, color: '#8d8790' })); after(0.3, () => ui.bubble(line(COPY.LINES.low), atMe, 1.6)); }
     else { audio.play('bump'); shake = 0.5; after(0.35, () => { audio.play('caught'); shake = 0.9; ui.bubble(pick(COPY.UNCLE.caught), atUncle, 1.6); }); }
     after(1.5, () => { state = 'over'; ui.clear(); ui.screen(null); ui.result(o, r, sim, { practice, signals, fails: (meta.ease?.(trip.dest) || 0) * 3, title: practice ? pick(COPY.HABIT[o.habit]?.dead || COPY.HABIT.block.dead) : line(COPY.TRIP.fail), sub: o.cause === 'empty' ? line(COPY.LINES.low) : practice ? '' : pick(COPY.HABIT[o.habit]?.dead || COPY.HABIT.block.dead) }); audio.music('over'); });
@@ -209,7 +209,7 @@ async function boot() {
     ui.big(line(COPY.TRIP.win), '', true); avatar.visible = true; avatar.position.set(car.position.x + 2.3, 0, 1.6); avatar.rotation.set(0, 0, 0); avatar.scale.setScalar(1.15);
     for (let i = 0; i < 5; i++) after(i * 0.35, () => { if (!i) effects.arrive(car.position, sim.S); smoke.burst(car.position.x + (Math.random() - 0.5) * 5, 2 + Math.random() * 1.5, -1, ['#ffc93c', '#e8392b', '#fff', '#2e9d6a', '#3f9ed6'], 16); });
     const says = COPY.DEST[trip.dest]?.arrive || []; after(1.3, () => { const l = pick(says); ui.bubble(l, (o) => proj(o, car.position.x + 4.4, 1.7, -3), 2.2); });
-    after(3.6, () => { state = 'over'; ui.clear(); if (r.opened) after(0.5, () => sfx('unlock', 'newbest')); last.delete(trip.dest); ui.result(null, r, sim, { practice, signals, title: practice ? (COPY.UI.practiceDone || 'Practice done!') : line(COPY.TRIP.win), sub: practice || r.opened ? '' : pick(says) }); });
+    after(3.6, () => { state = 'over'; ui.clear(); if (r.opened || r.areaOpened) after(0.5, () => sfx('unlock', 'newbest')); if (r.areaOpened && COPY.LINES.area) after(1.6, () => sfx('cheer', 'read')); last.delete(trip.dest); ui.result(null, r, sim, { practice, signals, title: practice ? (COPY.UI.practiceDone || 'Practice done!') : line(COPY.TRIP.win), sub: practice || r.opened ? '' : pick(says) }); });
   }
 
   // ---- frame
@@ -221,7 +221,7 @@ async function boot() {
   const ride = carStart(), rideIn = { x: 0, vx: 0, v: 0, brake: false, low: false }; let crash = null, crashWith; const smash = (n, kind) => { crash = crashStart({ x: sim.x, vx: sim.vx, v: sim.v, dx: n ? n.x - sim.x : 0, dz: n ? n.d : 1, model: n?.model, side: !!n && Math.abs(n.x - sim.x) > 1, kind }); crashWith = n && pool.live?.get(n.id); };
   const homeO = {}; let worldT = 0; const CUES = [[1.32, 'door_open'], [2.42, 'door'], [2.62, 'engine_start']];
   const eye = new THREE.Vector3(), _v = new THREE.Vector3();
-  let lesson = 9; const TEACH = [[25, 'Swipe left or right to change lane', 'Left or right arrow to change lane'], [170, 'Tap the road to horn', 'Up arrow or Space to horn'], [330, 'Swipe down to brek', 'Down arrow to brek']], coarse = matchMedia('(pointer: coarse)').matches;
+  let lesson = 9; const TEACH = [[25, COPY.UI.teachMoveTouch, COPY.UI.teachMoveKeys], [170, COPY.UI.teachHornTouch, COPY.UI.teachHornKeys], [330, COPY.UI.teachBrakeTouch, COPY.UI.teachBrakeKeys]], coarse = matchMedia('(pointer: coarse)').matches;
   function teach() { const k = TEACH[lesson]; if (k && sim.S > k[0] && ui.free) { ui.hint(k[coarse ? 1 : 2]); lesson++; } } // one thing at a time, on the very first trip
   function foodSign() { // next food stop on this trip, and what happens when you drive past it
     if (only) { ui.foodAhead(null); street.stopGlow?.(false); return; }
@@ -248,7 +248,7 @@ async function boot() {
     // traffic
     if (live && state !== 'intro') coins.update(sim.items, sim.S, time, { x, rush: sim.rush || 0 });
     if (live) {
-      const ids = new Set(); for (const n of sim.npcs) { if (n.d > 130 || n.d === 999) continue; ids.add(n.id); const o = pool.get(n), st2 = n.startle > 0 ? Math.sin(n.startle * 30) * 0.05 : 0; const bad = trip.bumps?.some((b) => sim.S + n.d > b.S && sim.S + n.d < b.S + b.len); o.position.set(n.x, (st2 > 0 ? st2 : 0) + (bad && n.model !== 'person' ? jolt(sim.S + n.d) * 0.1 : 0), -n.d); o.rotation.y = -n.yaw; o.body.rotation.z = n.roll; o.lights(n.blink, n.brake, n.rev, time + n.id * 0.13);
+      const ids = new Set(); for (const n of sim.npcs) { if (n.d > 130 || n.d === 999) continue; ids.add(n.id); if (n.role === 'fly' && n.acted && !n.byGone && !n.hit && n.T < 0.15) { n.byGone = true; sfx('fly_by', 'motor', { pan: pan(n) }); } const o = pool.get(n), st2 = n.startle > 0 ? Math.sin(n.startle * 30) * 0.05 : 0; const bad = trip.bumps?.some((b) => sim.S + n.d > b.S && sim.S + n.d < b.S + b.len); o.position.set(n.x, (st2 > 0 ? st2 : 0) + (bad && n.model !== 'person' ? jolt(sim.S + n.d) * 0.1 : 0), -n.d); o.rotation.y = -n.yaw; o.body.rotation.z = n.roll; o.lights(n.blink, n.brake, n.rev, time + n.id * 0.13);
         if (n.model === 'person') o.scale.setScalar(1.25); if (o.beam) o.beam.visible = night > 0.3 || n.role === 'gas'; if (state === 'run') { if (n.role === 'gas' && (n.state === 'surge' || n.state === 'hold') && Math.random() < dt * (n.state === 'surge' ? 70 : 18)) smoke.puff(n.x - 0.4, 0.35, -n.d + 2.2, { size: 0.7, life: 0.6, color: '#8f8791' }); if (Math.abs(n.yaw) > 0.12 && n.model !== 'moto' && n.model !== 'bicycle' && n.role === 'cut' && Math.random() < dt * 40) smoke.puff(n.x + Math.sign(n.yaw) * 0.7, 0.2, -n.d + 1.6, { size: 0.6, life: 0.45 }); if (n.rev && !n.beepT) n.beepT = 0; if (n.rev && (n.beepT -= dt) <= 0) { n.beepT = 0.34; audio.play('beep', { pan: pan(n), vol: 0.6 }); } } }
       pool.sweep(ids); minds.update(sim, sim.boosts?.minds > 0 && state === 'run'); if (state === 'run') { ui.hud(sim, st); foodSign(); teach(); audio.engine(clamp((sim.v - 12) / 34, 0, 1), true); audio.traffic?.(sim.npcs, sim.x); audio.setIntensity(clamp(st.progress * 0.6 + (sim.uncleT > 0 && sim.uncleArmed ? 0.4 : 0), 0, 1)); if (!only && !almost && st.toGo < 420 && st.toGo > 120) { almost = true; ui.big(line(COPY.TRIP.almost), '', true); } }
           pin.visible = !only && trip.total - sim.S < 150 && !sim.won; if (pin.visible) { pin.position.set(-6.1, state === 'arrived' ? 3.4 : 2.4, sim.S - trip.total); pin.userData.bob?.(time); }
@@ -287,7 +287,7 @@ const g = feel.time(dt); if (state === 'run') advance(g); draw(state === 'pause'
   let frozen = false;
   setQuality(quality); toMenu();
   // compile shaders and upload every texture up front so the first run doesn't stutter
-  for (const m of ['hatch', 'sedan', 'mpv', 'van', 'lorry', 'bus', 'trishaw', 'moto', 'bicycle', 'person']) if (DIM[m]) { const n = { id: -1 - Math.random(), model: m, tint: 0 }; pool.get(n).position.set(0, -50, -20); }
+  for (const m of ['hatch', 'sedan', 'mpv', 'van', 'lorry', 'bus', 'trishaw', 'moto', 'flymoto', 'bicycle', 'person']) if (DIM[m]) { const n = { id: -1 - Math.random(), model: m, tint: 0 }; pool.get(n).position.set(0, -50, -20); }
   if ((police = addPolice())) { police.position.set(0, -50, -20); police.visible = false; }
   const all = []; scene.traverse((o) => { if (o.material) for (const k of ['map', 'emissiveMap']) if (o.material[k]) renderer.initTexture(o.material[k]); if (!o.visible) { all.push(o); o.visible = true; } }); renderer.compile(scene, camera); draw(0.001); all.forEach((o) => { o.visible = false; }); pool.sweep(new Set());
   requestAnimationFrame((t) => { lastT = t; frame(t); });

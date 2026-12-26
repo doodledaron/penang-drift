@@ -115,32 +115,40 @@ export const HABIT = {
     calls: [],
     dead: ["Got people walking la!", "See the yellow flag?", "Tourist also you langgar!"],
   },
+  fly: { // a rider lying flat, cutting across all the lanes
+    name: 'Flying Moto', zh: '飞车',
+    tell: "Hear the engine, he coming across. Go the empty lane.",
+    calls: [],
+    dead: ["That moto fly one!", "Hear the engine, then look la.", "Aiyo, he come from the side."],
+  },
 };
 
 // you hit someone crossing: they sit up scolding, unhurt, and the police arrive. {name} works here too.
 export const POLICE = {
   title: 'WASTED!',
-  lines: ["Never see the hand ah, {name}?", "Trip finish liao.", "Now you walk la.", "They ok. You not ok.", "Next time brake la.", "人没事,你有事!"],
-  officer: ["Stop there. Engine off.", "Lesen mana? IC mana?", "Never see the hand ah?", "Got brake, never use?", "Come, sit in my car."],
+  lines: ["Never see the hand ah, {name}?", "Trip finish liao.", "Now you walk la.", "They ok. You not ok.", "Next time brake la."],
+  officer: ["Stop there. Engine off.", "Lesen mana? IC mana?", "Never see the hand ah?", "Don't know how to use brake?", "You bought your license isit?"],
   walker: ["Hey! We are walking here!", "Oh my god, my hat!", "Where is the mural?", "Is this normal here?!", "Watch out!"],
   walkerLines: ["Tourist also you langgar, {name}?", "Never see the flag ah?", "They ok. You not ok.", "Next time change lane la."],
-  person: ["Oi! My hand up already!", "My laksa! Aiyo!", "Aiyo, my selipar!", "Bak ciu tak stamp ah?!", "Lu siao ah?!"],
+  person: ["Oi! My hand up already!", "KNN where are your eyes?!", "Bak ciu tak stamp ah?!", "Lu siao ah?!"],
+  fly: ["Oi! Never see me ah?!", "My motor! Aiyo!", "Bak ciu tak stamp ah?!", "I so fast also you langgar!", "My new exhaust!"],
+  flyLines: ["Moto also you langgar, {name}?", "Never hear the engine ah?", "He ok. You not ok.", "Next time let him go first la."],
 };
 
 export const UNCLE = {
-  start: ["Oi! Lu khi ta lok?!", "Lu co hamik?! My kopi-o!", "W plate! Tan cit peng!", "Boh tua boh seh!", "Bak ciu tak stamp ah?!", "My char koay teow fell down!", "Celaka! My tau sar pneah!", "别跑!"],
-  bump: ["Lu siao ah?!", "Bak ciu tak stamp!", "Ciak m tiok iok!", "Coay si lor!", "Wa be tahan liao!", "Pek chek! Tan cit peng!", "What the PIN PIN PIN!", "Lu PONNNN! Wait for me!", "One more time, selipar fly!", "My moto balu wash one!"],
-  caught: ["Piak! Kena selipar.", "Boh tua boh seh!", "My kopi all spill! You pay!", "Cannot run liao.", "Sorry also dont know how to say?", "Finally catch you!", "还跑?"],
+  start: ["Oi! Lu ki ta lok?!", "W plate one! Confirm beh sai eh!", "Guai lan ah you! Don't run!", "Ci la ka! Don't run ah you!"],
+  bump: ["Lu siao ah?!", "Bak ciu kena sai??", "KNN! See properly leh", "Gai lahh", "Wa beh tahan liao!", "Lu zo ha mik???", "See properly leh open your eyes big big!", "One more time confirm si liao!"],
+  caught: ["Gai liao la lu!", "Boh dua boh she!", "My kopi all spill! You pay!", "Beh zao liao la lu!", "Sorry also dont know how to say?", "Finally catch you!", "Still run ah?"],
 };
 
 export const LINES = {
-  read: ["Wah, steady!", "Penang lang already!", "Shiok!", "Eh sai! Eh sai!", "看透他了!", "Boleh tahan!", "Pandai la you!", "Nice one!", "Sap sap seoi!", "Ngam ngam!"],
-  rough: ["Aiyo, this road!", "So many holes!", "Slow slow la!", "Bonggol again!", "My kopi spill liao!"],
+  read: ["Wah, steady!", "Certified Penang Lang!", "Shiok!", "Eh sai! Eh sai!", "Walao eh KNN!", "Still Eh Sai gok!", "Pannai lah you", "Gai lah Penang Lang…", "Sap Sap Sui!", "Zhun Zhun nia walao!"],
+  rough: ["Aiyo, this road!", "Beh tahan!", "Slow slow la!", "KNN the road beh sai eh", "My kopi spill liao!"],
   kopi: ["Kopi-o kau! Awake liao!", "Wah, this kopi strong!", "Kopi power!", "Kopi peng! Shiok!", "一杯咖啡乌,醒了!"],
   // energy under 30
-  low: ["Havent eat gok, no energy la!", "So hungry!", "Hand shaking liao!", "Tolong, laksa...", "Cannot tahan liao! Eat first!", "Find food la!", "Stomach making noise liao."],
+  low: ["Havent eat gok, bo lat la!", "So hungry!", "Hand shaking liao!", "Tolong la, jiak peng seng…", "Cannot tahan liao! Eat first!", "Find food la!", "Stomach making noise liao lohh..."],
   // just ate at a famous stall
-  food: ["Sedap! Gia!", "Shiok!", "Penang wan better!", "Full liao! Gia!", "So nice!", "Thank you, boss!", "Next time come again!", "OK, go go go!"],
+  food: ["Ho Jiak! Gia!", "Shiok!", "Penang wan better!", "Jiak Pa Liao! Gia!", "So nice!", "Thank you, boss!", "Next time come again!", "OK, go go go!"],
   // drove past a famous stall
   skipfood: ["Aiyo, the food!", "Eh, never stop ah?", "Food behind liao!", "I hungry la!", "Havent eat gok!"],
   // must eat now or the energy finishes before the destination
@@ -152,11 +160,11 @@ export const LINES = {
   bought: ["Wah, new car!", "Cin sui!", "Eh sai! Gia!", "Huat ah!"],
   broke: ["Aiyo, {n} more coins!", "{n} more coins only!", "Havent enough coins gok."],
   gostan: ["Gostan! Gostan!", "Paiseh! Paiseh!", "Aiyo, sorry sorry!", "Reverse first!", "Never see, never see..."],
-  idle: ["I havent eat gok.", "Lu ciak pa boey?", "Go where today?", "Bridge sure jam.", "Eat laksa or not?", "Dont need signal la.", "Later double park only.", "Ting! Ting! Roti man lai!", "Raining or not?", "Faster la, I hungry.", "Hokkien mee also can.", "先喝咖啡啦。", "In real life please signal ah."],
+  idle: ["I havent eat gok.", "Lu jiak ba buey?", "Go where today?", "Bridge sure jam.", "Eat laksa or not?", "Dont need signal la.", "Later double park only.", "Ting! Ting! Roti man lai!", "Raining or not?", "Faster la, I hungry.", "Hokkien mee also can.", "Lim kopi seng!", "In real life please signal ah."],
   stage: ["New road liao!", "Sit tight ah!", "Sure no parking here.", "换条路了!", "Gia! Sambung!"],
   siao: ["SIAO LIAO!!!", "No need brake!", "Go go go!", "Gila laju!", "癫了癫了!", "Lu siao ah!", "Thau hong!"],
   // survived a big traffic set piece
-  set: ["Settle!", "Wah, so many also can!", "Eh sai! Penang lang liao!", "Not even one scratch!", "Phew! Kam siah!", "过关!"],
+  set: ["Settle!", "Wah, so many also can!", "Eh sai! Penang lang liao!", "Not even one scratch!", "Phew! Kam sia!", "Ho cai everything's good!"],
   // every 10 clean dodges in a row
   streak: ["Penang wan better!", "Ten already! Shiok!", "Ngam ngam!", "Sifu ah you?", "Boh scratch!", "稳!"],
   // a motorbike squeezes past you
@@ -179,6 +187,8 @@ export const LINES = {
   rain: ["Rain liao!", "Sure jam now.", "Aiyo, my laundry!"],
   jam: ["Jam again. Boh pien.", "Pek chek! Boh kalilo!", "Move la!", "So long already!"],
   kl: ["W plate!", "KL lang ah?", "Follow GPS sure lost.", "Dont let him in!"],
+  // a whole area reached, so the next one opens
+  area: ["Wah, can go further liao!", "Next side, gia!", "Eh sai! New area!", "Huat ah! New road!"],
 };
 
 export const UI = {
@@ -200,6 +210,32 @@ export const UI = {
   helpKeys: 'Left / right: change lane. Up or Space: HORN! Down: brake.',
   swipe: 'Swipe left / right to change lane', horn: 'Swipe up: HORN!', brake: 'Swipe down: BRAKE!',
   loading: 'Finding parking...', rotate: 'Turn your phone upright la',
+  // words that used to sit in the screen code
+  tileDrivers: 'Drivers', tileFood: 'Food', character: 'Character', mapTitle: 'Where to?', go: 'Gia!', replay: 'Drive again', base: 'Base', startPin: 'START',
+  placesWord: 'places', firstUp: 'First: {place}', nextUp: 'Next: {place}', allReached: 'All places reached!',
+  morning: 'Morning', noon: 'Noon', evening: 'Evening', night: 'Night',
+  exHealth: '+{n}% health', exCrash: 'Crash hurts {n} less', exHungry: 'Hungry {n} slower', exCoins: '{n} more coins', exRough: 'Bumpy road OK', exBoost: 'Boosters {n} longer',
+  plusEnergy: '+{n} energy', noEnergyZh: 'Bo lat', practiseThis: 'Practise this one', practiceDone: 'Practice done!',
+  helpSignalTouch: 'Arrow buttons: signal. Up to you.', helpSignalKeys: 'Q / E: signal. Up to you.',
+  teachMoveTouch: 'Swipe left or right to change lane', teachMoveKeys: 'Left or right arrow to change lane', teachHornTouch: 'Tap the road to horn', teachHornKeys: 'Up arrow or Space to horn', teachBrakeTouch: 'Swipe down to brek', teachBrakeKeys: 'Down arrow to brek',
+  foodTitle: 'Penang food guide', foodCount: 'You ate at {n} of {all} famous stops. {m} of them are Michelin places.', foodOld: 'Old favourites', ateIt: 'Eaten', onRoad: 'On the road',
+  foodNote: 'From the Michelin Guide {year} list for Penang. This game is not connected to Michelin. Check opening days before you go.',
+  stuck: 'Aiyo, the game stuck. Reload the page. Your places are saved.', reload: 'Reload', noWebgl: 'This browser has no WebGL, so the 3D game cannot run. Try Chrome or Safari.',
+  // areas on the map
+  nextUpArea: 'Next: {place}, {area}', mapFrom: 'From {place}', mapIsland: 'Island', mapPickArea: 'Which area?', mapAreaLocked: 'Finish {area} first', mapHere: 'You are here', mapLocked: 'Locked', mapReached: 'Reached', mapAreaDone: 'All reached liao!', placesReached: '{n} of {all} places reached',
+  newArea: 'New area open!', areaFinished: '{area} finish liao!',
+};
+
+// shorter place names for the bar at the top while driving
+export const SHORT = { mural: 'Armenian Murals', kapitan: 'Kapitan Keling', chendul: 'Penang Rd Cendol', bluemansion: 'Blue Mansion', ckt: 'Chulia Stalls', peranakan: 'Peranakan', clocktower: 'Clock Tower', chowrasta: 'Chowrasta', queensbay: 'Queensbay', sampoh: 'Sam Poh Temple', warmuseum: 'War Museum', botanic: 'Botanic Gardens', watchaya: 'Wat Chaiya', burmese: 'Burmese Temple', tikus: 'Pulau Tikus', floatmosque: 'Floating Mosque', spicegarden: 'Spice Garden', tbahang: 'Teluk Bahang', entopia: 'Entopia', natpark: 'National Park', balikpulau: 'Balik Pulau', paddy: 'Paddy Fields', pasirpanjang: 'Pasir Panjang' };
+
+// what you can wear (ids: characters.js LOOK)
+export const OPTION = {
+  slim: 'Slim', round: 'Round', petite: 'Petite', sturdy: 'Sturdy',
+  short: 'Short', spiky: 'Spiky', wavy: 'Wavy', bob: 'Bob', long: 'Long', ponytail: 'Ponytail', braid: 'Braid', bun: 'Bun', perm: 'Perm', greyshort: 'Greyshort', greybun: 'Greybun', bald: 'Bald', greybald: 'Greybald', tudung: 'Tudung', songkok: 'Songkok', kopiah: 'Kopiah', turban: 'Turban', cap: 'Cap', strawhat: 'Strawhat',
+  tee: 'Tee', singlet: 'Singlet', polo: 'Polo', stripe: 'Stripe', jersey: 'Jersey', batik: 'Batik', bajumelayu: 'Baju Melayu', bajukurung: 'Baju Kurung', kebaya: 'Kebaya', cheongsam: 'Cheongsam', saree: 'Saree', kurta: 'Kurta', office: 'Office', uniform: 'Uniform', hoodie: 'Hoodie', apron: 'Apron',
+  shorts: 'Shorts', jeans: 'Jeans', slacks: 'Slacks', sarong: 'Sarong', skirt: 'Skirt', track: 'Track',
+  none: 'None', glasses: 'Glasses', sunglasses: 'Sunglasses', moustache: 'Moustache', lanyard: 'Lanyard', backpack: 'Backpack', camera: 'Camera', towel: 'Towel', teh: 'Teh', pasar: 'Pasar', flower: 'Flower',
 };
 
 export const STAGE = {
@@ -211,6 +247,10 @@ export const STAGE = {
   chulia: { name: 'Lebuh Chulia', en: 'Chulia Street', zh: '牛干冬', line: 'Backpacker everywhere.' },
   gurney: { name: 'Persiaran Gurney', en: 'Gurney Drive', zh: '新关仔角', line: 'Sure got double park.' },
   airitam: { name: 'Jalan Air Itam', en: 'Air Itam Road', zh: '亚依淡', line: 'Kek Lok Si this way.' },
+  bayan: { name: 'Jalan Sultan Azlan Shah', en: 'Bayan Lepas', zh: '峇六拜', line: 'Factory bus everywhere.' },
+  hill: { name: 'Jalan Stesen Bukit Bendera', en: 'Penang Hill', zh: '升旗山', line: 'Going up the hill side.' },
+  ferringhi: { name: 'Jalan Batu Ferringhi', en: 'Batu Ferringhi', zh: '峇都丁宜', line: 'So many bends. Slowly.' },
+  balik: { name: 'Jalan Balik Pulau', en: 'Balik Pulau', zh: '浮罗山背', line: 'Kampung road liao.' },
 };
 
 export const SHOPS = {
@@ -283,33 +323,33 @@ export const TIER = {
 export const DEST = {
   chewjetty: {
     name: 'Chew Jetty', zh: '姓周桥', sign: 'CHEW JETTY',
-    why: "Ah Ma cook dinner already. Faster!",
-    arrive: ["Ah Ma: Lu ciak pa boey?", "Ah Ma: So late! Come, sit!", "Wah, sea breeze. Shiok!"],
+    why: "Ah Ma cook dinner already. Faster leh!",
+    arrive: ["Ah Ma: Lu jiak ba buey?", "Ah Ma: So late ah! lai, lu zeh diao!", "Wah, sea breeze. Shiok!"],
   },
   clocktower: {
     name: 'Jubilee Clock Tower', zh: '大钟楼', sign: 'CLOCK TOWER',
-    why: "You say 5 minutes. One hour already!",
+    why: "You say 5 minutes one. Now one hour already!",
     arrive: ["Friend: I also just reach.", "Late a bit only la.", "Reach liao! Take photo!"],
   },
   cornwallis: {
     name: 'Fort Cornwallis', zh: '康华丽堡', sign: 'FORT CORNWALLIS',
-    why: "Niece school project due tomorrow!",
-    arrive: ["Quick, take photo of the cannon!", "Homework settle!", "So hot! Find shade first."],
+    why: "Friend from KL want to see the fort.",
+    arrive: ["Quick, take photo of the cannon!", "Wahh finally gao liao…", "So hot! Find shade first."],
   },
   peranakan: {
     name: 'Peranakan Mansion', zh: '侨生博物馆', sign: 'PINANG PERANAKAN',
-    why: "Cousin wedding photo at 4. Dont late!",
-    arrive: ["Wah, cin sui!", "Ngam ngam 4 o clock!", "Quick, everybody waiting!"],
+    why: "Go see see how's Nyonya's house bah!",
+    arrive: ["Wah SUI LAH", "Ngam ngam 4 o clock!", "Quick, everybody waiting!"],
   },
   mural: {
     name: 'Armenian Street Murals', zh: '姐弟共骑', sign: 'BICYCLE MURAL',
     why: "KL cousin want to take photo.",
-    arrive: ["Cousin: Again! My eyes closed!", "Cousin: One more, one more!", "OK, now go and eat."],
+    arrive: ["Wahh finally gao liao…", "Wahh finally gao liao…", "OK, now can jiak pui liao"],
   },
   khookongsi: {
     name: 'Khoo Kongsi', zh: '邱公司', sign: 'KHOO KONGSI',
     why: "Family gathering. All 40 cousins coming!",
-    arrive: ["Wah, so many people!", "Uncle: You park where?", "Cousin: Finally you come!"],
+    arrive: ["Wah, aneh zeh lang ehh..", "Uncle: You park where?", "Cousin: Finally you come!"],
   },
   kapitan: {
     name: 'Kapitan Keling Mosque', zh: '甲必丹吉宁清真寺', sign: 'KAPITAN KELING',
@@ -319,12 +359,12 @@ export const DEST = {
   chowrasta: {
     name: 'Chowrasta Market', zh: '巴刹', sign: 'CHOWRASTA',
     why: "Family want jeruk pala.",
-    arrive: ["Buy two packet la.", "Kui lui? E kiam boh?", "Auntie: Try first, try first!"],
+    arrive: ["Buy two packet la.", "Kui lui?", "Auntie: Try first, try first!"],
   },
   chendul: {
     name: 'Penang Road Cendol', zh: '煎蕊', sign: 'CENDOL',
     why: "So hot! Go drink cendol.",
-    arrive: ["Faster drink, ice melting!", "Wah, the queue!", "Shiok! One more bowl!"],
+    arrive: ["Faster drink, ice melting liao!", "Wah, the queue!", "Shiok! One more bowl!"],
   },
   komtar: {
     name: 'KOMTAR', zh: '光大', sign: 'KOMTAR',
@@ -334,12 +374,12 @@ export const DEST = {
   bluemansion: {
     name: 'Cheong Fatt Tze Mansion', zh: '张弼士故居', sign: 'BLUE MANSION',
     why: "The tour starting soon. Run!",
-    arrive: ["Ngam ngam, tour just start!", "Wah, so blue!", "Cin sui!"],
+    arrive: ["Ngam ngam, tour just started!", "Wah, so blue!", "Sui lah!!!"],
   },
   ckt: {
     name: 'Lebuh Chulia Night Stalls', zh: '牛干冬小贩', sign: 'CHAR KOAY TEOW',
     why: "Char koay teow finishing soon!",
-    arrive: ["Uncle: Last plate, lucky you!", "Ho ciak!", "Uncle: Add egg or not?"],
+    arrive: ["Uncle: Last plate, lucky you!", "Ho Jiak!", "Uncle: Add egg or not?"],
   },
   gurney: {
     name: 'Gurney Drive', zh: '新关仔角', sign: 'GURNEY DRIVE',
@@ -349,28 +389,123 @@ export const DEST = {
   keklok: {
     name: 'Kek Lok Si', zh: '极乐寺', sign: 'KEK LOK SI',
     why: "Send neighbour Ah Ma up there.",
-    arrive: ["Ah Ma: Kam siah ah!", "Reach the top liao!", "Later go eat laksa."],
+    arrive: ["Ah Ma: Kam sia ah!", "Reach the top liao!", "Later we jiak laksa!"],
   },
   hill: {
     name: 'Penang Hill', zh: '升旗山', sign: 'PENANG HILL',
     why: "Last train soon. Faster!",
-    arrive: ["Catch the train liao!", "Wah, so cold up here!", "Bring jacket or not?"],
+    arrive: ["Catch the train liao!", "Wah, so cold up here!", "Cold leh bring jacket or not?"],
   },
   ferringhi: {
     name: 'Batu Ferringhi', zh: '峇都丁宜', sign: 'BATU FERRINGHI',
     why: "Go beach! Very far ah.",
-    arrive: ["Finally! So far!", "Wah, the sea!", "Later still must drive back."],
+    arrive: ["Finally! So far!", "Wah, the sea!", "Sien loh later need drive back again"],
+  },
+  queensbay: {
+    name: "Queensbay Waterfront", zh: '皇后湾', sign: 'QUEENSBAY',
+    why: "Friend waiting by the sea liao faster leh!",
+    arrive: ["Friend: Finally! I wait so long.", "Wah, so windy!", "Can see the bridge from here!"],
+  },
+  snaketemple: {
+    name: "Snake Temple", zh: '蛇庙', sign: 'SNAKE TEMPLE',
+    why: "Ah Ma want to go and pray.",
+    arrive: ["Wah, real snake!", "Ah Ma: Dont touch ah!", "I stand far far, can or not?"],
+  },
+  airport: {
+    name: "Penang Airport", zh: '槟城国际机场', sign: 'PENANG AIRPORT',
+    why: "Pick up cousin. Landed already!",
+    arrive: ["Cousin: I wait one hour already!", "Aiyo, so many bags!", "Cousin: jiak first!"],
+  },
+  sampoh: {
+    name: "Sam Poh Footprint Temple", zh: '三宝宫', sign: 'SAM POH TEMPLE',
+    why: "Ah Kong want to see the big footprint.",
+    arrive: ["Wah, the foot so big!", "Ah Kong: Come, pray first.", "The sea just there."],
+  },
+  warmuseum: {
+    name: "Penang War Museum", zh: '战争博物馆', sign: 'WAR MUSEUM',
+    why: "Nephew want to see the old fort.",
+    arrive: ["Nephew: I not scared!", "So quiet here...", "Nephew: You go in first."],
+  },
+  suffolk: {
+    name: "Suffolk House", zh: '瑟福屋', sign: 'SUFFOLK HOUSE',
+    why: "Auntie birthday. The cake is in your car!",
+    arrive: ["Auntie: Where is my cake?", "Wah, this house so big!", "Auntie: Come, sit, drink tea."],
+  },
+  botanic: {
+    name: "Penang Botanic Gardens", zh: '槟城植物园', sign: 'BOTANIC GARDENS',
+    why: "Papa want to walk. He there already.",
+    arrive: ["Papa: Come, two rounds!", "Careful, got monkey!", "Wah, so green!"],
+  },
+  watchaya: {
+    name: "Wat Chaiyamangalaram", zh: '卧佛寺', sign: 'WAT CHAIYAMANGALARAM',
+    why: "Ah Ma want to see the big Buddha.",
+    arrive: ["Wah, so big!", "Shoes off first.", "Ah Ma: Dont talk so loud."],
+  },
+  burmese: {
+    name: "Dhammikarama Burmese Temple", zh: '缅佛寺', sign: 'BURMESE TEMPLE',
+    why: "Ah Ma want to go this one also.",
+    arrive: ["Shoes off again ah.", "Wah, the Buddha so tall!", "Ah Ma: Nice or not?"],
+  },
+  tikus: {
+    name: "Pulau Tikus Market", zh: '浮罗池滑巴刹', sign: 'PULAU TIKUS',
+    why: "Mama forgot to buy fish.",
+    arrive: ["Auntie: Fish finish liao!", "Mama: Buy vegetable also.", "Aiyo, where to park?"],
+  },
+  floatmosque: {
+    name: "Tanjung Bungah Floating Mosque", zh: '水上清真寺', sign: 'MASJID TERAPUNG',
+    why: "Send Pak Cik for prayers.",
+    arrive: ["Pak Cik: Sempat lagi. Thank you!", "Wah, right on the sea!", "Pak Cik: Drive slowly ah."],
+  },
+  spicegarden: {
+    name: "Tropical Spice Garden", zh: '热带香料园', sign: 'SPICE GARDEN',
+    why: "Mama want to see the nutmeg tree.",
+    arrive: ["Wah, smell so nice!", "Mama: Dont pluck ah!", "Got mosquito or not?"],
+  },
+  tbahang: {
+    name: "Teluk Bahang Village", zh: '直落巴巷', sign: 'TELUK BAHANG',
+    why: "Uncle boat gao liao. Go buy fish!",
+    arrive: ["Uncle: Fresh one! Just now catch.", "Wah, so many boats!", "Put the fish at the back la."],
+  },
+  entopia: {
+    name: "Entopia Butterfly Farm", zh: '蝴蝶公园', sign: 'ENTOPIA',
+    why: "Niece want to see butterfly.",
+    arrive: ["Niece: One on my head!", "Shh, dont move!", "Wah, sui lah!"],
+  },
+  natpark: {
+    name: "Penang National Park", zh: '槟城国家公园', sign: 'NATIONAL PARK',
+    why: "Go hiking. Everybody at the gate liao.",
+    arrive: ["Bring water or not?", "Friend: Walk or take boat?", "Beh tahan, my leg pain!"],
+  },
+  balikpulau: {
+    name: "Balik Pulau Town", zh: '浮罗山背', sign: 'BALIK PULAU',
+    why: "Go Balik Pulau jiak laksa.",
+    arrive: ["Gao liao! Laksa first!", "So quiet here. Shiok!", "Uncle: You come from town ah?"],
+  },
+  paddy: {
+    name: "Sungai Burung Paddy Fields", zh: '稻田', sign: 'SAWAH PADI',
+    why: "KL cousin want photo again ah",
+    arrive: ["Cousin: Wait, my hair!", "Sui lah! So green!", "Careful, dont fall in!"],
+  },
+  durianfarm: {
+    name: "Durian Orchard", zh: '榴梿园', sign: 'DURIAN',
+    why: "Durian dropping liao! Faster!",
+    arrive: ["Uncle: This one bitter, you want?", "Wah, the smell! Shiok!", "Faster jiak here. Dont put in my car ah!"],
+  },
+  pasirpanjang: {
+    name: "Pantai Pasir Panjang", zh: '', sign: 'PASIR PANJANG',
+    why: "Last place liao! Go see the sea.",
+    arrive: ["Finally gao liao!", "Wah, nobody here. Shiok!", "See only ah, dont swim."],
   },
 };
 
 // {name} {place} everywhere. {left} = metres to go (fail, almost). {energy} = energy left (hit).
 export const TRIP = {
-  start: ["OK {name}, go {place}!", "{name}, go {place} ah?", "{place}! Gia, {name}!", "Havent eat gok? {place} first.", "Lu khi ta lok, {name}? {place}?", "Seat belt on, {name}!", "Bridge first, then {place}."],
+  start: ["OK {name}, go {place}!", "{name}, go {place} ah?", "{place}! Gia, {name}!", "Havent eat gok? {place} first.", "Lu ki ta lok, {name}? {place}?", "Seat belt on, {name}!", "Bridge first, then {place}."],
   leg: ["Havent reach gok. Careful ah!", "Wah, more cars here.", "OK, turn here.", "Pusing again...", "This road small, careful!", "Slowly la, {name}.", "{place} this way.", "Horn ready, {name}!"],
-  almost: ["Nearly there, {name}!", "{place} in front liao!", "{left} m more!", "I can see {place}!", "Careful, nearly reach!", "Tahan, {name}!"],
-  win: ["Reach liao, {name}!", "Eh sai la, {name}!", "{place}! Finally!", "Wah, {name}, can drive ah!", "Settle! Go in go in!", "Steady la, {name}!", "到了! {name} boleh!"],
+  almost: ["Nearly there, {name}!", "{place} in front liao!", "{left} m more!", "I can see {place}!", "Careful, ai gao liao!", "Tahan, {name}!"],
+  win: ["Reach liao, {name}!", "Eh sai la, {name}!", "{place}! Finally!", "Wah, {name}, can drive ah!", "Settle! Go in go in!", "Steady la, {name}!"],
   fail: ["Aiyo, {left} m more!", "{left} m more only!", "Alamak, {name}!", "Not yet, {name}! {left} m more!", "Again, {name}! {left} m more!", "Pek chek! One more time!"],
-  hit: ["Kena! Energy left {energy}", "Aiyo! Gostan first!", "Bak ciu tak stamp ah, {name}?!", "Paiseh, paiseh!", "Still can drive, go!", "Scratch only la.", "Aiyo, my car!"],
+  hit: ["Kena! Energy left {energy}", "Aiyo! Gostan first!", "Paiseh, paiseh!", "Still can drive, go!", "Scratch only la.", "Aiyo, my car!"],
   next: ["Now go {place}?", "{place} next, {name}?", "Next, {place}. Gia!", "{place} harder ah. Dare or not?"],
 };
 
@@ -386,3 +521,16 @@ export const CARS = {
   defender: { name: 'Defender', line: 'Big and heavy. Very tahan.', ability: 'Extra health, and hard to break.' },
   racer: { name: 'Midnight Racer', line: 'Exhaust very loud. Paiseh ah.', ability: 'Pulls coins, and starts with Turbo.' },
 };
+
+// The six areas, in the order you drive them (levels.js AREAS). line = shown when you tap the area on the island.
+export const AREA = {
+  bayanlepas: { name: 'Bayan Lepas', zh: '峇六拜' },
+  georgetown: { name: 'George Town', zh: '乔治市' },
+  airitam: { name: 'Air Itam', zh: '亚依淡' },
+  gurney: { name: 'Gurney', zh: '新关仔角' },
+  ferringhi: { name: 'Batu Ferringhi', zh: '峇都丁宜' },
+  balikpulau: { name: 'Balik Pulau', zh: '浮罗山背' },
+};
+
+// Names written on the map: George Town streets, and the town across the water.
+export const ROAD = { weld: 'Weld Quay', beach: 'Beach St', light: 'Light St', penang: 'Penang Rd', chulia: 'Chulia St', armenian: 'Armenian St', butterworth: 'Butterworth' };

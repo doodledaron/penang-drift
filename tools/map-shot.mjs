@@ -14,7 +14,7 @@ await Promise.all(['360x640', '390x844', '844x390', '820x1180', '1440x900'].flat
   p.on('pageerror', (e) => fail(z, e.message)); p.on('request', (r) => { if (!/^(file|data):/.test(r.url())) fail('request', r.url()); });
   await p.goto(`${url}#${st}`); await p.evaluate(() => document.fonts.ready); await new Promise((r) => setTimeout(r, 300));
   const r = await p.evaluate(() => { const q = [...document.querySelectorAll('.pm-pin')].map((e) => ({ id: e.dataset.id, w: e.offsetWidth, h: e.offsetHeight, x: +e.style.transform.match(/[-\d.]+/g)[0], y: +e.style.transform.match(/[-\d.]+/g)[1] })), hit = []; q.forEach((a, i) => { if (a.w < 44 || a.h < 44) hit.push(a.id + ' small'); if (a.x < 0 || a.y < 0 || a.x + a.w > innerWidth || a.y + a.h > innerHeight) hit.push(a.id + ' off'); q.slice(i + 1).forEach((c) => { if (Math.min(a.x + a.w, c.x + c.w) - Math.max(a.x, c.x) > 1 && Math.min(a.y + a.h, c.y + c.h) - Math.max(a.y, c.y) > 1) hit.push(`${a.id}/${c.id}`); }); }); return { n: q.length, hit, street: [...document.querySelectorAll('[data-hit]')].filter((e) => +e.dataset.hit >= 1).map((e) => e.textContent + e.dataset.hit) }; });
-  if (r.n !== 16 || r.hit.length) fail(z, st, r.n, r.hit.join(' ')); if (r.street.length) console.log('street name partly covered', z, r.street.join(', '));
+  if (r.n !== 35 || r.hit.length) fail(z, st, r.n, r.hit.join(' ')); if (r.street.length) console.log('street name partly covered', z, r.street.join(', '));
   if (st === "full") await p.evaluate(() => { window.map.update({ current: "ckt" }); return window.map.route("ckt"); });
   await p.screenshot({ path: `${out}/${st}-${z}.png` }); await p.close();
 })));

@@ -17,7 +17,7 @@ Open `dist/index.html` in a modern browser. It is one file and works offline, on
 | Your signal (gives nothing, surprises everyone) | Arrow buttons | Q / E |
 | Pause | Pause button | P, Esc |
 
-- **Destinations:** 16 real places in four levels. All of them are open while the game is in development.
+- **Destinations:** 35 places in six areas, from the bridge to Bayan Lepas, George Town, Air Itam, Gurney, Batu Ferringhi and Balik Pulau. Each trip starts where the last one ended, and it gets harder as you go. All of them are open while the game is in development.
 - **Drivers:** some signal left and go right, some sit on the line, some double-park. Their nose never lies: watch the car, not the signal.
 - **Food:** driving makes you hungry and crashes cost energy. Nobody arrives without eating. Take the left lane at a food sign to stop, eat and get a booster. Coins count double for a few seconds after.
 - **Coins and cars:** pick up coins on the road and buy cars. Each one does something different: more health, slower hunger, more coins, a coin magnet.

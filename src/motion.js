@@ -54,7 +54,7 @@ export const leanStep = carStep, idleStep = (o, dt, car) => carStep(o, dt, STOPP
 const STOPPED = { x: 0, vx: 0, v: 0, brake: 0, low: false };
 
 // ---- crashes
-const MASS = { bicycle: 0.3, moto: 0.4, uncle: 0.4, trishaw: 0.55, tiny: 0.85, hatch: 0.95, sedan: 1, mpv: 1.15, van: 1.3, lorry: 2.6, bus: 3 };
+const MASS = { bicycle: 0.3, moto: 0.4, flymoto: 0.4, uncle: 0.4, trishaw: 0.55, tiny: 0.85, hatch: 0.95, sedan: 1, mpv: 1.15, van: 1.3, lorry: 2.6, bus: 3 };
 // size of each part of the motion per kind: dive, roll, yaw, hop, squash, shove sideways, bounce back, luggage
 const KIND = {
   bump: { dive: 0.05, roll: 0.05, yaw: 0.07, hop: 0.05, sq: 0.03, x: 0.12, z: 0.1, bag: 0.1, T: 1.0 },

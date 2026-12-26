@@ -5,7 +5,7 @@ import { vehicleGeo, plane, softTex } from './vehicles.js';
 import * as LEVELS from './levels.js';
 import { STAGE } from './copy.js';
 import { addPerson } from './characters.js';
-import { SignGeo, buildSigns, buildMarks, litMat, markGeo, signGeo, signMat, AWAY, HOTEL, PLATE, SIDE } from './signs.js';
+import { SignGeo, buildSigns, buildMarks, litMat, markGeo, signGeo, signMat, AWAY, HOTEL, KILANG, PLATE, SIDE } from './signs.js';
 import { Bridge, ferry } from './bridge.js';
 import { Goal } from './places.js';
 import { streetAtlas } from './shops.js';
@@ -29,8 +29,14 @@ export const ZONES = [
   { id: 'chulia', top: C('#0f1238'), bot: C('#3d3576'), fog: C('#2b2659'), sky: C('#b7a0c4'), gnd: C('#5a3d4a'), hemi: 1.4, sun: C('#ffd2a6'), sunI: 0.7, night: 1.0, kom: [-40, 1.15] },
   { id: 'gurney', top: C('#2c4a86'), bot: C('#ffab8f'), fog: C('#d79a98'), sky: C('#ffd0c0'), gnd: C('#6d5f7c'), hemi: 1.75, sun: C('#ffb48a'), sunI: 1.7, night: 0.5, kom: [-78, 0.5] },
   { id: 'airitam', top: C('#6fb3c4'), bot: C('#fff0cf'), fog: C('#dfe9d2'), sky: C('#fbfff2'), gnd: C('#8f9a7c'), hemi: 2.1, sun: C('#fff2cc'), sunI: 2.0, night: 0.08, kom: [130, 0.35], hill: 2.7 },
+  // out of town. low = how far the tower blocks on the horizon sink away
+  { id: 'bayan', top: C('#3f62a6'), bot: C('#ffbd8c'), fog: C('#e6ac90'), sky: C('#ffdfc6'), gnd: C('#7d7c86'), hemi: 1.8, sun: C('#ffbb7c'), sunI: 2.0, night: 0.35, kom: [170, 0.2], hill: 0.9 },
+  { id: 'balik', top: C('#3f7390'), bot: C('#ffd592'), fog: C('#dcbd90'), sky: C('#fff2d0'), gnd: C('#7c8658'), hemi: 1.9, sun: C('#ffc67a'), sunI: 2.1, night: 0.28, kom: [170, 0.05], hill: 2.5, low: 0.95 },
+  { id: 'ferringhi', top: C('#2f5496'), bot: C('#ff9f7a'), fog: C('#e29c88'), sky: C('#ffcfb6'), gnd: C('#7a6670'), hemi: 1.75, sun: C('#ffa46a'), sunI: 1.9, night: 0.45, kom: [-150, 0.1], hill: 1.7, low: 0.7 },
+  { id: 'hill', top: C('#5f9fb0'), bot: C('#ffe9bc'), fog: C('#cfdec2'), sky: C('#f6ffe8'), gnd: C('#77895f'), hemi: 2.0, sun: C('#ffe8b4'), sunI: 1.9, night: 0.14, kom: [150, 0.2], hill: 3.3, low: 0.8 },
 ];
-for (const z of ZONES) Object.assign(z, { name: STAGE[z.id].name, en: STAGE[z.id].en, zh: STAGE[z.id].zh }); // signs and captions always agree
+const NAMES = { bayan: ['Jalan Sultan Azlan Shah', 'Bayan Lepas', '峇六拜'], balik: ['Jalan Balik Pulau', 'Balik Pulau', '浮罗山背'], ferringhi: ['Jalan Batu Ferringhi', 'Batu Ferringhi', '峇都丁宜'], hill: ['Jalan Stesen Bukit Bendera', 'Penang Hill', '升旗山'] };
+for (const z of ZONES) { const s = STAGE[z.id], n = NAMES[z.id] || [z.id, z.id, '']; Object.assign(z, { name: s?.name || n[0], en: s?.en || n[1], zh: s?.zh ?? n[2] }); } // signs and captions always agree
 const { stageAt } = LEVELS;
 const mod = (a, n) => ((a % n) + n) % n;
 const ZI = Object.fromEntries(ZONES.map((z, i) => [z.id, i]));
@@ -126,7 +132,7 @@ export const PROP = {
   palm(b, s) { b.cap(0.15, [s * 0.5, 0, 0], [s * 0.1, 6.2, 0.2], '#9a7a58', 7, 0.1); for (let i = 0; i < 8; i++) { const a = i * 0.785; b.box(0.36, 0.07, 2.4, s * 0.1 + Math.sin(a) * 1.0, 6.05, 0.2 + Math.cos(a) * 1.0, i % 2 ? '#4f9a55' : '#3b8350', 0.42, a, 0); } for (const q of [-0.2, 0.2]) b.ball(0.17, s * 0.1 + q, 5.85, 0.4, '#8fae3e', 1); },
   brolly(b, s) { const x = s * 3.2, y = -0.75; b.cyl(0.05, 2.5, x, y + 1.25, 0, '#fff6e6', 'y', 6); for (let i = 0; i < 8; i++) { const a = i * 0.785; b.box(0.62, 0.08, 1.15, x + Math.sin(a) * 0.62, y + 2.42, Math.cos(a) * 0.62, i % 2 ? '#fff6e6' : '#e0533d', 0.32, a, 0); } for (const z of [-0.9, 0.9]) { b.box(1.5, 0.14, 0.6, x, y + 0.3, z, '#5aa9c9'); } addPerson(b, { x: x + 0.2, y: y + 0.1, z: 1.7, ry: 0.6, style: 'tourist' }); },
   // hillside or garden where there is no shop: fence, bushes, tall trees behind
-  green(b, s) { b.box(8.4, 0.2, W, s * 5.6, -0.06, 0, '#86ad62'); b.box(0.24, 0.55, W, s * 1.35, 0.2, 0, '#e6dccb'); for (let i = 0; i < 4; i++) b.ball(0.5, s * 2.1, 0.45, (i - 1.5) * 1.6, i % 2 ? '#4f9a55' : '#3b8350', 1); b.ball(0.16, s * 1.75, 0.95, 0.9, '#f58fb0', 1); for (const [x, z, r, c] of [[5, -1.4, 2.3, '#5f9d58'], [8.4, 1.4, 2.9, '#3c8052']]) { b.cyl(0.26, 4.2, s * x, 2.1, z, '#6b4a35', 'y', 7, 0.16); b.ball(r, s * x, 5.4 + r * 0.5, z, c, 2); b.ball(r * 0.6, s * (x - 1.1), 4.8, z + 0.9, '#74b065', 1); } },
+  green(b, s) { b.box(8.4, 0.2, W, s * 5.6, -0.06, 0, '#86ad62'); b.box(0.24, 0.55, W, s * 1.35, 0.2, 0, '#e6dccb'); for (let i = 0; i < 4; i++) b.ball(0.5, s * 2.1, 0.45, (i - 1.5) * 1.6, i % 2 ? '#4f9a55' : '#3b8350', 1); b.ball(0.16, s * 1.75, 0.95, 0.9, '#f58fb0', 1); for (const [x, z, r, c] of [[5, -1.4, 2.3, '#5f9d58'], [8.4, 1.4, 2.9, '#3c8052']]) { b.cyl(0.26, 4.2, s * x, 2.1, z, '#6b4a35', 'y', 7, 0.16); b.orb(r, r, r, s * x, 5.4 + r * 0.5, z, c, 11); b.ball(r * 0.6, s * (x - 1.1), 4.8, z + 0.9, '#74b065', 1); } },
   // night-market stall: striped tent, shirts on a rail
   tent(b, s) { const x = s * 1.9; for (const q of [-1.2, 1.2]) for (const z of [-1.3, 1.3]) b.cyl(0.04, 2.5, x + q, 1.25, z, '#c8ced3', 'y', 6); for (let i = 0; i < 6; i++) b.box(2.8, 0.1, 0.48, x, 2.6, -1.2 + i * 0.48, i % 2 ? '#fff6e2' : '#2f6fb5', 0, 0, s * -0.16); b.box(2.2, 0.8, 0.9, x, 0.4, -0.6, '#c4303a'); for (let i = 0; i < 6; i++) b.box(0.3, 0.52, 0.09, x - 0.95 + i * 0.38, 1.85, 0.9, ['#ffc93c', '#e85a8a', '#5fd0d8', '#fff6e2', '#4f9a55', '#e0533d'][i]); b.box(2.4, 0.04, 0.04, x, 2.14, 0.9, '#c8ced3'); addPerson(b, { x, z: -1.35, ry: -s * 0.5, style: 'hawker' }); b.orb(0.14, 0.17, 0.14, x, 2.3, 0, '#ffe9a8', 8); },
   // wet-market table: crates of greens, chillies and oranges
@@ -141,10 +147,41 @@ export const PROP = {
   wires(b, s) { const X = s * 6.35, c = '#2d2a35', n = 6, L = W * 5; b.cyl(0.11, 8.6, X, 4.3, W / 2, '#8d857c', 'y', 7, 0.09); b.box(1.3, 0.09, 0.09, X, 8.2, W / 2, '#6a5f58'); b.cyl(0.2, 0.55, X + s * 0.1, 7.2, W / 2, '#9aa0a6', 'y', 8);
     for (const [dx, y, sag] of [[-0.5, 8.2, 0.7], [0, 8.2, 0.95], [0.5, 8.2, 0.6], [0.05, 7.5, 1.0], [-0.05, 7.3, 0.85]]) for (let i = 0; i < n; i++) { const f = (t) => [X + dx, y - sag * 4 * t * (1 - t), W / 2 - L * t]; b.cap(0.022, f(i / n), f((i + 1) / n), c, 3); }
     for (let i = 0; i < 6; i++) { const f = (t) => [X * (1 - 2 * t), 8.1 - 0.5 * 4 * t * (1 - t), W / 2 - 1.5 * t]; b.cap(0.022, f(i / 6), f((i + 1) / 6), c, 3); } },
+  // --- Bayan Lepas: grass, a clipped hedge, rain trees, factories
+  lawn(b, s) { b.box(34, 0.2, W, s * 17.8, -0.06, 0, '#8fb866'); b.rbox(0.62, 0.62, W - 0.5, s * 1.5, 0.32, 0, '#4f9a55', 0.2); b.ball(0.13, s * 1.36, 0.68, 1.3, '#f58fb0', 0); b.ball(0.13, s * 1.36, 0.68, -1.6, '#ffc93c', 0); },
+  rain(b, s) { const x = s * 3.7; b.cap(0.34, [x, 0, 0], [x + s * 0.2, 3.4, 0.1], '#7a5a44', 8, 0.26); for (const [dx, y, z] of [[-1.9, 6.2, 0.7], [1.8, 6.3, -0.8], [0.2, 6.5, 1.9], [0.3, 6.4, -2]]) b.cap(0.17, [x + s * 0.2, 3.2, 0.1], [x + dx, y, z], '#7a5a44', 6, 0.09); // umbrella crown: flat clouds of leaves
+    for (const [dx, y, z, w, h, c] of [[0, 7.2, 0, 3.3, 1.05, '#4f9a55'], [-1.7, 6.7, 1.3, 1.9, 0.75, '#3f8a4c'], [1.9, 6.8, -1.3, 2.1, 0.8, '#3f8a4c'], [0.6, 7.7, -0.5, 2.0, 0.7, '#76b565']]) b.orb(w, h, w * 0.95, x + dx * s, y, z, c, 10); },
+  kilang(b, s) { const L = W * 4, z0 = W / 2 - 1.2, X = s * 15, c = '#f1ece0', d = '#dfe5e6'; b.box(34, 0.2, W * 5, s * 17.8, -0.06, -W * 2, '#c9c4bb'); // yard; then hall with saw-tooth roof, office front, loading doors, fence
+    b.box(13, 7, L, X, 3.6, z0 - L / 2, d); b.box(13.1, 0.9, L + 0.1, X, 5.6, z0 - L / 2, '#2a9d8f'); for (let i = 0; i < 4; i++) { const z = z0 - W * (i + 0.5); b.box(12.6, 0.22, W * 1.04, X, 8.1, z, '#b9c6cc', 0.34); b.box(12.6, 1.9, 0.12, X, 8.0, z + W * 0.48, '#7fa3b8'); }
+    b.box(8.4, 4.6, 5, s * 8.2, 2.4, z0 - 3.4, c); b.box(8.6, 0.3, 5.3, s * 8.2, 4.8, z0 - 3.4, '#fffaf0'); for (const y of [1.6, 3.5]) { b.box(7.4, 1.0, 0.1, s * 8.2, y, z0 - 0.87, '#5f87a0'); b.box(0.1, 1.0, 4.2, s * 3.97, y, z0 - 3.4, '#5f87a0'); }
+    for (let i = 0; i < 3; i++) { const z = z0 - 9.5 - i * 5.4; b.box(0.14, 3.2, 3.6, s * 8.46, 1.7, z, '#8fa3ad'); for (const y of [0.9, 1.7, 2.5]) b.box(0.18, 0.06, 3.6, s * 8.44, y, z, '#6f838d'); b.box(1.6, 0.16, 4.2, s * 7.8, 3.6, z, '#e0a23a'); }
+    b.rbox(2.4, 2.4, 6, s * 5.7, 1.5, z0 - 20.5, '#2f7fa8', 0.08); for (let i = 0; i < 5; i++) b.box(0.06, 2.1, 0.5, s * 4.47, 1.5, z0 - 18.4 - i * 1.05, '#266a8e');
+    for (let i = 0; i <= 10; i++) b.cyl(0.04, 1.5, s * 1.5, 0.8, W / 2 - 0.2 - i * W * 0.49, '#aeb6bc', 'y', 5); for (const y of [0.5, 1.0, 1.5]) b.box(0.05, 0.05, W * 5, s * 1.5, y, -W * 2, '#c8ced3'); b.cyl(0.05, 6, s * 2.6, 3, z0 - 0.6, '#dfe5e6', 'y', 6); b.box(0.05, 0.75, 1.2, s * 2.6, 5.5, z0, '#2f6fb5'); },
+  // --- Balik Pulau: grass right up to the kerb, houses on stilts, paddy, orchards, fruit by the road
+  verge(b, s) { b.box(1.7, 0.1, W, s * 0.08, 0.02, 0, '#93b85c'); for (let i = 0; i < 7; i++) { const x = s * (hash(i + 3) * 1.1 - 0.4), z = (hash(i + 21) - 0.5) * W; b.cyl(0.09, 0.26, x, 0.18, z, i % 2 ? '#6fa04a' : '#aac96e', 'y', 4, 0.01); } b.ball(0.07, s * 0.5, 0.2, 1.1, '#fff3dc', 0); b.ball(0.07, -s * 0.1, 0.2, -1.9, '#ffc93c', 0); },
+  kampung(b, s) { rumah(b, s, '#c98f5e', '#a8703f', '#2a9d8f'); }, kampung2(b, s) { rumah(b, s, '#9cc4b4', '#7ba595', '#fff3dc', 1); },
+  padi(b, s) { b.box(38, 0.12, W, s * 19.8, -0.14, 0, '#8fb0a0'); b.box(38, 0.26, 0.5, s * 19.8, -0.02, W / 2 - 0.25, '#b08a5a'); b.box(0.6, 0.3, W, s * 1.15, 0, 0, '#b08a5a'); // water, bunds, then rows of young rice
+    for (let i = 0; i < 9; i++) b.box(36.6, 0.3 + hash(i) * 0.08, 0.36, s * 20, 0.02, W / 2 - 0.95 - i * 0.62, i % 3 ? '#8cc152' : '#a9d468'); for (let i = 0; i < 16; i++) b.cyl(0.13, 0.5, s * (1.9 + (i % 4) * 0.8 + hash(i) * 0.3), 0.3, W / 2 - 1.1 - Math.floor(i / 4) * 1.5, i % 2 ? '#9fd05e' : '#7fb547', 'y', 4, 0.01); },
+  bangau(b, s) { for (const [x, z, k] of [[4.4, 0.6, 1], [6.8, -1.2, 0.85]]) { const X = s * x; b.orb(0.17 * k, 0.17 * k, 0.32 * k, X, 0.86 * k, z, '#fffaf0', 8); b.cap(0.05 * k, [X, 0.95 * k, z + 0.24 * k], [X, 1.42 * k, z + 0.3 * k], '#fffaf0', 5); b.ball(0.085 * k, X, 1.46 * k, z + 0.33 * k, '#fffaf0', 1); b.cyl(0.03 * k, 0.24 * k, X, 1.44 * k, z + 0.5 * k, '#e0a23a', 'z', 4, 0.005); for (const q of [-0.06, 0.06]) b.cyl(0.018, 0.7 * k, X + q, 0.38 * k, z, '#4a3a38', 'y', 4); } }, // egrets
+  kebun(b, s) { b.box(38, 0.2, W, s * 19.8, -0.06, 0, '#86a858'); for (let i = 0; i < 3; i++) { b.cyl(0.07, 1.2, s * 1.5, 0.6, (i - 1) * 2.1, '#8a6a4a', 'y', 5); } for (const y of [0.55, 1.0]) b.box(0.05, 0.05, W, s * 1.5, y, 0, '#a58a68'); // durian trees with fruit hanging off the branches
+    for (const [x, z, r, c] of [[4.6, 0.4, 2.1, '#4a8a4a'], [10.4, -1.2, 2.6, '#3b7a45'], [17, 1, 3, '#4a8a4a']]) { b.cyl(0.24, 4.4, s * x, 2.2, z, '#7a5a44', 'y', 7, 0.15); b.ball(r, s * x, 4.4 + r * 0.7, z, c, 1); b.ball(r * 0.72, s * x, 4.4 + r * 1.55, z, '#6aa556', 1); } for (const [dx, y, z] of [[-1.1, 3.5, 1.3], [0.4, 3.2, 1.7], [1.2, 3.6, 0.9], [-0.3, 3.8, -1.1]]) { b.cyl(0.015, 0.5, s * (4.6 + dx), y + 0.4, z, '#7a5a44', 'y', 3); b.orb(0.24, 0.29, 0.24, s * (4.6 + dx), y, z, '#8f9a3a', 6); } },
+  gerai(b, s) { for (const x of [-1.25, 1.25]) for (const z of [-0.9, 0.9]) b.cyl(0.06, 2.6, x, 1.3, z, '#8a5a33', 'y', 6); b.box(3.1, 0.12, 1.5, 0, 2.75, 0.62, '#c9a45a', 0.3); b.box(3.1, 0.12, 1.5, 0, 2.75, -0.62, '#b08d48', -0.3); b.box(2.5, 0.1, 1.1, 0, 0.72, 0.35, '#a9743f'); b.box(2.5, 0.62, 0.08, 0, 0.36, 0.86, '#8a5a33'); // attap hut: durian, rambutan, mangosteen
+    for (let i = 0; i < 15; i++) b.orb(0.19, 0.22, 0.19, -1.0 + (i % 5) * 0.24, 0.94 + Math.floor(i / 10) * 0.26, 0.1 + (Math.floor(i / 5) % 2) * 0.36, i % 3 ? '#a3a63a' : '#8f9a3a', 6); for (let i = 0; i < 12; i++) b.ball(0.09, 0.4 + (i % 4) * 0.17, 0.85, 0.05 + Math.floor(i / 4) * 0.2, '#d8453a', 0); for (let i = 0; i < 6; i++) b.ball(0.09, 1.08, 0.85, -0.05 + i * 0.13, '#6b2f5a', 0); for (const x of [-0.9, -0.3]) { b.cyl(0.012, 0.6, x, 2.2, 0.8, '#7a5a44', 'y', 3); b.orb(0.17, 0.2, 0.17, x, 1.82, 0.8, '#a3a63a', 6); }
+    addPerson(b, { x: 0.3, z: -0.5, ry: 0.2, style: 'makcik', pose: 'wave', scale: 1.1 }); addPerson(b, { x: -s * 0.9, z: 1.7, ry: Math.PI - 0.5, style: 'uncle' }); },
+  // headland and jungle: a deep block of land with trees far out, where the sea stops or the hill comes down to the road
+  grove(b, s) { b.box(38, 2.4, W, s * 19.8, -1.16, 0, '#7fa65a'); for (let i = 0; i < 4; i++) b.ball(0.55, s * 2.1, 0.5, (i - 1.5) * 1.6, i % 2 ? '#4f9a55' : '#3b8350', 1); for (const [x, z, r, c] of [[5, 1.2, 2.3, '#5f9d58'], [9.6, -1.6, 2.9, '#3c8052'], [15, 1.4, 3.2, '#5f9d58'], [22, -1, 3.8, '#3c8052'], [31, 1, 4.4, '#4f8f55']]) { b.cyl(0.26, 4.4, s * x, 2.2, z, '#6b4a35', 'y', 6, 0.16); b.ball(r, s * x, 4.6 + r * 0.6, z, c, 1); } },
 };
+function rumah(b, s, wall, line, trim, zinc) { // wooden kampung house on stilts, steps and porch towards the road
+  const X = s * 6.4, y0 = 1.05, c = zinc ? '#b9c6cc' : '#a8553c'; b.box(38, 0.2, W, s * 19.8, -0.06, 0, '#93b464'); for (const x of [-2.2, 0, 2.2]) for (const z of [-1.8, 1.8]) { b.cyl(0.13, y0, X + x, y0 / 2, z, '#7a5a44', 'y', 6); b.box(0.42, 0.16, 0.42, X + x, 0.1, z, '#cfc8bb'); }
+  b.box(5, 2.5, 4.2, X, y0 + 1.25, 0, wall); b.box(6.6, 0.16, 4.5, X - s * 0.8, y0, 0, '#8a5a33'); for (let i = 0; i < 4; i++) { b.box(5.04, 0.05, 4.24, X, y0 + 0.5 + i * 0.55, 0, line); }
+  for (const e of [-1, 1]) b.box(6.9, 0.16, 3.1, X - s * 0.55, y0 + 3.35, e * 1.32, c, e * 0.52); b.box(6.95, 0.18, 0.3, X - s * 0.55, y0 + 4.1, 0, trim); b.prof([[-2.1, y0 + 2.45], [2.1, y0 + 2.45], [0, y0 + 3.9]], 5, wall, X, 0);
+  for (const x of [-1.3, 1.3]) { b.box(1.0, 1.1, 0.08, X + x, y0 + 1.45, 2.13, '#3a4a5a'); for (const q of [-0.72, 0.72]) b.box(0.42, 1.14, 0.1, X + x + q, y0 + 1.45, 2.16, trim); } b.box(0.1, 1.9, 1.0, X - s * 2.53, y0 + 1.0, 0.5, trim); for (const z of [-2.0, 2.0]) b.cyl(0.07, 2.5, X - s * 3.8, y0 + 1.25, z, trim, 'y', 6); b.box(0.08, 0.08, 2.4, X - s * 3.9, y0 + 0.75, -0.9, trim);
+  for (let i = 0; i < 3; i++) b.box(0.4, 0.14, 1.1, X - s * (4.3 + i * 0.36), y0 - 0.22 - i * 0.3, 0.9, '#cfc8bb'); for (const [x, z, k] of [[2.1, 1.9, '#4f9a55'], [2.0, -2.1, '#3b8350']]) b.ball(0.45, s * x, 0.4, z, k, 1); b.ball(0.12, s * 1.9, 0.85, 2.1, '#e85a8a', 0);
+  b.cap(0.14, [s * 11, 0, -1.4], [s * 10.2, 7.2, -1.1], '#9a7a58', 6, 0.1); for (let i = 0; i < 7; i++) { const a = i * 0.9; b.box(0.36, 0.07, 2.4, s * 10.2 + Math.sin(a), 7.05, -1.1 + Math.cos(a), i % 2 ? '#4f9a55' : '#3b8350', 0.42, a, 0); }
+}
 // stall -> [lightbox art, x, z, [panel x, y, z, width]]
 const LIT = Object.fromEntries(['ckt', 'hokkien', 'curry', 'wantan', 'koaykak', 'apom', 'lok', 'cendol', 'laksa', 'kandar', 'rojak', 'tst', 'roti'].map((k) => [k, [k, 5.98, 0, [0, 2.52, 0.7, 1.55]]]));
-LIT.durian = ['durian', 9.4, -W * 0.7, [0, 3.1, 1.95, 2.6]]; LIT.getai = ['getai', 11.4, -W * 0.9, [0, 4.3, 1.66, 3.4]];
+LIT.durian = ['durian', 9.4, -W * 0.7, [0, 3.1, 1.95, 2.6]]; LIT.getai = ['getai', 11.4, -W * 0.9, [0, 4.3, 1.66, 3.4]]; LIT.gerai = ['durian', 7.9, 0, [0, 2.95, 1.5, 1.9]];
 // what each street puts on its pavement
 const PAVE = {
   armenian: ['trishaw', 'tourists', 'plants', 'meja1', 'uncle', 'tst', 'bench', 'altar', 'roti', 'tourists', 'apom'],
@@ -154,16 +191,23 @@ const PAVE = {
   gurney: ['tourists', 'rojak', 'bench', 'uncle', 'laksa', 'moto', 'aunties', 'lok'], ferringhi: ['tent', 'tourists', 'moto', 'tent', 'plants', 'tent'], hill: ['aunties', 'plants', 'moto', 'uncle', 'cendol'],
   airitam: ['pasar', 'curry', 'aunties', 'moto', 'pasar', 'uncle', 'laksa', 'chope', 'altar', 'pasar', 'plants'],
   chulia: ['ckt', 'meja2', 'wantan', 'meja1', 'curry', 'meja2', 'lok', 'tourists', 'hokkien', 'meja2', 'koaykak', 'altar'],
+  bayan: ['moto', 'aunties', 'uncle', 'hydrant', 'meja1', 'plants', 'chope'], balik: ['uncle', 'moto', 'aunties', 'meja1', 'roti', 'plants', 'laksa'],
 };
 const SIGNS = {
   armenian: ['seni', 'sehala', 'nopark', 'jSlip', 'cross', 'awas', 'jUncle'], pantai: ['sp50', 'park', 'jam', 'nopark', 'sehala', 'jSignal', 'yield'],
-  gurney: ['sFood', 'sp50', 'park', 'jSignal', 'nopark', 'cross'], ferringhi: ['sBeach', 'sp50', 'sNight', 'awas', 'jHorn', 'park'], airitam: ['sKek', 'sp50', 'nopark', 'sHill', 'cross', 'bas'], hill: ['sHill', 'laju', 'sp50', 'awas', 'park'],
+  gurney: ['sFood', 'sp50', 'park', 'jSignal', 'nopark', 'cross'], ferringhi: ['sBeach', 'sp50', 'sNight', 'awas', 'jHorn', 'park'], airitam: ['sKek', 'sp50', 'nopark', 'sHill', 'cross', 'bas'], hill: ['sHill', 'laju', 'jMonyet', 'awas', 'sp50', 'park'],
   weld: ['jeti', 'laju', 'sp50', 'jKopi', 'moto', 'awas', 'jHorn'], penang: ['basLane', 'sehala', 'nopark', 'jSignal', 'cross', 'sp50', 'noentry'], chulia: ['sehala', 'jUncle', 'nopark', 'laju', 'jKopi', 'stop', 'jHorn'],
+  bayan: ['sp70', 'bas', 'jSignal', 'park', 'jHorn', 'cross', 'nopark'], balik: ['jAyam', 'sp50', 'jDurian', 'laju', 'awas', 'jUncle', 'sp50'],
 };
-const GANTRY = { pantai: 'gPantai', weld: 'gWeld', penang: 'gPenang', gurney: 'gGurney', ferringhi: 'gFerringhi', airitam: 'gAiritam', hill: 'gHill' };
-const BIG = new Set(['wires', 'durian', 'getai', 'chingay', 'tree', 'lamp', 'casu', 'palm', 'green']), MX = new THREE.Matrix4(), SMALL = (k) => k === 'moto' || k === 'trishaw' || (PROP[k] && !BIG.has(k)) || (k[0] === '#' && k !== '#lights' && k[1] !== 'g');
-const LONG = { junction: 2, jetty: 2, clock: 2, getai: 2, durian: 2, chingay: 2, wires: 5, _box: 1, '#lights': 2, ferry: 3 }; // slots an object reaches past its own
-const ONE = { sea: -1, water: -1, jetty: -1, boat: -1, ferry: -1, fisher: -1, clock: 1, lanterns: 1, '#lights': -1, '#gPantai': 1, '#gWeld': 1, '#gPenang': 1, '#gGurney': 1, '#gFerringhi': 1, '#gAiritam': 1, '#gHill': 1, beach: -1, casu: -1, palm: -1, brolly: -1, tent: 1, _box: 1, _zebra: 1, _slow: 1, _bas: 1, _arrows: 1, _ups: 1 };
+const GANTRY = { pantai: 'gPantai', weld: 'gWeld', penang: 'gPenang', gurney: 'gGurney', ferringhi: 'gFerringhi', airitam: 'gAiritam', hill: 'gHill', bayan: 'gBayan', balik: 'gBetong' };
+// the board over the road depends on where you are going: [street][destination]
+const TOWARDS = { bayan: { chewjetty: 'gUtara', sampoh: 'gMaung', warmuseum: 'gMaung' }, weld: { chewjetty: 'gJeti' }, balik: { balikpulau: 'gBalik' }, hill: { botanic: 'gBotani', gurney: 'gTurun' }, ferringhi: { entopia: 'gBahang', natpark: 'gBahang', balikpulau: 'gBahang' } };
+// places that stand on land although their street runs along the sea, and the other way round. The change comes COVE slots before the end
+const INLAND = new Set(['watchaya', 'burmese', 'tikus', 'spicegarden', 'entopia']), SEASIDE = { queensbay: 'sea', sampoh: 'sea', pasirpanjang: 'beach' }, COVE = 24;
+const BIG = new Set(['wires', 'durian', 'getai', 'chingay', 'tree', 'lamp', 'casu', 'palm', 'green', 'lawn', 'rain', 'kilang', 'verge', 'kampung', 'kampung2', 'padi', 'kebun', 'grove', 'gerai']), MX = new THREE.Matrix4(), SMALL = (k) => k === 'moto' || k === 'trishaw' || (PROP[k] && !BIG.has(k)) || (k[0] === '#' && k !== '#lights' && k[1] !== 'g');
+const ROOF = { green: 6, grove: 6, rain: 5, kebun: 5, kampung: 3, kampung2: 3 }, NEW = new Set(['bayan', 'balik', 'ferringhi', 'hill']);
+const LONG = { junction: 2, jetty: 2, clock: 2, getai: 2, durian: 2, chingay: 2, wires: 5, _box: 1, '#lights': 2, ferry: 3, kilang: 5, rain: 1 }; // slots an object reaches past its own
+const ONE = { sea: -1, water: -1, jetty: -1, boat: -1, ferry: -1, fisher: -1, clock: 1, lanterns: 1, '#lights': -1, '#gPantai': 1, '#gWeld': 1, '#gPenang': 1, '#gGurney': 1, '#gFerringhi': 1, '#gAiritam': 1, '#gHill': 1, beach: -1, casu: -1, brolly: -1, tent: 1, _box: 1, _zebra: 1, _slow: 1, _bas: 1, _arrows: 1, _ups: 1 };
 const TINT = [[1, 1, 1], [1, 0.93, 0.84], [0.86, 0.95, 1], [1, 0.88, 0.9], [0.9, 1, 0.88]], TALL = [0, 0.7, -0.6, 0.3, -0.3];
 export function clockTower(b) { // four-storey Moorish tower: square base, octagonal upper stage, golden cupola
   const c = '#fffaf0', d = '#e3d3b4', g = '#3c4f66';
@@ -187,7 +231,7 @@ export function jetty(b) { // timber walkway straight out to sea, stilt houses b
 }
 function boat(b) { b.prof([[-1.9, 0.2], [-2.2, 0.75], [2.4, 0.95], [1.7, 0.2]], 1.3, '#2c6bb0'); b.box(1.36, 0.12, 4.2, 0, 0.8, 0, '#e0533d'); b.box(0.9, 0.7, 1.2, 0, 1.2, 0.6, '#fff3dc'); b.box(1.1, 0.1, 1.5, 0, 1.6, 0.6, '#1fa187'); }
 
-const FLOAT = new Set(['wires', 'chingay', 'getai', 'durian', 'green', 'halt', 'brolly']), TREE = new Set(['tree', 'lamp', 'casu', 'palm']);
+const FLOAT = new Set(['wires', 'chingay', 'getai', 'durian', 'green', 'halt', 'brolly', 'lawn', 'kilang', 'verge', 'kampung', 'kampung2', 'padi', 'kebun', 'grove', 'rain', 'bangau']), TREE = new Set(['tree', 'lamp', 'casu', 'palm']);
 const FAC = { position: 3, normal: 3, color: 3, uv: 2 };
 export class Street {
   constructor(scene) {
@@ -240,7 +284,8 @@ export class Street {
     this.komCap = new THREE.MeshBasicMaterial({ fog: false }); const sh = new THREE.CylinderGeometry(8.5, 8.5, 82, 12, 1, true); this.kom.add(new THREE.Mesh(sh, this.komMat), new THREE.Mesh(new THREE.CylinderGeometry(8.6, 8.6, 82, 12, 1, true), this.komLit));
     const cap = (r, h, y, r2 = r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, 12), this.komCap); m.position.y = y; this.kom.add(m); }; cap(9.3, 3.5, 42); cap(7.2, 4, 45.5); cap(0.35, 11, 52, 0.1); cap(9.2, 1.6, 12); this.scene.add(this.kom);
     // Penang Hill ridge and some generic mid-rise blocks
-    const sil = (fn, z, n = 40) => { const p = []; for (let i = 0; i < n; i++) { const x0 = -260 + (i / n) * 520, x1 = -260 + ((i + 1) / n) * 520; const a = fn(x0), b = fn(x1); p.push(x0, -60, 0, x1, -60, 0, x1, b, 0, x0, -60, 0, x1, b, 0, x0, a, 0); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ fog: false, side: THREE.DoubleSide })); m.position.z = z; this.scene.add(m); return m; };
+    // the strip bends around you, so a wide screen never sees where it ends
+    const sil = (fn, z, n = 40) => { const p = []; n *= 2; const bend = (x) => [Math.sin(x / -z) * -z, -z - Math.cos(x / z) * -z]; for (let i = 0; i < n; i++) { const s0 = -520 + (i / n) * 1040, s1 = -520 + ((i + 1) / n) * 1040, a = fn(s0), b = fn(s1), [x0, z0] = bend(s0), [x1, z1] = bend(s1); p.push(x0, -60, z0, x1, -60, z1, x1, b, z1, x0, -60, z0, x1, b, z1, x0, a, z0); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ fog: false, side: THREE.DoubleSide })); m.position.z = z; this.scene.add(m); return m; };
     this.hill = sil((x) => 14 + 13 * Math.sin(x * 0.013 + 1.2) + 5 * Math.sin(x * 0.041) + 2 * Math.sin(x * 0.11), -300, 60);
     // the bridge run heads west for the island, so the sun goes down straight ahead behind Penang Hill
     const sd = canvasTex(256, 256, (g) => { const r = g.createRadialGradient(128, 128, 0, 128, 128, 128); r.addColorStop(0, 'rgba(255,236,190,1)'); r.addColorStop(0.3, 'rgba(255,214,150,.75)'); r.addColorStop(0.6, 'rgba(255,150,110,.25)'); r.addColorStop(1, 'rgba(255,120,110,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
@@ -260,23 +305,24 @@ export class Street {
     if (t === 'morning' && (key === 'tourists' || key === 'chope' || key === 'rojak') && r < 0.75) return 'meja1'; return t === 'night' && key === 'pasar' ? swap(['meja1', 'moto', 'meja2']) : key;
   }
   #content(k, s) {
-    const out = [], st = stageAt(Math.max(0, k * W + 0.1)), z = this.view(st.stage.zone), j = mod(k, PER), q = hash(k * 2 + (s > 0 ? 1 : 0)), block = Math.floor(st.into / W / PER), last = st.left < PER * W;
-    if (k < 0 || z === 'bridge') { return out; } // the bridge draws itself
+    const out = [], st = stageAt(Math.max(0, k * W + 0.1)), z = st.stage.zone, j = mod(k, PER), q = hash(k * 2 + (s > 0 ? 1 : 0)), block = Math.floor(st.into / W / PER), last = st.left < PER * W;
+    if (z === 'bridge') return out; // the bridge draws itself. A trip that starts in a street has houses behind the start too
     const goal = s < 0 && k >= this.gk - 2 && k <= this.gk + 5, near = this.gk < 1e8 && AWAY.some((m) => Math.abs(this.total - m - (k + 0.5) * W) < 16) || (k > this.gk - 16 && k < this.gk + 5);
-    const old = z === 'armenian' || z === 'chulia', coast = z === 'weld' || z === 'gurney' || z === 'ferringhi', sea = s < 0 && coast, edge = z === 'ferringhi' ? 'beach' : 'sea';
+    const old = z === 'armenian' || z === 'chulia', end = k >= this.gk - COVE, id = this.goal.id, coast = end && SEASIDE[id] ? true : (z === 'weld' || z === 'gurney' || z === 'ferringhi') && !(end && INLAND.has(id)), sea = s < 0 && coast, edge = (end && SEASIDE[id]) || (z === 'ferringhi' ? 'beach' : 'sea'), wild = z === 'bayan' || z === 'balik';
+    if (s < 0 && k === this.gk - COVE - (SEASIDE[id] ? 1 : 0) && (SEASIDE[id] || INLAND.has(id)) && !this.stops.taken(k)) return ['grove']; // headland where the sea begins or ends
     if (goal) return coast ? ['water'] : out; // the destination stands here
     if (s < 0 && k >= this.gk - 7 && k < this.gk) return coast ? [edge, 'lamp'] : k === this.gk - 5 ? ['lamp'] : out; // open ground before it, so it shows from far away
     
     if (s < 0 && this.stops.taken(k)) return sea ? ['water'] : out; // a food stop stands here
     if (s > 0) { // one-per-road things
-      if (j === 0) { if (old) out.push('_zebra'); else if (![-1, 0, 1, 2].some((e) => this.stops.taken(k + e))) out.push('_box'); }; if (j === 13 && !old) out.push('_arrows'); if (j === 10 && (old || coast || z === 'hill')) out.push('_slow'); if (j === 5) out.push(z === 'penang' ? '_bas' : '_ups');
-      if ((GANTRY[z] && j === 8 && !near && (block % 2 || last)) && !AWAY.some((q) => Math.abs(this.total - k * W - q) < 60)) out.push('#' + GANTRY[z]);
+      if (j === 0) { if (old) out.push('_zebra'); else if (![-1, 0, 1, 2].some((e) => this.stops.taken(k + e))) out.push('_box'); }; if (j === 13 && !old) out.push('_arrows'); if (j === 10 && (old || coast || z === 'hill' || z === 'balik')) out.push('_slow'); if (j === 5) out.push(z === 'penang' ? '_bas' : '_ups');
+      if ((GANTRY[z] && j === 8 && !near && (block % 2 || last)) && !AWAY.some((q) => Math.abs(this.total - k * W - q) < 60)) out.push('#' + (TOWARDS[z]?.[id] || GANTRY[z]));
       if ((z === 'armenian' && j % 3 === 2) || (z === 'chulia' && j % 5 === 3)) out.push('lanterns');
     } else if (j === 0 && !old) out.push('#lights');
-    if (j % 5 === 0 && z !== 'pantai' && !(coast && z !== 'weld') && !sea && !(s < 0 && k > this.gk - 13 && k < this.gk + 6)) out.push('wires');
-    const slot = s > 0 ? [2, 9, 13].indexOf(j) : [3, 7, 11].indexOf(j), sign = slot < 0 ? null : z === 'pantai' && last && s > 0 && slot === 1 ? 'jam' : z === 'armenian' && !block && s < 0 && !slot ? 'seni' : SIGNS[z][mod(block * 3 + slot * 2 + (s > 0 ? 1 : 0), SIGNS[z].length)];
+    if (j % 5 === 0 && z !== 'pantai' && z !== 'bayan' && !(z === 'ferringhi' && s < 0) && !(coast && z !== 'weld') && !sea && !(s < 0 && k > this.gk - 13 && k < this.gk + 6)) out.push('wires');
+    const slot = s > 0 ? [2, 9, 13].indexOf(j) : [3, 7, 11].indexOf(j), sign = slot < 0 ? null : z === 'pantai' && last && s > 0 && slot === 1 ? 'jam' : z === 'armenian' && !block && s < 0 && !slot ? 'seni' : id && s > 0 && slot === 1 && NEW.has(z) && block % 2 && k < this.gk - 20 ? 'd_' + id : SIGNS[z][mod(block * 3 + slot * 2 + (s > 0 ? 1 : 0), SIGNS[z].length)];
     if (sea && z !== 'weld') { // seafront: casuarinas and a rail at Gurney, palms and sand at Batu Ferringhi
-      out.push(edge); if (j % 5 === 0) out.push('lamp'); else if (j % 3 === 1) out.push(z === 'gurney' ? 'casu' : 'palm'); if (sign) out.push('#' + sign); else if (z === 'ferringhi') { if (j % 3 === 2 && q < 0.8 && this.time !== 'night') out.push('brolly'); } else if (j % 3 === 2) out.push(q < 0.4 ? 'fisher' : q < 0.75 ? 'bench' : 'tourists');
+      out.push(edge); if (j % 5 === 0) out.push('lamp'); else if (j % 3 === 1) out.push(z === 'gurney' ? 'casu' : edge === 'beach' ? 'palm' : 'casu'); if (sign) out.push('#' + sign); else if (edge === 'beach') { if (j % 3 === 2 && q < 0.8 && this.time !== 'night') out.push('brolly'); } else if (j % 3 === 2) out.push(q < 0.4 ? 'fisher' : q < 0.75 ? 'bench' : 'tourists');
       if (z === 'gurney' && j === 6 && block % 2 === 0) out.push('boat'); return out;
     }
     if (sea) {
@@ -289,13 +335,30 @@ export class Street {
       return out;
     }
     if (j === 1 && !(s < 0 && this.stops.taken(k + 1))) return out;
+    if (wild) return this.#wild(out, k, s, j, q, z, sign);
     // each real name is used at most three times on a street; the houses between are plain ones, or gardens and towers out of town
     const A = this.atlas[z], L = A.names.length, share = Math.min(1, (3 * L * W) / (2 * st.stage.len)), n = 2 * Math.floor(st.into / W) + (s > 0 ? 1 : 0), at = Math.floor((n + 1) * share), v = Math.floor(hash(k * 7 + s) * 5), open = z === 'gurney' || z === 'ferringhi' || z === 'hill';
     if (at <= 3 * L && at > Math.floor(n * share)) { const id = (at - 1) % L, f = this.#front(A.names[id].kind, hash(k * 11 + s)), c = A.byKind[f]; out.push(`h:${c[Math.floor(hash(k * 3 + s) * c.length)]}:${v + this.#rolled(f)}:${id}`); }
-    else if (open) { out.push('green'); if (HOTEL[z] && s > 0 && mod(k, 4) === 1) out.push(`condo:${HOTEL[z][Math.floor(k / 4) % HOTEL[z].length]}`); }
+    else if (open) { out.push('green'); if (HOTEL[z] && s > 0 && mod(k, 4) === 1) out.push(`condo:${HOTEL[z][mod(Math.floor(k / 4), HOTEL[z].length)]}`); }
     else { const f = this.#front(q < 0.6 ? 'r' : 'd', hash(k * 11 + s)), c = A.byKind[f]; out.push(`h:${c[Math.floor(hash(k * 3 + s) * c.length)]}:${v + this.#rolled(f)}:-1`); }
     if (j % 4 === (s > 0 ? 3 : 1)) out.push('lamp'); else if (sign) out.push('#' + sign);
     else if (q < (z === 'chulia' ? 0.95 : 0.72)) out.push(this.#stall(PAVE[z][mod(Math.floor(k * 0.5) * 2 + k + (s > 0 ? 4 : 0) + block, PAVE[z].length)], z, hash(k * 13 + s)));
+    return out;
+  }
+  // Bayan Lepas and Balik Pulau: no wall of shophouses. Each block and side is a short scene, so shops, homes and open land come in clumps.
+  #wild(out, k, s, j, q, z, sign) {
+    const B = Math.floor(k / PER), id = this.goal.id, m = mod(B * 2 + (s > 0 ? 1 : 0) + Math.floor(B / 3), z === 'bayan' ? 3 : 4), n = z === 'balik' && k > this.gk - 34 ? (id === 'paddy' ? 1 + (m % 2) : id === 'balikpulau' ? m : 3) : m, A = this.atlas[z], L = A.names.length, free = (a) => { for (let i = 0; i <= a; i++) if (s < 0 && (this.stops.taken(k + i) || k + i >= this.gk - COVE)) return false; return true; };
+    const town = z === 'balik' && id === 'balikpulau' && k > this.gk - 40, shop = z === 'bayan' ? (n === 0 ? j >= 2 && j <= 6 : n === 2 ? j >= 10 && j <= 13 : false) : town || (n === 0 && j >= 2 && j <= 6);
+    if (shop) { const w = mod(B * 9 + j * 2 + (s > 0 ? 1 : 0), L), f = this.#front(A.names[w].kind, hash(k * 11 + s)), c = A.byKind[f]; out.push(`h:${c[Math.floor(hash(k * 3 + s) * c.length)]}:${Math.floor(hash(k * 7 + s) * 5) + this.#rolled(f)}:${w}`); }
+    else if (z === 'bayan') {
+      const from = n === 1 ? j - 2 : -1, H = HOTEL.bayan, at = mod(k - from, 1e6); // a factory covers five slots
+      if (from >= 0 && from < 5 && (s > 0 || [0, 1, 2, 3, 4].every((i) => !this.stops.taken(at + i) && at + i < this.gk - COVE))) { if (!from) out.push('kilang:' + KILANG[mod(B, KILANG.length)]); }
+      else { out.push('lawn'); if ((n === 0 && j === 10) || (n === 1 && j === 11) || (n === 2 && (j === 4 || j === 8))) out.push('condo:' + H[mod(B + j, H.length)]); else if (j % 3 === (n === 2 ? 0 : 2)) out.push('rain'); }
+    } else {
+      const house = n === 0 ? j === 8 || j === 12 : n === 1 ? j === 4 || j === 6 || j === 11 : n === 2 ? j === 3 : j === 9 || j === 13; // paddy on n 1 and 2, orchard on 0 and 3
+      out.push('verge', house ? (k % 2 ? 'kampung' : 'kampung2') : n === 1 || n === 2 ? 'padi' : 'kebun'); if (!house && (n === 1 || n === 2) && j % 4 === 2) out.push('bangau'); if (n === 2 && j % 5 === 4) out.push('palm'); if (!sign && ((n === 3 && j === 6) || (n === 0 && j === 10))) { out.push('gerai'); return out; }
+    }
+    if (j % 4 === (s > 0 ? 3 : 1)) out.push('lamp'); else if (sign) out.push('#' + sign); else if (z === 'bayan' && !shop && j === 7) out.push('halt'); else if (q < (shop ? 0.8 : 0.3)) out.push(this.#stall(PAVE[z][mod(k * 3 + (s > 0 ? 4 : 0) + B, shop ? 7 : 4)], z, hash(k * 13 + s)));
     return out;
   }
   #rolled(f) { return (this.time === 'morning' || this.time === 'night') && (f === 'r' || f === 'h') ? 5 : 0; } // awnings: all down at noon and in the evening
@@ -305,8 +368,9 @@ export class Street {
     const P = (fn, ry = 0) => M(this.#g(fn + s, () => { const b = new Builder(); PROP[fn](b, s); return b.build(); }), paintMat);
     const g = new THREE.Group(); const at = (o, x, z = 0, y = 0.17) => { o.position.set(x, y, z); g.add(o); return o; };
     if (key.startsWith('n:')) at(M(new SignGeo().street(key.slice(2)).build(), signMat), s * 6.1, -W * 1.4, 0);
-    else if (key.startsWith('condo:')) { const n = key.slice(6), low = HOTEL.ferringhi.includes(n), H = low ? 15 : 30 + (n.length % 4) * 4, x = low ? 21 : 24, w = low ? 11 : 9; // hotel or tower set back from the road
-      at(M(this.#g(key, () => { const b = new Builder(), c = ['#f3e6d4', '#e8d3c4', '#dfe5e6', '#f0dcc0'][n.length % 4]; b.box(w, H, 11, 0, H / 2, 0, c); for (let y = 2.4; y < H - 1; y += 2.6) { b.box(w + 0.5, 0.35, 11.6, 0, y, 0, '#fffaf0'); b.box(w - 0.8, 1.2, 0.12, 0, y + 1.3, 5.5, '#6b8ba3'); b.box(0.12, 1.2, 10, -w / 2 - 0.02, y + 1.3, 0, '#6b8ba3'); } b.box(w * 0.6, 1.8, 6, 0, H + 0.9, 0, '#d9d3ca'); return b.build(); }), paintMat), x, -2, 0); at(M(boxWindows(w, 11, H, n.length), winMat), x, -2, 0); at(M(new SignGeo().panel('h_' + n, x, H - 1.3, 5.75 - 2, w + 1.4).build(), litMat), 0, 0, 0); }
+    else if (key.startsWith('kilang:')) { at(P('kilang'), s * 5.95); at(M(new SignGeo().panel('h_' + key.slice(7), s * (5.95 + 15), 6.9, W / 2 - 1.05, 9).build(), litMat), 0, 0, 0); }
+    else if (key.startsWith('condo:')) { const n = key.slice(6), low = HOTEL.ferringhi.includes(n), flats = n.startsWith('PANGSA'), H = low ? 15 : flats ? 21 : 30 + (n.length % 4) * 4, x = s * (low ? 21 : 24), w = low ? 11 : 9, l = flats ? 17 : 11, zc = flats ? -5 : -2; // hotel, tower or flats set back from the road
+      at(M(this.#g(key + s, () => { const b = new Builder(), c = ['#f3e6d4', '#e8d3c4', '#dfe5e6', '#f0dcc0'][n.length % 4]; b.box(w, H, l, 0, H / 2, 0, c); for (let y = 2.4; y < H - 1; y += 2.6) { b.box(w + 0.5, 0.35, l + 0.6, 0, y, 0, '#fffaf0'); b.box(w - 0.8, 1.2, 0.12, 0, y + 1.3, l / 2, '#6b8ba3'); b.box(0.12, 1.2, l - 1, -s * (w / 2 + 0.02), y + 1.3, 0, '#6b8ba3'); if (flats) for (let i = 0; i < 6; i++) if (hash(y * 10 + i) < 0.5) b.box(0.05, 0.75, 0.55, -s * (w / 2 + 0.55), y + 0.75, -6.4 + i * 2.5, ['#5fb0d0', '#fff3dc', '#e8a0b8', '#8fc3b4', '#e0a23a'][(i + Math.round(y)) % 5]); } b.box(w * 0.6, 1.8, 6, 0, H + 0.9, 0, '#d9d3ca'); return b.build(); }), paintMat), x, zc, 0); const g2 = boxWindows(w, l, H, n.length); if (s < 0) g2.scale(-1, 1, 1); at(M(g2, winMat), x, zc, 0); at(M(new SignGeo().panel('h_' + n, x, H - 1.3, l / 2 + 0.25 + zc, w + 1.4).build(), litMat), 0, 0, 0); }
     else if (key[0] === '#') { const n = key.slice(1); at(M(this.#g('sg' + n + s, () => signGeo(n, s)), buildSigns()), n === 'lights' || n[0] === 'g' ? 0 : s * 5.72, n === 'lights' ? -W * 1.4 : 0, 0.1); }
     else if (key[0] === '_') { const m = at(M(this.#g('mk' + key, () => markGeo(key.slice(1))), buildMarks()), 0, 0, 0); m.renderOrder = -2; }
     else if (LIT[key]) { // hawker stall: painted parts plus a glowing lightbox
@@ -327,11 +391,10 @@ export class Street {
     else if (key === 'boat') { const o = at(M(this.#g('boat', () => { const b = new Builder(); boat(b); return b.build(); }), paintMat), -12, 0, -1.8); o.rotation.y = 0.5; o.scale.setScalar(1.3); g.userData.boat = o; }
     return g;
   }
-  view(zone) { const d = this.goal.id; return zone === 'gurney' && d === 'ferringhi' ? 'ferringhi' : zone === 'airitam' && d === 'hill' ? 'hill' : zone; } // the last leg takes the name of the road it really is
   #warm() { // flatten every piece once at load; boats move, so they stay real objects and are drawn behind the camera first
     const keys = ['clock', 'sea', 'water', 'beach', 'jetty', 'moto', 'trishaw', 'lanterns', '#lights', '_box', '_zebra', '_slow', '_bas', '_arrows', '_ups', ...Object.keys(PROP)];
-    for (const z in PLATE) keys.push('n:' + z); for (const [z, l] of Object.entries(SIGNS)) keys.push(...l.map((k) => '#' + k), ...(GANTRY[z] ? ['#' + GANTRY[z]] : [])); for (const n of Object.values(HOTEL).flat()) keys.push('condo:' + n);
-    for (const k of new Set(keys)) for (const s of ONE[k] || k.startsWith('condo') ? [ONE[k] || 1] : [-1, 1]) this.#tpl(k, s); this.geo = {};
+    for (const z in PLATE) keys.push('n:' + z); for (const [z, l] of Object.entries(SIGNS)) keys.push(...l.map((k) => '#' + k), ...(GANTRY[z] ? ['#' + GANTRY[z]] : [])); for (const o of Object.values(TOWARDS)) for (const g of Object.values(o)) keys.push('#' + g); for (const n of Object.values(HOTEL).flat()) keys.push('condo:' + n); for (const n of KILANG) keys.push('kilang:' + n);
+    for (const k of new Set(keys)) for (const s of k[1] === 'g' && k[0] === '#' ? [1] : k.startsWith('condo') && !HOTEL.bayan.includes(k.slice(6)) ? [1] : ONE[k] ? [ONE[k]] : [-1, 1]) this.#tpl(k, s); this.geo = {};
     this.warmed = ['boat', 'ferry'].map((k) => { const o = this.#make(k, -1); o.position.z = 90; this.scene.add(o); return [k + -1, o]; });
   }
   #tpl(key, s) {
@@ -341,15 +404,16 @@ export class Street {
       parts.push([this.bat.get(shadowMat()), { n: 4, ix: Uint32Array.of(0, 1, 2, 0, 2, 3), position: Float32Array.of(x - a, 0.2, z + b, x + a, 0.2, z + b, x + a, 0.2, z - b, x - a, 0.2, z - b), normal: Float32Array.of(0, h, 0, 0, h, 0, 0, h, 0, 0, h, 0), uv: Float32Array.of(0, 0, 1, 0, 1, 1, 0, 1) }]); } return (this.tpl[key + s] = { parts, glow: g.userData.glow });
   }
   #junction(k, s) { // side road, a mural on the corner wall, more houses down the lane
-    const J = (this.corner ||= {}), m = this.bat.get(this.murals[Math.floor(hash(k * 5 + s) * 97) % 3]), v = this.view(stageAt(k * W + 0.1).stage.zone), A = this.atlas[v], z = -(k + 0.5) * W, a = this.bat.get(this.asphalt);
+    const J = (this.corner ||= {}), m = this.bat.get(this.murals[Math.floor(hash(k * 5 + s) * 97) % 3]), v = stageAt(Math.max(0, k * W + 0.1)).stage.zone, A = this.atlas[v], z = -(k + 0.5) * W, a = this.bat.get(this.asphalt);
     const t = (J[s] ||= (() => { const x0 = s > 0 ? FRONT : -FRONT - 10.4, x1 = s > 0 ? FRONT + 10.4 : -FRONT, f = new Quads();
       for (let i = 0; i < 4; i++) { const q = s > 0 ? FRONT + 10.6 + i * W : -FRONT - 10.6 - (i + 1) * W; f.q([q, H1, 0], [q + W, H1, 0], [q + W, H2, 0], [q, H2, 0], R.up).q([q, 0, 0], [q + W, 0, 0], [q + W, H1, 0], [q, H1, 0], R.ground); }
       return [flat(new Quads().q([s > 0 ? 4.9 : -46, 0, W * 1.5], [s > 0 ? 46 : -4.9, 0, W * 1.5], [s > 0 ? 46 : -4.9, 0, -W / 2], [s > 0 ? 4.9 : -46, 0, -W / 2], R.dark).build(), a.attrs), flat(new Quads(1, 1).q([x0, 0.2, 0], [x1, 0.2, 0], [x1, 8, 0], [x0, 8, 0], [0, 0, 1, 1]).build(), m.attrs), flat(f.build(), FAC)]; })());
+    if (v === 'bayan' || v === 'balik') return [[a, a.add(t[0], 0, 0.19, z - W)]]; // out of town the side road runs off between fields: no shop wall, no mural
     return [[a, a.add(t[0], 0, 0.19, z - W)], [m, m.add(t[1], 0, 0, z - W * 1.5 + 0.06)], [A.bat, A.bat.add(t[2], 0, 0, z - W * 1.5 + 0.05, A.cells[mod(k, 8)].uv)]];
   }
   #put(e) {
     const { key, s, k } = e, z = -(k + 0.5) * W; let glow = null;
-    if (key.startsWith('h:')) { const [, c, v, n] = key.split(':').map(Number), A = this.atlas[this.view(stageAt(k * W + 0.1).stage.zone)], H = this.house[s]; e.h = [[A.bat, A.bat.add(H.body[v], 0, 0, z, A.cells[c].uv)]]; if (n >= 0) e.h.push([A.bat, A.bat.add(H.board[v % 5], 0, 0, z, A.names[n].board)], [A.bat, A.bat.add(H.blade, 0, 0, z, A.names[n].blade)]); }
+    if (key.startsWith('h:')) { const [, c, v, n] = key.split(':').map(Number), A = this.atlas[stageAt(Math.max(0, k * W + 0.1)).stage.zone], H = this.house[s]; e.h = [[A.bat, A.bat.add(H.body[v], 0, 0, z, A.cells[c].uv)]]; if (n >= 0) e.h.push([A.bat, A.bat.add(H.board[v % 5], 0, 0, z, A.names[n].board)], [A.bat, A.bat.add(H.blade, 0, 0, z, A.names[n].blade)]); }
     else if (key === 'junction') e.h = this.#junction(k, s);
     else if (key === 'boat' || key === 'ferry') { e.o = (this.free[key + s] ||= []).pop() || this.#make(key, s); e.o.position.z = z; this.root.add(e.o); return; }
     else { const t = this.#tpl(key, s); e.h = t.parts.map(([b, q]) => [b, b.add(q, 0, 0, z)]); glow = t.glow; }
@@ -361,7 +425,7 @@ export class Street {
     const total = trip?.total ?? stageAt(0).total ?? 1e9; let at = -1, len = 0; for (let S = 0, i = 0; i < 12 && S < Math.min(total, 9000);) { const q = stageAt(S + 0.1); if (q.stage.zone === 'bridge') { at = S; len = q.stage.len; break; } S += q.stage.len; i++; }
     this.bridge.place(at, len); const dest = trip && (trip.dest?.id || trip.dest); this.goal.place(dest, total); this.stops.place(trip?.stops); this.bumps.place(trip?.bumps); this.gk = this.goal.id ? Math.round(total / W) : 1e9; this.total = total;
     // one shop texture per street of this trip, others are let go
-    const need = new Set((trip?.legs || []).map((l) => this.view(l.zone)).filter((z) => z !== 'bridge')); for (const z of Object.keys(this.atlas)) if (!need.has(z)) { this.atlas[z].bat.dispose(); this.atlas[z].dispose(); delete this.atlas[z]; }
+    const need = new Set((trip?.legs || []).map((l) => l.zone).filter((z) => z !== 'bridge')); for (const z of Object.keys(this.atlas)) if (!need.has(z)) { this.atlas[z].bat.dispose(); this.atlas[z].dispose(); delete this.atlas[z]; }
     for (const z of need) if (!this.atlas[z]) { const a = (this.atlas[z] = streetAtlas(z, this.mats)); a.bat = new Batch(this.root, a.mat, 11000, FAC); }
   }
   // 'morning' | 'noon' | 'evening' | 'night'. Colours are ready-made, so a change only refills the visible slots once.
@@ -377,11 +441,11 @@ export class Street {
     if (this.frames++ === 3) for (const [k, o] of this.warmed) { this.scene.remove(o); (this.free[k] ||= []).push(o); }
     let dirty = false; const near = hi - 5; // small pavement props join later, deep in the haze: fewer draw calls
     for (const id of this.seen) if (id >> 1 < lo || id >> 1 > hi) this.seen.delete(id);
-    for (const [id, e] of this.live) if (e.k < lo - (LONG[e.key] || (e.key[0] === 'n' || e.key[0] === 'c' ? 2 : 0)) || e.k > hi) { this.live.delete(id); this.#drop(e); }
+    for (const [id, e] of this.live) if (e.k < lo - (LONG[e.key] || (e.key.startsWith('kilang') ? 5 : e.key[0] === 'n' || e.key[0] === 'c' ? 3 : 0)) || e.k > hi) { this.live.delete(id); this.#drop(e); }
     for (const id of this.close) if (id >> 1 < lo || id >> 1 > near) this.close.delete(id);
     for (let k = lo; k <= hi; k++) for (const s of [-1, 1]) {
       const id = k * 2 + (s > 0 ? 1 : 0), big = !this.seen.has(id), small = k <= near && !this.close.has(id); if (!big && !small) continue; if (big) this.seen.add(id); if (small) this.close.add(id); dirty = true;
-      const list = this.#content(k, s); if (big) { let h = s < 0 && this.stops.taken(k) ? 8.2 : 0; for (const q of list) h = Math.max(h, q[0] === 'h' && q[1] === ':' ? H2 + TALL[+q.split(':')[2] % 5] : q === 'green' ? 6 : 0); setRoof(k, s, h); roofs.needsUpdate = true; }
+      const list = this.#content(k, s); if (big) { let h = s < 0 && this.stops.taken(k) ? 8.2 : 0; for (const q of list) h = Math.max(h, q[0] === 'h' && q[1] === ':' ? H2 + TALL[+q.split(':')[2] % 5] : ROOF[q] || (q.startsWith('kilang') ? 3 : 0)); setRoof(k, s, h); roofs.needsUpdate = true; }
       list.forEach((key, i) => {
         if (SMALL(key) ? !small : !big) return;
         const e = { k, s, key }; this.#put(e); this.live.set(`${k}|${s}|${i}`, e);
@@ -401,7 +465,7 @@ export class Street {
     this.kom.position.set(lerp(a.kom[0], b.kom[0], e) + bend.value.x * 12000, -6 + 41 * lerp(a.kom[1], b.kom[1], e) - 41 * (1 - 1), -235); this.kom.scale.setScalar(lerp(a.kom[1], b.kom[1], e)); this.kom.visible = !(this.goal.id === 'komtar' && this.goal.on);
     const f = this.scene.fog.color; this.komMat.color.set('#ffffff').lerp(f, 0.35 + n * 0.4).multiplyScalar(1 - n * 0.35); this.komCap.color.set('#d9dbe6').lerp(f, 0.45).multiplyScalar(1 - n * 0.4); this.komLit.opacity = n; this.komLit.visible = n > 0.02;
     this.hill.scale.y = lerp(a.hill || 1, b.hill || 1, e); this.hill.material.color.set('#4d7a70').lerp(f, a.mist).lerp(u.a.value, n * (this.time === 'night' ? 0.6 : 0.35)); this.blocks.material.color.set('#8fa0ae').lerp(f, 0.62).multiplyScalar(1 - n * 0.25);
-    const br = (a.id === 'bridge' ? 1 - e : 0) + (b.id === 'bridge' ? e : 0); const moon = this.time === 'night', sky = moon ? 1 : this.time === 'evening' ? br : 0; this.sunset.visible = this.glow.visible = sky > 0.02; this.sunset.material.opacity = sky; this.glow.material.opacity = sky * 0.75; this.blocks.scale.y = 1 - 0.5 * br; this.blocks.position.set(0, -20 * br, -250 + 24 * br); this.hill.position.y = -30 * br; this.kom.position.y -= 22 * br; this.sunset.position.y = moon ? 104 : 30 - 22 * br; this.glow.position.y = moon ? 104 : 26 - 20 * br; // the sea horizon sits lower than a street's
+    const br = (a.id === 'bridge' ? 1 - e : 0) + (b.id === 'bridge' ? e : 0); const moon = this.time === 'night', sky = moon ? 1 : this.time === 'evening' ? br : 0; this.sunset.visible = this.glow.visible = sky > 0.02; this.sunset.material.opacity = sky; this.glow.material.opacity = sky * 0.75; const low = lerp(ZONES[ZI[a.id]].low || 0, ZONES[ZI[b.id]].low || 0, e); this.blocks.scale.y = (1 - 0.5 * br) * (1 - low); this.blocks.position.set(0, -20 * br - 6 * low, -250 + 24 * br); this.hill.position.y = -30 * br; this.kom.position.y -= 22 * br; this.sunset.position.y = moon ? 104 : 30 - 22 * br; this.glow.position.y = moon ? 104 : 26 - 20 * br; // the sea horizon sits lower than a street's
     this.night = n; return st;
   }
 }

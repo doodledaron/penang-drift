@@ -270,7 +270,7 @@ export function createEffects(scene, { calm = false } = {}) {
     setQuality(q, street) { lines.setQuality(q); wet.setQuality(q); steam.setQuality(q); petals.setQuality(q); party.setQuality(q); street?.water?.setQuality(q); street?.bridge?.sea?.setQuality(q); },
     // Call after street.update(). st = what street.update returned, speed 0..1 (pass 0 when not racing), aspect = width / height.
     update(dt, time, S, street, st, speed = 0, aspect = 1) {
-      const n = street.night || 0, zone = st.stage.zone, siao = (st.tier || st.stage.tier) === 'siao' ? 1 : 0, k = Math.min(1, Math.max(0, speed - 0.25) / 0.6), sea = zone === 'bridge' || zone === 'weld' || zone === 'gurney';
+      const n = street.night || 0, zone = st.stage.zone, siao = (st.tier || st.stage.tier) === 'siao' ? 1 : 0, k = Math.min(1, Math.max(0, speed - 0.25) / 0.6), sea = zone === 'bridge' || zone === 'weld' || zone === 'gurney' || zone === 'ferringhi';
       street.water?.update(time, S, street); street.bridge?.sea?.update(time, S, street);
       lines.update(dt, calm ? 0 : speed > 0 ? k * 0.7 + siao * 0.3 : 0, siao, aspect); wet.update(time, S, Math.min(1, Math.max(0, (n - 0.5) / 0.4)));
       party.update(dt, S); pops.update(dt); bought.update(dt); petals.update(time, S, sea ? 0 : 0.9, n);
