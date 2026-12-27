@@ -265,7 +265,13 @@ button.nx{min-height:46px;background:#ffc93c;color:var(--rim);border-radius:13px
 @media (max-height:520px),(min-width:900px) and (min-height:521px){#mapbox{bottom:0}}
 @media (max-height:380px){#card .best{display:none}}
 /* food stop: a slim strip at the foot of the screen, the eating scene stays free. The driving buttons step aside */
-body.eating .sig,body.eating .pon{visibility:hidden}#big:has(.strip){top:auto!important;bottom:calc(var(--sb) + 18px);padding:0 14px}
+.pwr{position:absolute;left:calc(var(--sl) + 11px);bottom:calc(var(--sb) + 94px);border:0;padding:0;background:none;display:grid;justify-items:start;gap:8px;cursor:pointer;touch-action:none;color:var(--ink)}.pwr[hidden]{display:none}.pwr *{pointer-events:none}
+.pwr i{position:relative;width:76px;height:76px;border-radius:50%;background:radial-gradient(circle,#fff6d8 0 45%,#ffc93c 70%);display:grid;place-items:center;animation:gold .5s infinite alternate}.pwr .fpic{width:70px;height:70px}
+.pwr span{background:var(--cream);border-radius:13px;padding:6px 11px 7px;font:900 14px/1.15 Nunito,sans-serif;text-align:left;box-shadow:0 0 0 3px var(--rim),0 4px 0 3px var(--rim);animation:pwr .7s infinite alternate ease-in-out}.pwr span b{display:block;font-size:17px;color:var(--red)}@keyframes pwr{to{transform:translateY(-4px)}}
+kbd{font:900 15px/1 Nunito,sans-serif;background:#fff;color:var(--ink);border-radius:7px;padding:5px 8px;box-shadow:0 0 0 2px var(--rim),0 3px 0 2px var(--rim)}.pwr kbd{position:absolute;right:-9px;bottom:-3px;font-size:18px}.pwr u{position:absolute;right:-5px;top:-5px;min-width:25px;height:25px;border-radius:13px;background:var(--red);color:#fff;font:400 14px/25px Bungee,sans-serif;text-align:center;text-decoration:none;font-style:normal;box-shadow:0 0 0 2px var(--rim)}
+@media (max-height:520px){.pwr{bottom:calc(var(--sb) + 86px);gap:6px}.pwr i{width:62px;height:62px}.pwr .fpic{width:58px;height:58px}}@media (prefers-reduced-motion:reduce){.pwr *{animation:none!important}}
+body.eating .skip{bottom:calc(var(--sb) + 142px)}@media (max-height:520px){body.eating .skip{bottom:calc(var(--sb) + 104px)}}.skip kbd{margin-left:7px;font-size:13px}
+body.eating .sig,body.eating .pon,body.eating .pwr{visibility:hidden}#big:has(.strip){top:auto!important;bottom:calc(var(--sb) + 18px);padding:0 14px}
 .strip{display:inline-grid;grid-template-columns:84px minmax(0,auto) auto;column-gap:11px;align-items:center;text-align:left;max-width:min(100%,600px);background:var(--cream);color:var(--ink);border-radius:20px;padding:8px 13px 9px 9px;box-shadow:inset 0 0 0 2.5px #ffc93c,0 0 0 3px var(--rim),0 5px 0 3px var(--rim);animation:strip .32s cubic-bezier(.3,1.4,.5,1) both}@keyframes strip{from{transform:translateY(120%)}}
 .strip .fpic{width:88px;height:88px;grid-row:1/3;margin:-26px 0 -4px -4px}.strip h3{font:900 20px/1.1 Nunito,sans-serif;align-self:end}.strip h3 span{color:var(--red);font-size:17px;white-space:nowrap}.strip p{font-size:14px;line-height:1.2;align-self:start;margin-top:3px}.strip p b{font-weight:900;margin-right:7px}.strip p i{font-style:normal;font-weight:900;color:#1f6f4a}
 .strip aside{grid-column:3;grid-row:1/3;display:grid;gap:5px;justify-items:stretch;text-align:center}.strip em{font-style:normal;font-weight:900;font-size:14px;line-height:1.15;white-space:nowrap;color:#fff;border-radius:9px;padding:4px 9px}.strip em:first-child{background:var(--red)}
@@ -282,3 +288,14 @@ body.eating #tell,body.eating #fly{visibility:hidden}
 @keyframes area{0%{opacity:0;transform:translateY(-26px) scaleX(.5)}11%{opacity:1;transform:translateY(3px) scaleX(1.03)}16%,84%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-14px)}}
 @media (max-height:520px){#big:has(.area){left:auto;right:58px;top:calc(var(--st) + 50px)!important;padding:0;max-width:38vw}#big .area i{height:7px}#big .area b{font-size:19px;padding:3px 12px 0}#big .area span{font-size:14px;padding:0 12px 3px}} /* phone on its side: beside the road, not over it */
 @media (prefers-reduced-motion:reduce){#big .area{animation-name:fade}}
+.osm{margin:0;font-size:11px;text-align:center;color:#5d4a4a}
+/* the corner you must take */
+#turn{position:absolute;left:50%;top:25%;translate:-50% 0;display:grid;justify-items:center;gap:6px;pointer-events:none;z-index:3}#turn[hidden]{display:none}
+#turn i{width:clamp(96px,25vw,136px);aspect-ratio:1;display:grid;place-items:center;border-radius:26px;background:#ffc93c;box-shadow:0 0 0 4px var(--rim),0 7px 0 3px var(--rim);animation:turnin .3s cubic-bezier(.2,1.6,.4,1) both}
+#turn svg{width:74%;fill:var(--rim)}#turn.l svg{transform:scaleX(-1)}
+#turn b{font:400 clamp(20px,5.6vw,28px)/1.05 Bungee,Nunito,sans-serif;color:#fff;-webkit-text-stroke:5px var(--rim);paint-order:stroke fill;text-align:center;white-space:nowrap}#turn small{display:block;font-size:.62em;margin-top:3px}
+#turn s{width:120px;height:12px;border-radius:9px;background:var(--rim);padding:3px;box-sizing:border-box;text-decoration:none}#turn u{display:block;height:100%;border-radius:6px;background:#fff;transform-origin:0 50%}
+#turn.now i{background:var(--red);animation:turnnow .22s steps(2) infinite alternate}#turn.now svg{fill:#fff}
+#turn.ok i{background:#2e9d6a;animation:none}#turn.ok svg{fill:#fff}#turn.ok s{visibility:hidden}
+@keyframes turnin{from{scale:.3}to{scale:1}}@keyframes turnnow{from{background:var(--red)}to{background:#ff7a1f}}
+body.eating #turn,body.wasted #turn{visibility:hidden}@media (max-height:520px){#turn{top:19%}#turn i{width:84px}#turn b{font-size:18px}#turn s{height:10px}}@media (prefers-reduced-motion:reduce){#turn i{animation:none!important}}

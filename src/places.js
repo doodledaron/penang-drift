@@ -90,9 +90,9 @@ function tower(b) { // KOMTAR shaft: 12 sides, vertical fins, floor bands, crown
 export const HELP = { floor, approach, palm, crowd, bicycle, stool, YELL, CREAM, RED };
 export class Goal {
   constructor(root, murals, glowMat) { this.g = new THREE.Group(); root.add(this.g); this.murals = murals; this.glowMat = glowMat; this.cache = {}; this.id = null; this.on = false; this.frames = 0; }
-  place(id, total) {
+  place(id, total, busy = () => false) { // busy(m): a junction lies there, so no board that far from the end
     this.g.clear(); this.id = PLACE[id] ? id : null; this.frames = 0; if (!this.id) return; this.total = total; this.g.position.z = -total;
-    const [set, away] = (this.cache[id] ||= this.#build(id)); this.set = set; this.g.add(set, away);
+    const [set, away] = (this.cache[id] ||= this.#build(id)); this.set = set; this.away = away; for (const q of away.children) q.userData.off = busy(q.userData.m); this.g.add(set, away);
   }
   #build(id) {
     const set = new THREE.Group(), M = (g, m, p = set) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; p.add(x); return x; };
@@ -107,9 +107,9 @@ export class Goal {
     if (id === 'mural') { const q = new THREE.PlaneGeometry(10.8, 8.1, 1, 1); q.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(12).fill(1), 3)); const m = M(q, this.murals[2 % this.murals.length]); m.position.set(-13.4, 4.75, -14.25); }
     if (id === 'komtar') { const t = new Builder(); tower(t); M(t.build(), farMat(120, 300, { emissive: 0x2a2624 })); M(roundWindows(-21, -36, 9.72), winMat).renderOrder = 1; }
     const glow = new SignGeo(); for (const [x, y, z, r] of [[-7.7, 4.5, -10.9, 3.4], [-10.2, 2.4, -14.4, 4.2]]) glow.quad([x - r, y - r, z], [x + r, y - r, z], [x + r, y + r, z], [x - r, y + r, z], [0, 0, 1, 1], 1, 1); M(glow.build(), this.glowMat).renderOrder = 2;
-    // countdown gantries: place name and distance, one mesh for all of them
-    const c = new SignGeo(); for (const m of AWAY) { for (const x of [-5.75, 5.75]) c.bar(0.28, 9.4, 0.28, x, 4.7, m, 1); for (const y of [7.1, 9.0]) c.bar(11.6, 0.18, 0.18, 0, y, m, 1); c.panel('d_' + id, -1.75, 8.1, m + 0.24, 6.6); c.panel('m' + m, 3.5, 8.1, m + 0.24, 3.55); }
-    const away = M(c.build(), buildSigns(), new THREE.Group()); return [set, away];
+    // countdown gantries: place name and distance, only the next one is drawn
+    const away = new THREE.Group(); for (const m of AWAY) { const c = new SignGeo(); for (const x of [-5.75, 5.75]) c.bar(0.28, 9.4, 0.28, x, 4.7, m, 1); for (const y of [7.1, 9.0]) c.bar(11.6, 0.18, 0.18, 0, y, m, 1); c.panel('d_' + id, -1.75, 8.1, m + 0.24, 6.6); c.panel('m' + m, 3.5, 8.1, m + 0.24, 3.55); M(c.build(), buildSigns(), away).userData.m = m; }
+    return [set, away];
   }
-  update(S) { if (!this.id) return; const d = this.total - S; this.on = d < (this.id === 'komtar' ? 230 : 150) && d > -60; this.set.visible = this.on || this.frames++ < 3; }
+  update(S) { if (!this.id) return; const d = this.total - S; this.on = d < (this.id === 'komtar' ? 230 : 150) && d > -60; this.set.visible = this.on || this.frames++ < 3; for (const q of this.away.children) q.visible = !q.userData.off && d - q.userData.m < 150 && d - q.userData.m > -20; }
 }

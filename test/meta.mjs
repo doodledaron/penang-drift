@@ -102,7 +102,7 @@ const tests = {
   },
   'works with a real trip'() {
     const m = createMeta(mem()), s = new Sim({ trip: makeTrip({ dest: 'mural' }) }); while (!s.over) { s.step(1 / 60); for (const e of s.events) m.event(e, s); s.events.length = 0; }
-    const r = m.finish(s); assert.equal(r.won, false); assert.equal(r.energyLeft, s.over.cause === 'police' ? Math.round(s.energy) : 0); JSON.stringify([m.view(), r]);
+    const r = m.finish(s); assert.equal(r.won, false); assert.equal(r.energyLeft, ['police', 'uncle'].includes(s.over.cause) ? Math.round(s.energy) : 0); JSON.stringify([m.view(), r]);
   },
 };
 let bad = 0;

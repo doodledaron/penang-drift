@@ -24,7 +24,8 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const SIZE = 1.2, PAVE = 0.18, STALL = V3(-5.42, 0, -3.8); // the spot in front of the cart, metres from the stop
 // Seconds since the car stood still. The way back ends when the car leaves (secs), so that part counts from the end.
 // out = [when they reach for the door, how fast it is played], feet = standing beside the car, back = [run back, hand on the handle, door shut], both measured from secs
-const T = { out: [-0.34, 1.13], shut: [0.8, 1.0], run: [0.58, 1.5], call: [1.2, 1.82], nod: [1.46, 1.9], give: [1.7, 2.0], pass: [1.97, 2.32], turn: [1.97, 2.32], eat: 2.37, back: [-1.7, -0.8, 0.1] };
+// Slow on purpose: a stroll to the stall, a good look at the dish (show), two unhurried bites, a happy moment (JOY), a stroll back. Whoever is in a hurry has the Skip button.
+const T = { out: [-0.34, 1.13], shut: [0.8, 1.0], run: [0.58, 2.2], call: [2.2, 2.95], nod: [2.6, 3.15], give: [3.0, 3.5], pass: [4.0, 4.6], turn: [4.0, 4.6], show: [4.45, 5.3, 6.2, 7.1], eat: 6.3, back: [-2.2, -0.85, 0.1] }, JOY = 1.15;
 const PEOPLE = { // the person at the stall, dressed like the one stops.js draws there
   uncle: { base: 'slim', skin: 'honey', hair: 'bald', top: 'singlet', color: 'blue', bottom: 'shorts', extra: 'towel' }, auntie: { base: 'round', skin: 'light', hair: 'perm', top: 'batik', color: 'pink', bottom: 'slacks', extra: 'none' },
   boss: { base: 'round', skin: 'tan', hair: 'bald', top: 'apron', color: 'white', bottom: 'slacks', extra: 'glasses' }, hawker: { base: 'sturdy', skin: 'honey', hair: 'cap', top: 'apron', color: 'tomato', bottom: 'slacks', extra: 'none' },
@@ -63,7 +64,7 @@ export function createEatScene({ scene, camera, car, avatar, look, stop, stall, 
   const SEE = beside(turn, tall ? 4.3 : wide ? 4.3 : 4.3, 2.12, V3(STALL.x + (tall ? 0.02 : -0.2), tall ? 1.14 : wide ? 1.14 : 1.12, STALL.z - (tall ? 0.05 : 0.2)), tall ? 45 : wide ? 36 : 40); // you and the dish
   const high = seat.c.hip[0] - 0.57, CAR = { pos: V3(X + (tall ? 4.9 : 4.3), 2.35 + high, tall ? 3.0 : 2.5), look: V3(X + 1.0, 0.82 + high, 0.12), fov: tall ? 50 : 34 }, BACK = { pos: V3(X + (tall ? 4.7 : 4.2), 2.3 + high, tall ? 2.6 : 2.2), look: V3(X + 0.9, 0.85 + high, 0.2), fov: tall ? 48 : 33 }; // the open door: seat and steering wheel
   const pos = V3(), eye = V3(), up = V3(), base = V3(), q0 = new THREE.Quaternion(), look4 = new THREE.Matrix4(), home = turn; // home = facing the camera
-  const HOLD = V3(0, 0.6, 0.5), MOUTH = V3(0, 0.965, 0.375), cues = [[T.out[0] + OUT.open / T.out[1], 'door_open'], [T.shut[1] - 0.06, 'door'], [T.call[0] + 0.02, 'order'], [T.give[0] - 0.1, 'cook'], [T.eat + 0.22, 'bite'], [R0 - 0.32, 'yum'], [R1 + IN.open / RATE, 'door_open'], [R1 + IN.sit / RATE, 'seat'], [secs + T.back[2] - 0.06, 'door']];
+  const HOLD = V3(0, 0.6, 0.5), MOUTH = V3(0, 0.965, 0.375), cues = [[T.out[0] + OUT.open / T.out[1], 'door_open'], [T.shut[1] - 0.06, 'door'], [T.call[0] + 0.02, 'order'], [T.give[0] - 0.1, 'cook'], [T.eat + 0.5, 'bite'], [T.eat + (R0 - T.eat) * 0.36 + 0.5, 'bite'], [R0 - JOY + 0.2, 'yum'], [R1 + IN.open / RATE, 'door_open'], [R1 + IN.sit / RATE, 'seat'], [secs + T.back[2] - 0.06, 'door']];
   let t = -9, clock = 0, last = 0, skipAt = null, given = false, fov = camera.fov, W = 0, z = 0, gone = false; const heading = { y: 0 };
 
   function giveBack() { // the person and the car, exactly as the drive expects them
@@ -84,7 +85,7 @@ export function createEatScene({ scene, camera, car, avatar, look, stop, stall, 
     if (out) { if (tau > 0) seat.exit(tau); return; } if (inn) { if (!there) seat.enter((t - R1) * RATE, true); car.driver.userData.blink(clock, 1); return; }
     const q = seg(t, ...T.shut); car.doorTo?.(home2 ? 0 : seat.wide * (1 - q * q)); // a flick with the left hand on the way past
     const { c, n } = runs[home2 ? 1 : 0], w0 = home2 ? seg(t, R0, R1) : seg(t, ...T.run), pace = (u) => (u < 0.16 ? (u * u) / 0.2688 : u > 0.84 ? 1 - ((1 - u) * (1 - u)) / 0.2688 : 0.0952 + (u - 0.16) * 1.1905), go = pace(w0);
-    const run = w0 <= 0 || w0 >= 1 ? 0 : E(w0, 0, 0.1) * (1 - E(w0, 0.9, 1)), feet = go * n, bounce = abs(sin(feet * PI)) * 0.075 * run * A;
+    const run = w0 <= 0 || w0 >= 1 ? 0 : E(w0, 0, 0.1) * (1 - E(w0, 0.9, 1)), feet = go * n, bounce = abs(sin(feet * PI)) * 0.05 * run * A;
     U.walk((feet + 0.5) * U.step, run); U.blink(clock, 1); U.carry.scale.setScalar(U.held ? 0.001 : 1);
     c.getPointAt(sat(go), P1); me.position.set(P1.x, PAVE * ease(sat((-P1.x - 4.72) / 0.3)), P1.z); me.position.y += bounce; me.scale.setScalar(mix(1, SIZE, home2 ? 1 - E(go, 0.2, 0.85) : E(go, 0.2, 0.85))); // the picture is closer at the stall, so they may be a little bigger there
     const tan = dirAt(c, go), toCook = atan2(cook.position.x - STALL.x, cook.position.z - STALL.z);
@@ -100,14 +101,14 @@ export function createEatScene({ scene, camera, car, avatar, look, stop, stall, 
   function eating(e) {
     const stay = R0 - T.eat, pass = seg(t, ...T.pass), ret = seg(t, R0 - 0.2, R0 + 0.16), bare = ['finger', 'cone', 'stick', 'cup', 'glass'].includes(style); kit.visible = t > T.give[0] && t < R0 + 0.55;
     const got = E(t, T.pass[0] - 0.12, T.pass[1]) * (1 - E(t, R0 - 0.2, R0)); // 1 = both hands are busy with it
-    const n = sat(e / stay), BITE = [[0.02, 0.36], [0.36, 0.68]], joy = E(e, stay - 0.52, stay - 0.36) * (1 - E(e, stay - 0.1, stay + 0.05)), H = HOLD, lean = got * (1 - joy);
+    const n = sat(e / stay), BITE = [[0.02, 0.36], [0.36, 0.68]], joy = E(e, stay - JOY, stay - JOY + 0.25) * (1 - E(e, stay - 0.1, stay + 0.05)), H = HOLD, lean = got * (1 - joy);
     let dip = 0, lift = 0, chew = 0, open = 0, tilt = 0; for (const [a, b] of BITE) { const u = seg(n, a, b); if (u > 0 && u < 1) { dip = u; lift = E(u, 0.12, 0.42) * (1 - E(u, 0.84, 1)); open = E(u, 0.28, 0.42) * (1 - E(u, 0.7, 0.8)); } chew += hump(n, a + (b - a) * 0.72, b + 0.1) * 0.8; }
     const second = n > BITE[1][0], mood = food.react, tremble = mood === 'cold' ? sin(clock * 52) * 0.02 * joy * A : 0;
     // ---- body: leans in to eat, straightens up when it is good
     U.torso.rotation.x += 0.05 * lean + 0.1 * lift * got; U.head.rotation.x += (0.12 * (1 - lift) + 0.02) * lean; U.torso.scale.y *= 1 + 0.012 * sin(clock * 5);
     U.body.rotation.z = 0; if (joy > 0) {
       if (mood === 'cold') { U.torso.rotation.z += tremble * 1.6; U.head.rotation.z += tremble * 2.4; U.head.rotation.x += 0.12 * joy; U.torso.scale.y *= 1 - 0.05 * joy; } else if (mood === 'spicy') { U.head.rotation.z += sin(clock * 19) * 0.09 * joy * A; U.body.position.y += abs(sin(clock * 15)) * 0.045 * joy * A; } else if (mood === 'awake') { U.torso.scale.y *= 1 + 0.07 * joy; U.head.rotation.x -= 0.12 * joy; U.body.position.y += hump(e, stay - 0.5, stay - 0.2) * 0.1 * A; }
-      else { U.body.position.y += abs(sin(seg(e, stay - 0.52, stay - 0.06) * PI * 2)) * 0.11 * A; U.head.rotation.z += sin(clock * 10) * 0.08 * joy * A; U.head.rotation.x -= 0.1 * joy; } }
+      else { U.body.position.y += abs(sin(seg(e, stay - JOY, stay - 0.06) * PI * 3)) * 0.09 * A; U.head.rotation.z += sin(clock * 10) * 0.08 * joy * A; U.head.rotation.x -= 0.1 * joy; } }
     const shut = mood === 'awake' ? 1 + 0.75 * joy : 1 - 0.95 * joy; if (joy > 0) U.blink(mood === 'awake' ? 1 : clock, max(0.1, shut)); else if (lift > 0.6 && !open) U.blink(1, 0.5);
     mouth.scale.setScalar(max(0.001, max(open, joy * (mood === 'cold' ? 0.55 : 0.8)) * (t < R0 + 0.1 ? 1 : 0))); if (joy > 0 && mood !== 'cold') mouth.scale.x *= 1.35; const ch = max(sat(chew) * (0.75 + 0.3 * sin(clock * 24)), joy * 1.0, mood === 'spicy' && second ? 0.8 : 0) * (t < R0 + 0.3 ? 1 : 0); cheek.forEach((c) => c.scale.setScalar(max(0.001, ch)));
     if (!kit.visible) return;
@@ -165,12 +166,15 @@ export function createEatScene({ scene, camera, car, avatar, look, stop, stall, 
       if (skipAt === null) while (last < cues.length && t >= cues[last][0]) on(cues[last++][1]);
       if (halo) halo.position.z = -1.4 * E(t, -1.6, 0); /* the lamp glow steps behind the stall person, or it washes them out */ server(); if (skipAt === null && !given) { person(t - T.eat); if (t >= DONE) giveBack(); }
       // ---- camera: driving view -> beside the car -> the stall -> driving view, one curve without a stop
-      fov = camera.fov; const w1 = soft(seg(t, -1.25, 0.1)), w2 = soft(seg(t, calm ? -0.6 : 0.62, 1.62)), out = skipAt === null ? (calm ? soft(seg(t, R0 + 0.1, R0 + 1)) : soft(seg(t, secs - 0.12, secs + 0.62))) : soft(seg(clock - skipAt, 0, 0.62)); W = (calm ? w2 : w1) * (1 - out);
+      fov = camera.fov; const w1 = soft(seg(t, -1.25, 0.1)), w2 = soft(seg(t, calm ? -0.6 : 0.62, calm ? 1.62 : 2.3)), out = skipAt === null ? (calm ? soft(seg(t, R0 + 0.1, R0 + 1)) : soft(seg(t, secs - 0.12, secs + 0.62))) : soft(seg(clock - skipAt, 0, 0.62)); W = (calm ? w2 : w1) * (1 - out);
       if (W > 0.0005) {
-        const w3 = soft(seg(t, 1.85, 2.55)), w4 = calm ? 0 : soft(seg(t, R0 - 0.1, R1 + 0.02));
+        const w3 = soft(seg(t, T.pass[0] - 0.3, T.pass[1] + 0.3)), wS = calm ? 0 : soft(seg(t, T.show[0], T.show[1])) * (1 - soft(seg(t, T.show[2], T.show[3]))), w4 = calm ? 0 : soft(seg(t, R0 - 0.1, R1 + 0.02));
         if (calm) { pos.copy(SEE.pos); eye.copy(SEE.look); } else { pos.lerpVectors(CAR.pos, ASK.pos, w2); eye.lerpVectors(CAR.look, ASK.look, w2); if (w3 > 0) { pos.lerp(SEE.pos, w3); eye.lerp(SEE.look, w3); } const near = seg(t, T.eat, R0 - 0.1); pos.lerp(SEE.look, 0.07 * ease(near)); if (w4 > 0) { pos.lerp(BACK.pos, w4); pos.y += sin(w4 * PI) * 0.5; eye.lerp(BACK.look, w4); }
-          const go = me.visible && !given ? max(E(t, 0.62, 0.9) * (1 - E(t, 1.1, 1.6)), hump(t, R0, R1)) : 0; if (go > 0) eye.lerp(P1.set(me.position.x, 0.95, me.position.z), go * 0.6); }
-        const f = calm ? SEE.fov : mix(mix(mix(CAR.fov, ASK.fov, w2), SEE.fov, w3), BACK.fov, w4); base.copy(camera.position); q0.copy(camera.quaternion); pos.lerpVectors(base, pos, W); pos.y += sin(W * PI) * (out > 0 ? 0.6 : 0); look4.lookAt(pos, eye, up.set(0, 1, 0)); Q.setFromRotationMatrix(look4); camera.position.copy(pos); camera.quaternion.copy(q0).slerp(Q, W); camera.fov = mix(fov, f, W); camera.updateProjectionMatrix();
+          const go = me.visible && !given ? max(E(t, 0.62, 0.95) * (1 - E(t, 1.5, 2.3)), hump(t, R0, R1)) : 0; if (go > 0) eye.lerp(P1.set(me.position.x, 0.95, me.position.z), go * 0.6); }
+        if (wS > 0) { // close to the dish, drifting slowly round it
+          dish.getWorldPosition(P2).applyMatrix4(M2.makeTranslation(0, 0, -z)); if (style === 'cone') bit.getWorldPosition(P2).z -= z; const a = turn - 0.3 + 0.5 * seg(t, T.show[0], T.show[3]), d = tall ? 1.75 : 1.5;
+          pos.lerp(P1.set(P2.x + sin(a) * d, P2.y + 0.72, P2.z + cos(a) * d), wS); eye.lerp(P1.set(P2.x, P2.y + (tall ? -0.02 : 0.02), P2.z), wS); }
+        const f = calm ? SEE.fov : mix(mix(mix(mix(CAR.fov, ASK.fov, w2), SEE.fov, w3), tall ? 44 : 34, wS), BACK.fov, w4); base.copy(camera.position); q0.copy(camera.quaternion); pos.lerpVectors(base, pos, W); pos.y += sin(W * PI) * (out > 0 ? 0.6 : 0); look4.lookAt(pos, eye, up.set(0, 1, 0)); Q.setFromRotationMatrix(look4); camera.position.copy(pos); camera.quaternion.copy(q0).slerp(Q, W); camera.fov = mix(fov, f, W); camera.updateProjectionMatrix();
       }
       if ((given && W <= 0.0005 && z > 22) || z > 60) { dispose(); return true; } return false;
     },

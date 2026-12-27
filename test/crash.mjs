@@ -8,7 +8,7 @@ const T = { trips: 0, secs: 0, crashes: 0, bumps: 0, meals: 0, air: 0, me: 0, pa
 const body = (n) => n.model !== 'person' && !n.dead && n.d > -12 && n.d < 90;
 for (const L of LV) for (let k = 0; k < N; k++) {
   const trip = makeTrip({ dest: DESTS.find((d) => d.level === L).id, seed: k + 1 }); setTrip(trip);
-  const s = new Sim({ trip, seed: k * 7 + L, veteran: true }), rnd = (() => { let q = L * 97 + k * 13 + 1; return () => (q = (q * 16807) % 2147483647) / 2147483647; })();
+  const s = new Sim({ trip, seed: k * 7 + L, veteran: true, mercy: true }), rnd = (() => { let q = L * 97 + k * 13 + 1; return () => (q = (q * 16807) % 2147483647) / 2147483647; })();
   const was = new Map(), on = new Set(), air = new Set(); let next = 1, held = 0, stopped = 0; T.trips++;
   const note = (type, key, info) => { T[type]++; who[`${type} ${key}`] = (who[`${type} ${key}`] || 0) + 1; if (ex.length < 40) ex.push(`${type} L${L} trip ${k} t=${s.time.toFixed(1)} S=${s.S.toFixed(0)} ${key} ${info}`); };
   const emit = s.emit; s.emit = function (t, e) { if (t === 'hit') T.crashes++; if (t === 'bump') T.bumps++; if (t === 'eat') T.meals++; return emit.call(this, t, e); };
@@ -18,7 +18,7 @@ for (const L of LV) for (let k = 0; k < N; k++) {
     if (s.time > next) {
       next = s.time + 0.35 + rnd() * 0.5; const stop = s.nextStop?.(), want = stop && stop.S - s.S < 150 ? 0 : null, p = s.patterns.find((q) => !q.done && q.contact > s.F);
       const block = (l) => s.npcs.some((n) => !n.free && Math.abs(n.x - LX[l]) < n.hw + P.hw && n.d > -4 && n.d < 9 + s.v * 0.8), go = want ?? (rnd() < 0.3 ? Math.floor(rnd() * 3) : !block(s.lane) ? s.lane : p?.safe.length ? p.safe[0] : s.lane);
-      if (go !== s.lane) s.move(Math.sign(go - s.lane)); if (rnd() < 0.02) s.brake(); if (rnd() < 0.03) s.horn();
+      if (go !== s.lane) s.move(Math.sign(go - s.lane)); if (rnd() < 0.02) s.brake(); if (rnd() < 0.03) s.horn(); if (rnd() < 0.08) s.usePower(); // whenever, also in the middle of a mess
     }
     s.step(DT); T.secs += DT; if (s.over?.cause === 'police') break;
     for (const n of s.npcs) if (!body(n)) was.delete(n.id);

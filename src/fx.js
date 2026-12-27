@@ -2,17 +2,18 @@ import * as THREE from 'three';
 import { bend, bendy, Builder, canvasTex, paintMat } from './lib.js';
 import { softTex, plane } from './vehicles.js';
 import { LX } from './sim.js';
+import { place } from './path.js';
 
-const _m = new THREE.Matrix4(), _c = new THREE.Color(), _v = new THREE.Vector3();
+const _m = new THREE.Matrix4(), _c = new THREE.Color(), _v = new THREE.Vector3(), _r = {};
 // world point -> screen pixels, with the same road curve the shaders use
 export function project(camera, x, y, z, w, h, out) {
-  _v.set(x, y, z).applyMatrix4(camera.matrixWorldInverse); const b = Math.max(0, -_v.z - 14); _v.x += bend.value.x * b * b; _v.y += bend.value.y * b * b; const depth = -_v.z;
+  place(x, -z, _r); _v.set(_r.x, y, _r.z).applyMatrix4(camera.matrixWorldInverse); const b = Math.max(0, -_v.z - 14); _v.y += bend.value.y * b * b; const depth = -_v.z;
   _v.applyMatrix4(camera.projectionMatrix); out.x = (_v.x * 0.5 + 0.5) * w; out.y = (-_v.y * 0.5 + 0.5) * h; out.ok = depth > 1; return out;
 }
 export class Smoke {
   constructor(scene, n = 110) {
     this.n = n; this.i = 0; this.p = Array.from({ length: n }, () => ({ life: 0 }));
-    this.mesh = new THREE.InstancedMesh(plane, bendy(new THREE.MeshBasicMaterial({ map: softTex, transparent: true, opacity: 0.5, depthWrite: false })), n);
+    this.mesh = new THREE.InstancedMesh(plane, bendy(new THREE.MeshBasicMaterial({ map: softTex, transparent: true, opacity: 0.5, depthWrite: false }), 'face'), n);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.mesh.frustumCulled = false; for (let i = 0; i < n; i++) this.mesh.setColorAt(i, _c.set('#fff')); scene.add(this.mesh);
   }
   puff(x, y, z, { color = '#f4ece6', size = 0.5, life = 0.55, vx = 0, vy = 1, vz = 0, spread = 0.3 } = {}) {
@@ -24,7 +25,7 @@ export class Smoke {
   }
 }
 // kopi-o mind reading: shows what each driver is really going to do
-const glyph = (t, c) => bendy(new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, fog: false, map: canvasTex(128, 128, (g) => { g.fillStyle = c; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = '900 84px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; if (t.length === 1) g.fillText(t, 64, 70); else { g.save(); g.translate(64, 64); g.rotate({ up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 }[t]); g.beginPath(); g.moveTo(0, -40); g.lineTo(36, 2); g.lineTo(14, 2); g.lineTo(14, 38); g.lineTo(-14, 38); g.lineTo(-14, 2); g.lineTo(-36, 2); g.fill(); g.restore(); } }) }));
+const glyph = (t, c) => bendy(new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, fog: false, map: canvasTex(128, 128, (g) => { g.fillStyle = c; g.beginPath(); g.arc(64, 64, 58, 0, 7); g.fill(); g.lineWidth = 7; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = '900 84px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; if (t.length === 1) g.fillText(t, 64, 70); else { g.save(); g.translate(64, 64); g.rotate({ up: 0, right: Math.PI / 2, down: Math.PI, left: -Math.PI / 2 }[t]); g.beginPath(); g.moveTo(0, -40); g.lineTo(36, 2); g.lineTo(14, 2); g.lineTo(14, 38); g.lineTo(-14, 38); g.lineTo(-14, 2); g.lineTo(-36, 2); g.fill(); g.restore(); } }) }), 'face');
 export class Minds {
   constructor(scene) { this.m = { left: glyph('left', '#e8392b'), right: glyph('right', '#e8392b'), up: glyph('up', '#1f8a5b'), down: glyph('down', '#e8392b'), '?': glyph('?', '#d98a12'), '!': glyph('!', '#e8392b') }; this.p = Array.from({ length: 14 }, () => { const x = new THREE.Mesh(plane, this.m.up); x.frustumCulled = false; x.renderOrder = 20; x.visible = false; scene.add(x); return x; }); }
   update(sim, on) {

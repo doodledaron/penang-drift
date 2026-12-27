@@ -142,6 +142,10 @@ export const UNCLE = {
 };
 
 export const LINES = {
+  // at a junction, at most once per kind per trip
+  turn: { round: ["Roundabout! Pusing pusing!"], turn: ["Turn here ah!"], hairpin: ["Wah, big corner!"] },
+  // you never turned and drove straight into the barrier
+  wall: ["Aiyo, the wall!", "Alamak, never turn!"], wallEnd: ["Road turn, you never turn, {name}?", "So big arrow also never see?", "Wall also you langgar!"],
   read: ["Wah, steady!", "Certified Penang Lang!", "Shiok!", "Eh sai! Eh sai!", "Walao eh KNN!", "Still Eh Sai gok!", "Pannai lah you", "Gai lah Penang Lang…", "Sap Sap Sui!", "Zhun Zhun nia walao!"],
   rough: ["Aiyo, this road!", "Beh tahan!", "Slow slow la!", "KNN the road beh sai eh", "My kopi spill liao!"],
   kopi: ["Kopi-o kau! Awake liao!", "Wah, this kopi strong!", "Kopi power!", "Kopi peng! Shiok!", "一杯咖啡乌,醒了!"],
@@ -193,7 +197,7 @@ export const LINES = {
 
 export const UI = {
   title: 'Penang Drift', sub: 'Drive until u siao!',
-  play: 'Gia!', again: 'Try again la', next: 'Next trip', menu: 'Go home', paused: 'Kopi break', resume: 'Sambung',
+  play: 'Gia!', again: 'Try again la', next: 'Next trip', menu: 'Go home', paused: 'Kopi break', mapdata: 'Map data © OpenStreetMap contributors', resume: 'Sambung',
   nameTitle: 'Lu eh name?', namePick: 'Pick one', nameType: 'Or type your own', nameOk: 'OK can', nameChange: 'Change name',
   chooseWho: 'Who is driving?', customise: 'Customise', skin: 'Skin', hair: 'Hair', top: 'Top', color: 'Colour', bottom: 'Bottom', extra: 'Extra',
   map: 'Penang map', level: 'Level', surprise: 'Surprise me', skip: 'Skip', lockedPlace: 'Reach {place} first', opened: 'New place open:', signalLeft: 'Signal left', signalRight: 'Signal right',
@@ -204,7 +208,10 @@ export const UI = {
   locked: 'Havent gok', use: 'Drive this', using: 'Driving',
   coins: 'coins', purse: 'Your coins', buy: 'Buy', need: '{n} more', yours: 'Yours', newCar: 'New car!', prevCar: 'Previous car', nextCar: 'Next car', health: 'Health', tummy: 'Tummy', coinBar: 'Coins', tough: 'Tough',
   picked: 'Picked', bonus: 'Bonus', moreFor: '{n} more for {car}', canBuy: 'Can buy {car} liao!', allCars: 'All cars are yours liao!',
-  eatNow: 'Eat now or cannot reach!', eatSoon: 'Go and eat first!', keepLeft: 'Keep left', energyLeft: 'Energy left: {n} s', hungry: 'Hungry!', full: 'Full', secs: '{n} s', noEnergy: 'No energy', noEnergyTell: 'Energy finish liao. See food, keep left and eat.', done: 'Settle!',
+  eatNow: 'Eat now or cannot reach!', eatSoon: 'Go and eat first!', keepLeft: 'Keep left', energyLeft: 'Energy left: {n} s', hungry: 'Hungry!', full: 'Full', secs: '{n} s', noEnergy: 'No energy', noEnergyTell: 'Energy finish liao. See food, keep left and eat.',
+  turnLeft: 'Turn left!', turnRight: 'Turn right!', turnOk: 'OK!', turnTouch: 'Swipe', turnKeys: 'Press', teachTurnTouch: 'See the arrow, swipe that way. Never turn, langgar wall!', teachTurnKeys: 'See the arrow, press that way. Never turn, langgar wall!',
+  wallName: 'Never turn', wallZh: '忘了转弯', wallTell: 'Big arrow come out, swipe that way before the corner.',
+  caughtName: 'Uncle caught you', caughtZh: '被抓到了', caughtTell: 'First hit, he chase. Hit again while he chasing, finish liao.', caughtStart: 'When you start he is right behind you. Hit one car, finish liao.', done: 'Settle!',
   sound: 'Sound', mute: 'Quiet', stage: 'Now at', back: 'Back', practise: 'Practise', notMet: 'Havent meet this one gok.',
   helpTouch: 'Swipe left / right: change lane. Swipe up or tap: HORN! Swipe down: brake.',
   helpKeys: 'Left / right: change lane. Up or Space: HORN! Down: brake.',
@@ -216,8 +223,8 @@ export const UI = {
   morning: 'Morning', noon: 'Noon', evening: 'Evening', night: 'Night',
   exHealth: '+{n}% health', exCrash: 'Crash hurts {n} less', exHungry: 'Hungry {n} slower', exCoins: '{n} more coins', exRough: 'Bumpy road OK', exBoost: 'Boosters {n} longer',
   plusEnergy: '+{n} energy', noEnergyZh: 'Bo lat', practiseThis: 'Practise this one', practiceDone: 'Practice done!',
-  helpSignalTouch: 'Arrow buttons: signal. Up to you.', helpSignalKeys: 'Q / E: signal. Up to you.',
-  teachMoveTouch: 'Swipe left or right to change lane', teachMoveKeys: 'Left or right arrow to change lane', teachHornTouch: 'Tap the horn, or tap the road', teachHornKeys: 'Up arrow or Space to horn', hornName: 'Horn', superTouch: 'Super horn! Tap it, everybody tepi!', superKeys: 'Super horn! Press Space, everybody tepi!', teachBrakeTouch: 'Swipe down to brek', teachBrakeKeys: 'Down arrow to brek',
+  helpSignalTouch: 'Food button: use your power. Arrow buttons: signal, up to you.', helpSignalKeys: 'Q: use your food power. Z / C: signal, up to you.',
+  teachMoveTouch: 'Swipe left or right to change lane', teachMoveKeys: 'Left or right arrow to change lane', teachHornTouch: 'Tap the horn, or tap the road', teachHornKeys: 'Up arrow or Space to horn', hornName: 'Horn', powerTouch: 'Tap to use!', powerKeys: 'Press Q!', superTouch: 'Super horn! Tap it, everybody tepi!', superKeys: 'Super horn! Press Space, everybody tepi!', teachBrakeTouch: 'Swipe down to brek', teachBrakeKeys: 'Down arrow to brek',
   foodTitle: 'Penang food guide', foodCount: 'You ate at {n} of {all} famous stops. {m} of them are Michelin places.', foodOld: 'Old favourites', ateIt: 'Eaten', onRoad: 'On the road',
   foodNote: 'From the Michelin Guide {year} list for Penang. This game is not connected to Michelin. Check opening days before you go.',
   stuck: 'Aiyo, the game stuck. Reload the page. Your places are saved.', reload: 'Reload', noWebgl: 'This browser has no WebGL, so the 3D game cannot run. Try Chrome or Safari.',

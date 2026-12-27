@@ -2,6 +2,7 @@
 // The LEVEL decides how hard the trip is. The STREET decides what kind of traffic is on the road.
 // also = a close cousin of that idea (same trick, same way out), so it needs no lesson of its own.
 // intro = the one new thing this level teaches: a habit id, or a vehicle kind (moto, trishaw = trishaws and bicycles).
+import { aroundJunctions, placeJunctions } from './junctions.js';
 import { FOODS, STOPS } from './food.js';
 
 // The island in order: finish an area and the next one opens. Every trip starts at the place before it in the table (`from`), the first one on the bridge.
@@ -52,7 +53,7 @@ const ZONES = {
     mix: { hatch: 3, sedan: 2, moto: 4, motos: 3, bicycle: 3, lorry: 3, van: 3, bus: 1 } },
 };
 // How often each habit shows up once you've unlocked it.
-const WEIGHT = { nosig: 4, fake: 3, straddle: 3, wrong: 3, decor: 3, double: 3, gostan: 3, cross: 3.5, hog: 2, snake: 3, maybe: 3, insta: 4, gas: 1, door: 3, follow: 3, highbeam: 1.1 };
+const WEIGHT = { nosig: 4, fake: 13, straddle: 3, wrong: 3, decor: 3, double: 3, gostan: 3, cross: 3.5, hog: 2, snake: 3, maybe: 3, insta: 4, gas: 1, door: 3, follow: 3, highbeam: 1.1 };
 // First level each kind of vehicle appears in ordinary traffic. Vans, buses and lorries drive like cars, only bigger.
 // Motorbikes and bicycles are on the road from the first trip; the level that teaches them just has more of them.
 const FROM = { van: 1, bus: 2, lorry: 2, moto: 1, motos: 2, trishaw: levelOf('trishaw'), bicycle: 1 };
@@ -70,7 +71,7 @@ const blocks = (L) => 16 + Math.round(15 * far(L));
 // How far a full tank (100) takes the ordinary car, as a share of the trip. Always short of the destination, so you have to eat.
 const reach = (L) => (L < 3 ? 0.86 : mix(0.8, 0.76, far(L)));
 // What a meal gives on top of the dish's own share, by level. Dishes differ by a few points only (40 to 48), so nobody gets a harder trip for what they don't eat. Levels 1 and 2 have one stall only: a big plate, close to a full tank.
-export const PLATE = [60, 60, -11, 8, 1, 6, 4, 1, 13, 2, 3, 5, 2, 7, 8, 7, -1, 8, 8, 7, 6, 13, 13, 16, 14, 17, 13, 14, 13, 15, 15, 17, 14, 18, 19]; // tuned together with HARD
+export const PLATE = [64, 8, -18, -10, -13, -4, -9, -19, 24, -8, -21, -19, -3, 2, 22, 11, -3, 2, -13, -3, -17, 4, 43, 33, 8, 14, 1, 2, 11, 10, 10, 13, 16, 3, 16]; // tuned together with HARD
 export const BUMP = { at: 38.4, len: 25 }; // where in a 96 m block (between the painted arrows) and how long
 // The way there. Legs start in the street of `from` and end in the street of the destination. Inside George Town the streets in between change every trip.
 const TOWN = ['weld', 'pantai', 'armenian', 'chulia', 'penang'], zoneOf = (id) => DESTS.find((d) => d.id === id)?.zone || 'bridge';
@@ -116,7 +117,8 @@ export function makeTrip({ dest = DESTS[0].id, seed = 1, ease = 0, avoid = [] } 
     const list = menu(l.zone, l === legs[n - 1]), un = list.filter((q) => !had.has(q.food)), fresh = un.length ? un : list;
     const pick = rnd(), room = GAP + 0.08 * l.len * rnd(), into = Math.max(GAP, Math.min(room, full * 0.95 - l.start));
     const q = fresh[Math.floor(pick * fresh.length)], f = FOODS[q.food]; had.add(q.food);
-    stops.push({ S: Math.round(l.start + into), zone: l.zone, food: q.food, id: q.id, place: q.place, sign: q.sign, where: q.where, fact: q.fact, award: q.award || null, energy: Math.round(26 + 0.4 * (f.energy || 40)) + PLATE[L - 1], boost: f.boost || null });
+    const guard = (m) => m.filter((o) => FOODS[o.food]?.boost === 'shield').length / (m.length || 1), more = avoid?.length ? Math.max(0, guard(all(l.zone).filter((o) => FOODS[o.food] && onWay(o, d.id, l === legs[n - 1]))) - guard(list)) : 0; // most shields come from pork dishes: who skips those gets a bigger plate instead, so the trip is as hard for everybody
+    stops.push({ S: Math.round(l.start + into), zone: l.zone, food: q.food, id: q.id, place: q.place, sign: q.sign, where: q.where, fact: q.fact, award: q.award || null, energy: Math.round(26 + 0.4 * (f.energy || 40)) + PLATE[L - 1] + Math.round(20 * more), boost: f.boost || null });
   }
   // bumpy patches, one or two a street, never near a food stop, a junction or the way home. Own dice, so the traffic stays the same
   let b = (seed >>> 0) ^ 0x51ed270b; const dice = () => { b = Math.imul(b ^ (b >>> 15), 0x2c1b3c6d) + 0x6d2b79f5 | 0; return ((b ^ (b >>> 13)) >>> 0) / 4294967296; };
@@ -126,7 +128,8 @@ export function makeTrip({ dest = DESTS[0].id, seed = 1, ease = 0, avoid = [] } 
     for (let n = L < 8 ? 1 : 2; n && free.length; n--) { const S = free.splice(Math.floor(dice() * free.length), 1)[0]; bumps.push({ S, len: BUMP.len, kind: dice() < 0.5 ? 'hump' : 'hole' }); }
   }
   bumps.sort((p, q) => p.S - q.S);
-  return { stops, bumps, dest: d.id, from: d.from, area: d.area, level: L, tier: d.tier, intro: d.intro, also: d.also, ease: Math.max(0, Math.min(2, ease | 0)), seed, legs, total: start, full };
+  const trip = { stops, bumps, dest: d.id, from: d.from, area: d.area, level: L, tier: d.tier, intro: d.intro, also: d.also, ease: Math.max(0, Math.min(2, ease | 0)), seed, legs, total: start, full };
+  trip.junctions = placeJunctions(trip); return trip; // the real junctions on the way: junctions.js
 }
 
 let trip = makeTrip();
@@ -167,5 +170,6 @@ export function levelAt(S) {
   if (last) a.setAt = Math.max(0.05, Math.min(0.52, 1 - (100 + seq.length * (a.breath + 0.9) * a.speed) / a.stage.len)); // done before the last 100 m
   const stop = trip.stops.find((q) => q.S >= a.stage.start && q.S < a.stage.start + a.stage.len);
   if (stop) { a.setAt = Math.max(a.setAt, (stop.S - a.stage.start + (last ? 20 : GAP)) / a.stage.len); if (a.setAt > 0.75 && !last) a.set = null; }
+  if (a.set && trip.junctions?.length) aroundJunctions(a, trip, stop, last);
   return a;
 }

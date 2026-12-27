@@ -52,6 +52,10 @@ function road(z) { const o = ROAD[z] || ROAD.penang; return canvasTex(1024, 1024
   g.restore(); const [a, b, c] = new THREE.Color(o.c).getStyle().match(/\d+/g);
   for (let i = 0; i < (o.edge === 'W' ? 200 : 520); i++) { const x = [342, 682, 22, 50, 974, 1002][i % 6] + (hash(i + 31) - 0.5) * 24; g.fillStyle = `rgba(${a},${b},${c},.6)`; g.fillRect(x, hash(i + 77) * 1024, 1 + hash(i + 5) * 4, 1 + hash(i + 6) * 5); } // paint worn by tyres
   g.drawImage(stones(), 0, 0); }); }
+// the same tar without lane lines, for the middle of a junction (crossing.js). 9.7 m a side
+export const tar = (z) => { const o = ROAD[z] || ROAD.penang, t = canvasTex(1024, 1024, (g) => { g.fillStyle = o.c; g.fillRect(0, 0, 1024, 1024);
+  if (o.setts) for (let j = 0; j < 52; j++) for (let i = -1; i < 27; i++) { const h = 1024 / 52, x = i * 39.4 + (j % 2) * 19.6, y = j * h; g.fillStyle = 'rgba(48,30,34,.5)'; g.fillRect(x, y, 39.4, h); g.fillStyle = o.setts[Math.floor(hash(((i + 27) % 26) * 71 + j * 13) * 5)]; g.fillRect(x + 1.6, y + 1.6, 36, h - 3.2); }
+  g.drawImage(stones(), 0, 0); }); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; };
 const joints = (g, col, w, xs, ys) => { g.fillStyle = col; for (const x of xs) g.fillRect(x, 0, w, 256); for (const y of ys) g.fillRect(0, y, 256, w); };
 const PAVE = {
   penang(g) { g.fillStyle = '#c9a994'; g.fillRect(0, 0, 256, 256); // fired tiles, every one a little different

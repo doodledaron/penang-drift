@@ -1,16 +1,41 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { NODES, ROAD_GLSL, drive, road } from './path.js';
 
-// The whole world curves away in the vertex shader. It hides pop-in and makes a straight track feel like streets.
-export const bend = { value: new THREE.Vector2(0, -0.0008) };
-const BEND = `#include <project_vertex>
-{ float bz = max(0.0, -mvPosition.z - 14.0); mvPosition.xy += uBend * bz * bz; gl_Position = projectionMatrix * mvPosition; }`;
-const patchBend = (s) => {
-  s.uniforms.uBend = bend;
-  s.vertexShader = 'uniform vec2 uBend;\n' + s.vertexShader.replace('#include <project_vertex>', BEND);
+// The whole world follows the road's real shape (path.js) and sinks a little with distance, which hides pop-in. All of it in the vertex shader.
+export const bend = { value: new THREE.Vector2(0, -0.0008) }; // y = how fast the ground sinks. x is not used any more: the road has a real shape now
+export const pathTex = new THREE.DataTexture(road.data, NODES, 1, THREE.RGBAFormat, THREE.FloatType); pathTex.needsUpdate = true;
+const PATH = { uBend: bend, uPath: { value: pathTex }, uRoadAt: { value: 0 }, uRun: { value: 0 }, uStill: { value: [new THREE.Vector4(), new THREE.Vector4()] }, uMid: { value: [new THREE.Vector4(), new THREE.Vector4()] } };
+export const still = PATH; // crossing.js puts its two places in here
+export function follow(S) { drive(S); PATH.uRoadAt.value = road.at; PATH.uRun.value = S; pathTex.needsUpdate = true; } // once a frame
+export const pathUniforms = () => ({ ...PATH });
+const HEAD = `uniform vec2 uBend; ${ROAD_GLSL}
+vec4 sink(vec4 v){ float b = max(0.0, -v.z - 14.0); v.y += uBend.y * b * b; return v; }
+vec4 unview(vec4 v){ return vec4((v.xyz - viewMatrix[3].xyz) * mat3(viewMatrix), 1.0); }
+`;
+export const BENDV = HEAD + 'vec4 bendView(vec4 v){ return sink(viewMatrix * vec4(onRoad(unview(v).xyz), 1.0)); }\nvec4 bendAt(vec4 v, vec4 mid){ vec4 q = bendView(mid); q.xyz += v.xyz - mid.xyz; return q; }\n'; // for own shaders: a point in view space, before it is bent. bendAt = the same for pictures that face the camera
+// 'road' = along the road. 'face' = a flat picture that keeps facing the camera: only its middle follows the road.
+const BEND = {
+  road: `{ mvPosition = sink(viewMatrix * vec4(onRoad(unview(mvPosition).xyz), 1.0)); float hc = cos(roadH), hs = sin(roadH); NORMAL gl_Position = projectionMatrix * mvPosition; }`,
+  face: `{ vec4 mid = vec4(0.0, 0.0, 0.0, 1.0);
+#ifdef USE_INSTANCING
+mid = instanceMatrix * mid;
+#endif
+mid = modelMatrix * mid; mvPosition = sink(viewMatrix * vec4(unview(mvPosition).xyz + onRoad(mid.xyz) - mid.xyz, 1.0)); gl_Position = projectionMatrix * mvPosition; }`,
 };
-export const bendy = (m) => { m.onBeforeCompile = patchBend; return m; };
+const TURN = `
+#ifndef FLAT_SHADED
+{ vec3 nw = vNormal * mat3(viewMatrix); vNormal = (viewMatrix * vec4(nw.x * hc - nw.z * hs, nw.y, nw.x * hs + nw.z * hc, 0.0)).xyz; }
+#endif
+`;
+const HAZE = 'float e = roadS + 9.0; vFogDepth = max(vFogDepth, e - 45.0 * (1.0 - smoothstep(80.0, 130.0, e)));'; // round a corner the far end of a street is close to the eye, but it still has to fade
+const patch = (how) => (s) => {
+  Object.assign(s.uniforms, PATH); const lit = s.vertexShader.includes('#include <normal_pars_vertex>');
+  s.vertexShader = HEAD + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n' + BEND[how].replace('NORMAL', lit ? TURN : '')).replace('#include <fog_vertex>', `#include <fog_vertex>\n#ifdef USE_FOG\n{ ${HAZE} }\n#endif`);
+};
+const PATCH = { road: patch('road'), face: patch('face') };
+export const bendy = (m, how = 'road') => { m.onBeforeCompile = PATCH[how]; m.customProgramCacheKey = () => how; return m; };
 // Surface grain: one tiling 256 px picture for the whole world. R = fine speckle, G = soft blotches, B = brushed streaks.
 // It has mipmaps, so it melts away in the distance instead of shimmering.
 let _grain; export const grain = () => {
@@ -22,11 +47,11 @@ let _grain; export const grain = () => {
 };
 // Vinyl toy finish: matte colour, a broad soft highlight, a thin warm rim and a little darkening near the ground.
 export const lifeT = { value: new THREE.Vector2(0, 1) }; // seconds, strength
-const patchToy = (s) => {
-  patchBend(s);
+const patchToy = (how) => (s) => {
+  PATCH[how](s);
   s.uniforms.uGrain = { value: grain() }; s.uniforms.uLife = lifeT; // people standing about: life = sway and head turn (xz), hop (y), own rhythm (w)
   s.vertexShader = 'varying float vGnd; varying vec2 vGr;\nattribute vec4 life;\nuniform vec2 uLife;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-vGnd = smoothstep(-0.05, 0.55, position.y);
+vGnd = smoothstep(-0.05, 0.55, mod(position.y + 200.0, 1000.0) - 200.0); // junction pieces are 1000 higher, see path.js
 vGr = vec2(position.x + position.y * 0.73, position.z + position.y * 0.61); // never stretches, whichever way a face looks
 { float lp = life.w + uLife.x; float lk = smoothstep(-0.35, 0.35, sin(lp * 0.9)) - smoothstep(-0.3, 0.3, sin(lp * 0.37 + 2.0)); transformed += life.xyz * vec3(lk, abs(sin(lp * 5.2)), lk) * uLife.y; }`);
   s.fragmentShader = 'varying float vGnd; varying vec2 vGr; uniform sampler2D uGrain;\n' + s.fragmentShader
@@ -36,7 +61,7 @@ vGr = vec2(position.x + position.y * 0.73, position.z + position.y * 0.61); // n
       outgoingLight += (diffuseColor.rgb * 0.55 + vec3(0.10, 0.075, 0.05)) * rim * (0.35 + 0.65 * clamp(normal.y * 0.5 + 0.5, 0.0, 1.0));
       #include <opaque_fragment>`);
 };
-export const toy = (m) => { m.onBeforeCompile = patchToy; m.customProgramCacheKey = () => 'toy'; return m; };
+export const toy = (m, how = 'road') => { m.onBeforeCompile = patchToy(how); m.customProgramCacheKey = () => 'toy' + how; return m; };
 export const paintMat = toy(new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 22, specular: 0x2c2824 }));
 // Soft blob contact shadows; draw with Builder.buildShadow() or a plain flat quad.
 let _soft; const softMap = () => (_soft ||= canvasTex(64, 64, (g) => { const r = g.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.45, 'rgba(255,255,255,.72)'); r.addColorStop(0.75, 'rgba(255,255,255,.22)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64); }));

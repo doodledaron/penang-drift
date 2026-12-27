@@ -3,11 +3,10 @@
 // Easiest use:  const fx = createEffects(scene, { calm });  fx.setQuality(q, street);  fx.update(dt, time, S, street, st, speed01, aspect);
 // Quality: 0 = weak phone (flat water; no streaks, steam or petals; short wet neon; small confetti), 1 = fewer particles and no foam threads, 2 = everything.
 import * as THREE from 'three';
-import { bend, hash } from './lib.js';
+import { BENDV, hash, pathUniforms } from './lib.js';
 
 const SLOT = 6.4, LOOP = 768; // LOOP = 120 slots = 8 noise tiles, so scroll can wrap without a visible jump and stay precise on phones
 const wrap = (S) => ((S % LOOP) + LOOP) % LOOP;
-const BENDV = 'uniform vec2 uBend; vec4 bendView(vec4 v){ float b = max(0.0, -v.z - 14.0); v.xy += uBend * b * b; return v; }\n';
 
 // Small tiling noise (R = big soft blobs, G = finer), shared by all effects. 128x128, mipmapped, so far water calms down by itself.
 let _noise;
@@ -35,7 +34,7 @@ const add = (scene, geo, mat, order) => { const m = new THREE.Mesh(geo, mat); m.
 // mirror: how much sky colour the far water picks up (0..0.6). Low keeps it blue under a red sky.
 // shoreX: world x of a sea wall that gets a foam edge (leave out for open water). sunA: where the glint path sits, as x per metre ahead.
 export function makeWater({ shoreX = 1e4, sunA = -0.5, sunW = 0.3, scale = 1, fog = null, mirror = 0.42 } = {}) {
-  const u = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), uBend: bend, uNoise: { value: noiseTex() }, uT: { value: 0 }, uS: { value: 0 }, uShore: { value: shoreX }, uSun: { value: new THREE.Vector2(sunA, sunW) }, uScale: { value: scale }, uMirror: { value: mirror }, uFog: { value: new THREE.Vector2(...(fog || [0, 0])) },
+  const u = { ...THREE.UniformsUtils.clone(THREE.UniformsLib.fog), ...pathUniforms(), uNoise: { value: noiseTex() }, uT: { value: 0 }, uS: { value: 0 }, uShore: { value: shoreX }, uSun: { value: new THREE.Vector2(sunA, sunW) }, uScale: { value: scale }, uMirror: { value: mirror }, uFog: { value: new THREE.Vector2(...(fog || [0, 0])) },
     uDeep: { value: new THREE.Color('#2f7f96') }, uSky: { value: new THREE.Color('#ffb46b') }, uGlint: { value: new THREE.Color('#ffe2b0') }, uNight: { value: 0 } };
   const material = new THREE.ShaderMaterial({ uniforms: u, fog: true, defines: { Q: 2 },
     vertexShader: `${BENDV}varying vec3 vW; varying float vFogDepth;
@@ -110,7 +109,7 @@ export const RADIAL_STRETCH = `vec3 radialStretch(sampler2D t, vec2 uv, vec3 col
 // Long additive smears on the tarmac, one per shop side, locked to the shop slots. A light trick, not a real reflection.
 export class WetNeon {
   constructor(scene, slots = 20) {
-    this.slots = slots; this.q = 2; this.u = { uBend: bend, uNoise: { value: noiseTex() }, uS: { value: 0 }, uT: { value: 0 }, uA: { value: 0 } };
+    this.slots = slots; this.q = 2; this.u = { ...pathUniforms(), uNoise: { value: noiseTex() }, uS: { value: 0 }, uT: { value: 0 }, uA: { value: 0 } };
     this.mesh = add(scene, quads(slots * 2, [['idx', 2, (i) => (i % 2 ? (((i - 1) / 2) % 2 ? 1 : -1) : Math.floor(i / 4))]]), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
       vertexShader: `${BENDV}attribute vec2 idx; uniform float uS; varying vec2 vC, vP; varying vec3 vCol; varying float vF;
         float h(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
@@ -134,12 +133,12 @@ export class WetNeon {
 // seed must stay with the stall (use its slot number) so puffs do not jump when the list changes.
 export class Steam {
   constructor(scene, stalls = 10, puffs = 6) {
-    this.max = stalls; this.puffs = puffs; this.i = 0; this.q = 2; this.u = { uBend: bend, uT: { value: 0 }, uTint: { value: new THREE.Color('#fff1dc') } };
+    this.max = stalls; this.puffs = puffs; this.i = 0; this.q = 2; this.u = { ...pathUniforms(), uT: { value: 0 }, uTint: { value: new THREE.Color('#fff1dc') } };
     this.mesh = add(scene, quads(stalls * puffs, [['src', 4], ['ph', 1, (i) => (i % puffs) / puffs]]), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false,
       vertexShader: `${BENDV}attribute vec4 src; attribute float ph; uniform float uT; varying vec2 vC; varying float vA;
         void main(){ float t = fract(ph + uT * 0.34 + src.w * 0.37), s = 0.16 + 0.62 * t, a = src.w * 2.1 + ph * 21.0;
-          vec4 v = viewMatrix * vec4(src.x + sin(uT * 1.3 + a) * 0.28 * t, src.y + 1.9 * t, src.z + 0.5 * t, 1.0); float c = cos(a + t), n = sin(a + t); v.xy += mat2(c, n, -n, c) * position.xy * s;
-          vC = position.xy; vA = smoothstep(0.0, 0.15, t) * (1.0 - t) * smoothstep(1.5, 6.0, -v.z) * smoothstep(80.0, 45.0, -v.z); gl_Position = projectionMatrix * bendView(v); }`,
+          vec4 v = viewMatrix * vec4(src.x + sin(uT * 1.3 + a) * 0.28 * t, src.y + 1.9 * t, src.z + 0.5 * t, 1.0); vec4 v0 = v; float c = cos(a + t), n = sin(a + t); v.xy += mat2(c, n, -n, c) * position.xy * s;
+          vC = position.xy; vA = smoothstep(0.0, 0.15, t) * (1.0 - t) * smoothstep(1.5, 6.0, -v.z) * smoothstep(80.0, 45.0, -v.z); gl_Position = projectionMatrix * bendAt(v, v0); }`,
       fragmentShader: `uniform vec3 uTint; varying vec2 vC; varying float vA; void main(){ float r = dot(vC, vC) * (1.0 + 0.25 * sin(atan(vC.y, vC.x) * 3.0)); gl_FragColor = vec4(uTint, vA * 0.5 * smoothstep(1.0, 0.0, r));
         #include <colorspace_fragment>
         }` }), 6);
@@ -153,13 +152,13 @@ export class Steam {
 // Bougainvillea petals by day; the same quads become slow glowing joss-stick embers at night. update(time, S, amount01, night01)
 export class Petals {
   constructor(scene, n = 46) {
-    this.n = n; this.q = 2; this.u = { uBend: bend, uT: { value: 0 }, uS: { value: 0 }, uA: { value: 0 }, uN: { value: 0 } };
+    this.n = n; this.q = 2; this.u = { ...pathUniforms(), uT: { value: 0 }, uS: { value: 0 }, uA: { value: 0 }, uN: { value: 0 } };
     this.mesh = add(scene, quads(n, [['seed', 4, (i) => hash(i + 900)]]), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: `${BENDV}attribute vec4 seed; uniform float uT, uS, uN; varying vec2 vC; varying float vK, vA;
         void main(){ float a = uT * (0.8 + seed.w) + seed.x * 40.0, up = fract(seed.y + uT * mix(-0.055, 0.05, uN) * (0.6 + seed.z)), z = mod(seed.z * 48.0 + uS, 48.0) - 46.0; // 48 m box, wraps with the road
           vec3 w = vec3((seed.x - 0.5) * 15.0 + sin(a * 0.7) * 0.8, 0.2 + up * 5.4, z + cos(a * 0.5) * 0.5); float s = mix(0.10 + 0.05 * seed.w, 0.035 + 0.02 * seed.w, uN);
-          vec4 v = viewMatrix * vec4(w, 1.0); float c = cos(a), n = sin(a); vec2 q = position.xy * vec2(1.0, mix(0.35 + 0.65 * abs(sin(a * 1.7)), 1.0, uN)); v.xy += mat2(c, n, -n, c) * q * s;
-          vC = position.xy; vK = seed.w; vA = smoothstep(0.0, 0.1, up) * smoothstep(1.0, 0.9, up) * smoothstep(3.0, 8.0, -v.z); gl_Position = projectionMatrix * bendView(v); }`,
+          vec4 v = viewMatrix * vec4(w, 1.0); vec4 v0 = v; float c = cos(a), n = sin(a); vec2 q = position.xy * vec2(1.0, mix(0.35 + 0.65 * abs(sin(a * 1.7)), 1.0, uN)); v.xy += mat2(c, n, -n, c) * q * s;
+          vC = position.xy; vK = seed.w; vA = smoothstep(0.0, 0.1, up) * smoothstep(1.0, 0.9, up) * smoothstep(3.0, 8.0, -v.z); gl_Position = projectionMatrix * bendAt(v, v0); }`,
       fragmentShader: `uniform float uN, uA; varying vec2 vC; varying float vK, vA; void main(){ float r = length(vC * vec2(1.0, 1.0 + 0.45 * vC.x)); vec3 day = mix(vec3(0.86, 0.10, 0.36), vec3(1.0, 0.45, 0.55), vK); gl_FragColor = vec4(mix(day, vec3(1.0, 0.42, 0.10), uN), vA * uA * smoothstep(1.0, mix(0.85, 0.0, uN), r));
         #include <colorspace_fragment>
         }` }), 7);
@@ -172,15 +171,15 @@ export class Petals {
 // Paper confetti for reaching the destination: two pops, three seconds, then it hides itself. The spot stays fixed to the road if the car still rolls.
 export class Confetti {
   constructor(scene, n = 110) {
-    this.n = n; this.t = 9; this.s0 = 0; this.z0 = 0; this.u = { uBend: bend, uT: { value: 9 }, uAt: { value: new THREE.Vector3() } };
+    this.n = n; this.t = 9; this.s0 = 0; this.z0 = 0; this.u = { ...pathUniforms(), uT: { value: 9 }, uAt: { value: new THREE.Vector3() } };
     this.mesh = add(scene, quads(n, [['seed', 4, (i) => hash(i + 1700)]]), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: `${BENDV}attribute vec4 seed; uniform float uT; uniform vec3 uAt; varying vec3 vCol; varying float vA;
         void main(){ float t = max(0.0, uT - 0.38 * step(0.55, seed.w)), a = seed.x * 6.2832, k = (1.0 - exp(-2.2 * t)) / 2.2; // air drag: shoots up, then flutters down
           vec3 w = uAt + vec3(cos(a) * (2.0 + 6.0 * seed.y), 8.0 + 7.5 * seed.z, sin(a) * (1.5 + 4.0 * seed.y)) * k; w.y = max(0.08, w.y - 1.75 * t * t * 0.6); w.x += sin(t * 5.0 + a * 3.0) * 0.22 * min(t, 1.0);
           float r = t * (5.0 + 6.0 * seed.w) + a, c = cos(r), n = sin(r), s = (0.09 + 0.07 * seed.y) * step(0.001, t); vec2 q = position.xy * vec2(1.0, 0.62 * cos(t * 9.0 + a * 2.0));
-          vec4 v = viewMatrix * vec4(w, 1.0); v.xy += mat2(c, n, -n, c) * q * s; float h = fract(seed.x * 7.0 + seed.z * 3.0);
+          vec4 v = viewMatrix * vec4(w, 1.0); vec4 v0 = v; v.xy += mat2(c, n, -n, c) * q * s; float h = fract(seed.x * 7.0 + seed.z * 3.0);
           vCol = h < 0.24 ? vec3(0.86, 0.05, 0.04) : h < 0.5 ? vec3(1.0, 0.58, 0.04) : h < 0.68 ? vec3(0.03, 0.42, 0.24) : h < 0.84 ? vec3(1.0, 0.94, 0.82) : vec3(0.92, 0.16, 0.42);
-          vCol *= 0.75 + 0.25 * abs(cos(t * 9.0 + a * 2.0)); vA = 1.0 - smoothstep(2.3, 3.0, uT); gl_Position = projectionMatrix * bendView(v); }`,
+          vCol *= 0.75 + 0.25 * abs(cos(t * 9.0 + a * 2.0)); vA = 1.0 - smoothstep(2.3, 3.0, uT); gl_Position = projectionMatrix * bendAt(v, v0); }`,
       fragmentShader: `varying vec3 vCol; varying float vA; void main(){ gl_FragColor = vec4(vCol, vA);
         #include <colorspace_fragment>
         }` }), 8);
@@ -195,13 +194,13 @@ export class Confetti {
 export class CoinPops {
   constructor(scene, { calm = false, max = 12 } = {}) {
     this.max = max; this.i = 0; this.t = 0; this.end = 0; this.per = calm ? 1 : 8; // calm: only the ring
-    this.u = { uBend: bend, uT: { value: 0 } };
+    this.u = { ...pathUniforms(), uT: { value: 0 } };
     this.mesh = add(scene, quads(max * this.per, [['at', 4, () => -99], ['pop', 2], ['part', 1, (i) => i % this.per], ['rnd', 4, (i) => hash(i + 3100)]]), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
       vertexShader: `${BENDV}attribute vec4 at, rnd; attribute vec2 pop; attribute float part; uniform float uT; varying vec2 vC; varying float vA, vRing, vBig;
         void main(){ float age = (uT - pop.x) / (0.34 + 0.16 * pop.y), t = clamp(age, 0.0, 1.0), on = step(0.0, age) * step(age, 1.0), e = 1.0 - (1.0 - t) * (1.0 - t); vRing = step(part, 0.5); vC = position.xy; vBig = pop.y; vA = on * (1.0 - t * t);
           float a = (part + rnd.x) * 0.8976; vec3 w = at.xyz; float s = (0.3 + 0.45 * e) * (1.0 + 0.35 * pop.y); // ring
           if (vRing < 0.5) { w += vec3(cos(a) * (0.55 + 0.5 * rnd.y), 0.55 + 0.9 * rnd.z + 0.45 * sin(a), 1.7 * rnd.w + 0.5) * e * (1.0 + 0.6 * pop.y); w.y -= 0.5 * t * t; s = (0.13 + 0.07 * rnd.y) * (1.0 - 0.6 * t) * (1.0 + 0.4 * pop.y); }
-          vec4 v = viewMatrix * vec4(w, 1.0); v.xy += position.xy * s * on; gl_Position = projectionMatrix * bendView(v); }`,
+          vec4 v = viewMatrix * vec4(w, 1.0); vec4 v0 = v; v.xy += position.xy * s * on; gl_Position = projectionMatrix * bendAt(v, v0); }`,
       fragmentShader: `varying vec2 vC; varying float vA, vRing, vBig; void main(){ float r = length(vC), ring = smoothstep(0.62, 0.8, r) * smoothstep(1.0, 0.86, r) + 0.16 * smoothstep(1.0, 0.2, r), q = min(abs(vC.x), abs(vC.y)), star = max(0.0, 1.0 - abs(vC.x) - abs(vC.y)) * smoothstep(0.32, 0.0, q) + smoothstep(0.4, 0.0, r) * 0.8;
         gl_FragColor = vec4(mix(vec3(1.0, 0.82, 0.36), mix(vec3(1.0, 0.58, 0.10), vec3(1.0, 0.70, 0.22), vBig), vRing), (vRing > 0.5 ? ring * 0.65 : star * 1.4) * vA);
         #include <colorspace_fragment>
@@ -215,16 +214,16 @@ export class CoinPops {
 // A new car: coins spray up on both sides and paper falls, 1.6 s. calm: a few coins float up slowly and fade.
 export class BuyBurst {
   constructor(scene, { calm = false, n = 96 } = {}) {
-    this.t = 9; this.u = { uBend: bend, uT: { value: 9 }, uAt: { value: new THREE.Vector3() }, uCalm: { value: calm ? 1 : 0 } };
+    this.t = 9; this.u = { ...pathUniforms(), uT: { value: 9 }, uAt: { value: new THREE.Vector3() }, uCalm: { value: calm ? 1 : 0 } };
     this.mesh = add(scene, quads(calm ? 24 : n, [['seed', 4, (i) => hash(i + 5200)]]), new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: `${BENDV}attribute vec4 seed; uniform float uT, uCalm; uniform vec3 uAt; varying vec2 vC; varying vec3 vCol; varying float vA, vCoin, vFlip;
         void main(){ vCoin = max(uCalm, step(seed.w, 0.42)); float t = max(0.0, uT - 0.22 * seed.y * (1.0 - uCalm)), side = seed.x < 0.5 ? -1.0 : 1.0, a = fract(seed.x * 2.0), k = (1.0 - exp(-2.4 * t)) / 2.4;
           vec3 v0 = vec3(side * (0.6 + 4.2 * a), 6.5 + 4.5 * seed.z, (fract(seed.z * 9.0) - 0.35) * 4.5), w = uAt + vec3(side * 1.25, 0.2, 0.0) + v0 * k; w.y -= mix(1.7, 3.4, vCoin) * t * t; w.x += (1.0 - vCoin) * sin(t * 6.0 + a * 20.0) * 0.15;
           w = mix(w, uAt + vec3(side * (1.1 + a * 1.1), 0.3 + 1.6 * seed.z + 0.45 * t, 0.8 * seed.y), uCalm); w.y = max(w.y, mix(0.06, 0.2, vCoin));
           float r = seed.y * 6.28 + t * 5.0 * (1.0 - vCoin), c = cos(r), n = sin(r), s = mix(0.075 + 0.05 * seed.y, 0.14 + 0.05 * seed.y, vCoin) * step(0.001, t); vFlip = cos(t * mix(8.0 + 6.0 * seed.y, 1.5, uCalm) + a * 9.0);
-          vec2 q = position.xy * mix(vec2(1.0, 0.6 * vFlip), vec2(max(0.16, abs(vFlip)), 1.0), vCoin); vec4 v = viewMatrix * vec4(w, 1.0); v.xy += mat2(c, n, -n, c) * q * s; if (vCoin > 0.5) v.xy = (viewMatrix * vec4(w, 1.0)).xy + q * s;
+          vec2 q = position.xy * mix(vec2(1.0, 0.6 * vFlip), vec2(max(0.16, abs(vFlip)), 1.0), vCoin); vec4 v = viewMatrix * vec4(w, 1.0); vec4 vAt = v; v.xy += mat2(c, n, -n, c) * q * s; if (vCoin > 0.5) v.xy = (viewMatrix * vec4(w, 1.0)).xy + q * s;
           float h = fract(seed.z * 5.0 + seed.y * 3.0); vCol = h < 0.25 ? vec3(0.86, 0.06, 0.04) : h < 0.5 ? vec3(0.03, 0.46, 0.36) : h < 0.75 ? vec3(1.0, 0.94, 0.82) : vec3(0.92, 0.18, 0.42);
-          vC = position.xy; vA = 1.0 - smoothstep(1.2, 1.6, uT); gl_Position = projectionMatrix * bendView(v); }`,
+          vC = position.xy; vA = 1.0 - smoothstep(1.2, 1.6, uT); gl_Position = projectionMatrix * bendAt(v, vAt); }`,
       fragmentShader: `varying vec2 vC; varying vec3 vCol; varying float vA, vCoin, vFlip; void main(){ float r = length(vC); vec3 c = vCol * (0.7 + 0.3 * abs(vFlip)); float a = vA;
         if (vCoin > 0.5) { c = mix(vec3(1.0, 0.46, 0.02), vec3(0.62, 0.20, 0.01), smoothstep(0.68, 0.72, r) - smoothstep(0.86, 0.9, r) * 0.6); c = mix(c, vec3(1.0, 0.76, 0.26), smoothstep(0.44, 0.38, length(vC * vec2(1.25, 1.0)))); c += vec3(0.12, 0.10, 0.04) * smoothstep(0.8, 1.0, abs(vFlip)); a *= smoothstep(1.0, 0.92, r); }
         gl_FragColor = vec4(c, a);
@@ -238,7 +237,7 @@ export class BuyBurst {
 // Sound waves on the road in front of the car. fire(x, big): white for the horn, big gold ones across the whole road for the super horn.
 export class HornWaves {
   constructor(scene, { calm = false } = {}) {
-    this.t = 9; this.u = { uBend: bend, uT: { value: 9 }, uX: { value: 0 }, uBig: { value: 0 }, uCalm: { value: calm ? 1 : 0 } };
+    this.t = 9; this.u = { ...pathUniforms(), uT: { value: 9 }, uX: { value: 0 }, uBig: { value: 0 }, uCalm: { value: calm ? 1 : 0 } };
     const g = new THREE.PlaneGeometry(1, 1, 1, 14); g.rotateX(-Math.PI / 2); g.translate(0, 0, -0.5);
     this.mesh = add(scene, g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: `${BENDV}uniform float uX, uBig; varying vec2 p; void main(){ p = vec2(position.x * mix(9.0, 15.0, uBig), -position.z * mix(17.0, 46.0, uBig)); vec4 v = viewMatrix * vec4(uX + p.x, 0.12, -1.4 - p.y, 1.0); gl_Position = projectionMatrix * bendView(v); }`,
@@ -256,7 +255,7 @@ export class HornWaves {
 // Where the flying motor will ride: red arrows on the road along his real line, and a striped patch on the lane where he reaches you.
 export class FlyLine {
   constructor(scene, { calm = false } = {}) {
-    this.u = { uBend: bend, uA: { value: new THREE.Vector2() }, uB: { value: new THREE.Vector2() }, uC: { value: new THREE.Vector2() }, uPatch: { value: 0 }, uT: { value: 0 }, uIn: { value: 0 }, uCalm: { value: calm ? 1 : 0 } };
+    this.u = { ...pathUniforms(), uA: { value: new THREE.Vector2() }, uB: { value: new THREE.Vector2() }, uC: { value: new THREE.Vector2() }, uPatch: { value: 0 }, uT: { value: 0 }, uIn: { value: 0 }, uCalm: { value: calm ? 1 : 0 } };
     const mat = (patch) => new THREE.ShaderMaterial({ uniforms: { ...this.u, uPatch: { value: patch } }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: `${BENDV}uniform vec2 uA, uB, uC; uniform float uPatch; varying vec2 p; void main(){ vec2 g; float w = position.x;
           if (uPatch > 0.5) { p = vec2(w * 2.9, -position.y * 17.0); g = vec2(uB.x + p.x, 2.6 - (position.y + 0.5) * 17.0); }

@@ -2,7 +2,7 @@
 // Two draw calls for all of them: the coins, and one layer with their ground shadow, glow and sparkle. Nothing is allocated per frame.
 // const coins = new Coins(scene);  each frame: coins.update(sim.items, sim.S, time, { x: sim.x, rush: sim.rush });  coins.clear() on a new trip.
 import * as THREE from 'three';
-import { bend, bendy, Builder } from './lib.js';
+import { BENDV, bendy, Builder, pathUniforms } from './lib.js';
 
 const MAX = 72, FAR = 128, R = 0.44; // most coins drawn at once, metres ahead where they fade in, radius
 const GOLD = '#ffb012', RIM = '#ff8f0a', DEEP = '#b85a08', NUT = '#ffeaa0', LEAF = '#d96a08';
@@ -30,14 +30,14 @@ function haloMesh() { // two quads a coin: [0] lies on the road, [1] faces the c
   const g = new THREE.InstancedBufferGeometry(), p = [], ix = [];
   for (const k of [0, 1]) { p.push(-1, -1, k, 1, -1, k, 1, 1, k, -1, 1, k); const i = k * 4; ix.push(i, i + 1, i + 2, i, i + 2, i + 3); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(ix); const at = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4), big = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2); at.setUsage(THREE.DynamicDrawUsage); big.setUsage(THREE.DynamicDrawUsage); g.setAttribute('at', at); g.setAttribute('big', big);
-  const u = { uBend: bend, uT: { value: 0 }, uHeat: HEAT };
+  const u = { ...pathUniforms(), uT: { value: 0 }, uHeat: HEAT };
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
-    vertexShader: `attribute vec4 at; attribute vec2 big; uniform vec2 uBend; uniform float uT; varying vec2 vC; varying float vK, vBig, vFar, vTw, vS;
+    vertexShader: `${BENDV}attribute vec4 at; attribute vec2 big; uniform float uT; varying vec2 vC; varying float vK, vBig, vFar, vTw, vS;
       void main(){ vK = position.z; vC = position.xy; vBig = big.x; vS = min(1.0, big.y); vec4 v;
         if (vK < 0.5) v = viewMatrix * vec4(at.x + position.x * 0.5 * at.w, 0.035, at.z + position.y * 0.34 * at.w, 1.0);
         else { v = viewMatrix * vec4(at.xyz, 1.0); v.xy += position.xy * at.w * (0.85 - 0.1 * big.x); v.z -= 0.2; }
         vFar = smoothstep(22.0, 70.0, -v.z); float a = uT * 3.1 + big.y * 7.0; vTw = pow(abs(sin(a)), 6.0);
-        float b = max(0.0, -v.z - 14.0); v.xy += uBend * b * b; gl_Position = projectionMatrix * v; }`,
+        gl_Position = projectionMatrix * (vK < 0.5 ? bendView(v) : bendAt(v, viewMatrix * vec4(at.xyz, 1.0))); }`,
     fragmentShader: `uniform float uHeat; varying vec2 vC; varying float vK, vBig, vFar, vTw, vS;
       void main(){ float r = length(vC), soft = max(0.0, 1.0 - r); if (vK < 0.5) { gl_FragColor = vec4(vec3(1.0, 0.55, 0.12) * 0.10 * soft, 0.42 * smoothstep(0.0, 0.7, soft)) * vS; return; }
         vec3 c = mix(vec3(1.0, 0.62, 0.12), vec3(1.0, 0.36, 0.05), uHeat); float g = soft * soft * (0.05 + 0.32 * vBig + 0.16 * vFar + 0.6 * uHeat);

@@ -36,6 +36,7 @@ try {
       const pd = window.__pd; pd.setQuality(1); pd.stage.setTime(v.time); pd.shot({ dest, s: 60, play: 0, notraffic: 1 }); // builds the trip
       const { scene, camera, street, look, bend, mine } = pd.stage, total = pd.trip.total, hidden = [], hide = (o) => { if (o?.visible) { o.visible = false; hidden.push(o); } };
       const own = new Set([street.root, street.sky, street.kom, street.sunset, street.glow, street.hill, street.blocks, street.hemi, street.sun, camera]);
+      pd.stage.setRoad(total, [], [[-100, total + 500]]); // dead straight for the picture
       for (let i = 0; i < 6; i++) street.update(total - v.back, 2 + i / 60);
       mine.forEach(hide); scene.children.forEach((o) => { if (!own.has(o) && !o.isLight) hide(o); });
       hide(street.goal.set.parent.children[1]); // the distance signs over the road

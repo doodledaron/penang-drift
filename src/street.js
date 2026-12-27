@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { Builder, bend, bendy, canvasTex, hash, lerp, paintMat, wear } from './lib.js';
+import { Builder, bendy, canvasTex, hash, lerp, paintMat, wear } from './lib.js';
 import { R, buildFacades, buildMurals } from './facades.js';
 import { vehicleGeo, plane, softTex } from './vehicles.js';
 import * as LEVELS from './levels.js';
@@ -14,6 +14,9 @@ import { Stops } from './stops.js';
 import { Bumps } from './bumps.js';
 import { makeWater } from './effects.js';
 import { shadowMat } from './lib.js';
+import { road, setRoad } from './path.js';
+import { calmOf, turnsOf } from './junctions.js';
+import { Crossings } from './crossing.js';
 import { BARE, HIGH, LAMP, NEON, REPS, WASH, forget, ground } from './areas.js';
 import { ADD, ADD_BIG, ADD_ROOF, GATE, GATE_LIGHTS, GLOW, LIGHTS, Skyline } from './scenes.js';
 import { TIMES, palettes, roofs, setRoof, U as SUN, SHADE_V, SHADE_F, castAll, aim, winMat, boxWindows } from './daylight.js';
@@ -72,6 +75,14 @@ function houseGeo(s, tall, tint, rolled) {
   return k.build(tint);
 }
 
+// the walls you never see in a row: both ends and the back, with windows. For houses at a junction
+function sidesGeo(s, tint) {
+  const k = new Quads(), h = W / 2 + 0.02, a = FRONT + 0.6, b = FRONT + 9, m = (a + b) / 2, X = (x) => s * x;
+  const end = (z, d) => { for (const [x0, x1] of [[a, m], [m, b]]) { const l = d * s > 0 ? x0 : x1, r = d * s > 0 ? x1 : x0; k.q([X(l), H1 + 0.3, z], [X(r), H1 + 0.3, z], [X(r), H2 - 0.2, z], [X(l), H2 - 0.2, z], R.up); } k.q([X(d * s > 0 ? m + 0.4 : b - 0.6), 0.15, z], [X(d * s > 0 ? b - 0.6 : m + 0.4), 0.15, z], [X(d * s > 0 ? b - 0.6 : m + 0.4), H1 - 0.3, z], [X(d * s > 0 ? m + 0.4 : b - 0.6), H1 - 0.3, z], R.ground); };
+  end(h, 1); end(-h, -1); const x = X(b + 0.02), L = s * h; k.q([x, 0, L], [x, 0, -L], [x, H2, -L], [x, H2, L], R.plaster).q([x + s * 0.02, H1, L], [x + s * 0.02, H1, -L], [x + s * 0.02, H2 - 0.2, -L], [x + s * 0.02, H2 - 0.2, L], R.up);
+  const p = s > 0 ? b : FRONT, q = s > 0 ? FRONT : b; k.q([X(p), 0, -h + 0.03], [X(q), 0, -h + 0.03], [X(q), H2, -h + 0.03], [X(p), H2, -h + 0.03], R.plaster);
+  return k.build(tint);
+}
 // name board over the shop and the blade that hangs over the pavement; uv is the whole cell
 function boardGeo(s, tall) { const k = new Quads(1, 1), T = H2 + tall, y = (v) => H1 + (T - H1) * (1 - v / 400), z = (v) => -s * W / 2 + s * W * (v / 384), d = s * (FRONT - 0.04); return k.q([d, y(390), z(28)], [d, y(390), z(356)], [d, y(338), z(356)], [d, y(338), z(28)], [0, 0, 1, 1]).build(); }
 function bladeGeo(s) { const a = Math.min(s * (FRONT - 1.42), s * (FRONT - 0.1)), b = Math.max(s * (FRONT - 1.42), s * (FRONT - 0.1)); return new Quads(1, 1).q([a, 4.3, 1.9], [b, 4.3, 1.9], [b, 8.0, 1.9], [a, 8.0, 1.9], [0, 0, 1, 1]).build(); }
@@ -235,31 +246,33 @@ export function jetty(b) { // timber walkway straight out to sea, stilt houses b
 function boat(b) { b.prof([[-1.9, 0.2], [-2.2, 0.75], [2.4, 0.95], [1.7, 0.2]], 1.3, '#2c6bb0'); b.box(1.36, 0.12, 4.2, 0, 0.8, 0, '#e0533d'); b.box(0.9, 0.7, 1.2, 0, 1.2, 0.6, '#fff3dc'); b.box(1.1, 0.1, 1.5, 0, 1.6, 0.6, '#1fa187'); }
 
 const FLOAT = new Set(['wires', 'chingay', 'getai', 'durian', 'green', 'halt', 'brolly', 'lawn', 'kilang', 'verge', 'kampung', 'kampung2', 'padi', 'kebun', 'grove', 'rain', 'bangau', ...ADD_BIG.filter((k) => !k.startsWith('lamp'))]), TREE = new Set(['tree', 'lamp', 'lampM', 'lampG', 'lampK', 'casu', 'palm']);
+const TOWN = new Set(['armenian', 'pantai', 'weld', 'penang', 'chulia', 'airitam']);
+const WIDE = new Set(['condo', 'kilang', 'lawn', 'padi', 'kebun', 'kampung', 'kampung2', 'grove', 'green', 'bukit', 'taman', 'tebing', 'durian', 'getai', 'chingay', 'clock']); // reaches far back from the road
 const FAC = { position: 3, normal: 3, color: 3, uv: 2 };
 export class Street {
   constructor(scene) {
     this.scene = scene; this.root = new THREE.Group(); scene.add(this.root); this.live = new Map(); this.free = {}; this.geo = {}; this.seen = new Set(); this.close = new Set(); this.frames = 0; this.time = 'evening'; this.light = palettes(ZONES); castAll();
     this.mats = buildFacades(); this.murals = buildMurals(); this.atlas = {};
-    this.house = {}; for (const s of [1, -1]) this.house[s] = { body: [false, true].flatMap((up) => TALL.map((h, i) => flat(houseGeo(s, h, TINT[i], up), FAC))), board: TALL.map((h) => flat(boardGeo(s, h), FAC)), blade: flat(bladeGeo(s), FAC) };
+    this.house = {}; for (const s of [1, -1]) this.house[s] = { body: [false, true].flatMap((up) => TALL.map((h, i) => flat(houseGeo(s, h, TINT[i], up), FAC))), board: TALL.map((h) => flat(boardGeo(s, h), FAC)), blade: flat(bladeGeo(s), FAC), sides: flat(sidesGeo(s, TINT[1]), FAC) };
     this.water = makeWater({ shoreX: -7.15 }); this.sea = this.water.material; this.asphalt = bendy(new THREE.MeshLambertMaterial({ color: 0x5d5a66 }));
-    this.#road(); this.#backdrop(); this.#lights();
+    this.scene.fog = new THREE.Fog(0xffffff, 45, 135); this.#road(); this.#backdrop(); this.#lights();
     buildSigns(); buildMarks(); const PN = { position: 3, normal: 3 }, B = (m, cap, attrs, order) => this.bat.set(m, new Batch(this.root, m, cap, attrs, order)); this.bat = new Map(); this.tpl = {};
     B(paintMat, 640000, { ...PN, color: 3 }); B(signMat, 9000, { ...PN, uv: 2 }); B(litMat, 1200, { ...PN, uv: 2 }); B(buildMarks(), 900, { ...PN, uv: 2 }, -2); B(this.sea, 9000, { position: 3 }); B(this.asphalt, 120, PN); B(winMat, 6000, { position: 3 }, 1); B(shadowMat(), 1500, { ...PN, uv: 2 }, -1); for (const m of this.murals) B(m, 60, { ...PN, uv: 2 });
 
     // all lamp halos and warm stall light: one instanced draw call
-    this.halo = bendy(new THREE.MeshBasicMaterial({ color: '#ffc873', map: softTex, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+    this.halo = bendy(new THREE.MeshBasicMaterial({ color: '#ffc873', map: softTex, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), 'face');
     this.glows = new THREE.InstancedMesh(plane, this.halo, 96); this.glows.frustumCulled = false; this.glows.count = 0; this.glows.renderOrder = 2; this.root.add(this.glows);
-    this.bridge = new Bridge(this.root, this.halo); this.goal = new Goal(this.root, this.murals, this.halo); this.stops = new Stops(this.root, this.halo); this.bumps = new Bumps(this.root); this.#warm(); this.reset(); this.#light();
+    this.bridge = new Bridge(this.root, this.halo); this.goal = new Goal(this.root, this.murals, this.halo); this.stops = new Stops(this.root, this.halo); this.bumps = new Bumps(this.root); this.#warm(); this.cross = new Crossings(this); this.gap.value = this.cross.gap.value; this.reset(); this.#light();
   }
   #road() {
     const strip = (x0, x1, y, mat, rep, face = 0) => { const len = 170, g = new THREE.PlaneGeometry(x1 - x0, len, face ? 2 : 1, 70); g.rotateX(-Math.PI / 2); if (face) { const p = g.attributes.position, n = g.attributes.normal, e = (x1 - x0) / 2; for (let i = 0; i < p.count; i++) { const q = p.getX(i) * face; if (q < -0.01) { p.setY(i, -y); n.setXYZ(i, -face * 0.8, 0.6, 0); } else if (q < 0.01) p.setX(i, -face * e); } } // face: the kerb has a front, down to the road
       const m = new THREE.Mesh(g, mat); m.position.set((x0 + x1) / 2, y, -len / 2 + 18); m.frustumCulled = false; mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping; mat.map.repeat.set(1, len / rep); this.scene.add(m); return { mat, rep }; };
     const [road, pave, kerb] = ground('armenian'); // one set per area: areas.js. Two are on the strip at once while a border is in sight
     this.edge = { value: 1e6 }; this.next = [road, pave, kerb].map((value) => ({ value }));
-    this.bay = { value: new THREE.Vector2(1e6, 1e6) }; this.cut = { value: new THREE.Vector2(1e6, 1e6) }; // stretch of road (metres ahead) that Penang Bridge draws itself
-    const L = (map, i) => { const m = bendy(new THREE.MeshLambertMaterial({ map })), base = m.onBeforeCompile; m.customProgramCacheKey = () => 'strip'; m.onBeforeCompile = (q, r) => { base(q, r); q.uniforms.uCut = this.cut; q.uniforms.uBay = this.bay; q.uniforms.uEdge = this.edge; q.uniforms.uNext = this.next[i]; Object.assign(q.uniforms, SUN);
+    this.bay = { value: new THREE.Vector2(1e6, 1e6) }; this.gap = { value: null }; this.cut = { value: new THREE.Vector2(1e6, 1e6) }; // stretch of road (metres ahead) that Penang Bridge draws itself
+    const L = (map, i) => { const m = bendy(new THREE.MeshLambertMaterial({ map })), base = m.onBeforeCompile; m.customProgramCacheKey = () => 'strip'; m.onBeforeCompile = (q, r) => { base(q, r); q.uniforms.uCut = this.cut; q.uniforms.uGap = this.gap; q.uniforms.uBay = this.bay; q.uniforms.uEdge = this.edge; q.uniforms.uNext = this.next[i]; Object.assign(q.uniforms, SUN);
       q.vertexShader = SHADE_V + 'varying float vAhead, vSide;\n' + q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGp = (modelMatrix * vec4(position, 1.0)).xyz; vAhead = -(modelMatrix * vec4(position, 1.0)).z; vSide = (modelMatrix * vec4(position, 1.0)).x;');
-      q.fragmentShader = SHADE_F + 'uniform sampler2D uNext; uniform float uEdge; uniform vec2 uCut, uBay; varying float vAhead, vSide;\n' + q.fragmentShader.replace('#include <map_fragment>', 'if (vAhead > uCut.x && vAhead < uCut.y || vSide < -4.86 && vAhead > uBay.x && vAhead < uBay.y) discard;\n#include <map_fragment>\nif (uEdge < 170.0) diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uNext, vMapUv).rgb, smoothstep(-2.5, 2.5, vAhead - uEdge + sin(vSide * 2.3) * 0.7 + sin(vSide * 7.1) * 0.35));\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.46, 0.66), vAhead > uCut.x && vAhead < uCut.y ? 0.0 : roofShade());'); }; return m; };
+      q.fragmentShader = SHADE_F + 'uniform sampler2D uNext; uniform float uEdge; uniform vec2 uCut, uBay; uniform vec4 uGap; varying float vAhead, vSide;\n' + q.fragmentShader.replace('#include <map_fragment>', 'if (vAhead > uCut.x && vAhead < uCut.y || vAhead > uGap.x && vAhead < uGap.y || vAhead > uGap.z && vAhead < uGap.w || vSide < -4.86 && vAhead > uBay.x && vAhead < uBay.y) discard;\n#include <map_fragment>\nif (uEdge < 170.0) diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uNext, vMapUv).rgb, smoothstep(-2.5, 2.5, vAhead - uEdge + sin(vSide * 2.3) * 0.7 + sin(vSide * 7.1) * 0.35));\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.46, 0.66), vAhead > uCut.x && vAhead < uCut.y ? 0.0 : roofShade() * smoothstep(0.0, 9.0, min(max(uGap.x - vAhead, vAhead - uGap.y), max(uGap.z - vAhead, vAhead - uGap.w))));'); }; return m; };
     this.scroll = [strip(-4.85, 4.85, 0, L(road, 0), 9.7)]; const pm = L(pave, 1), km = L(kerb, 2);
     for (const s of [-1, 1]) { const a = strip(s > 0 ? 5.1 : -6.7, s > 0 ? 6.7 : -5.1, 0.17, pm, 2.4), k = strip(s > 0 ? 4.8 : -5.15, s > 0 ? 5.15 : -4.8, 0.18, km, 2.4, s); if (s > 0) this.scroll.push(a, k); }
   }
@@ -273,20 +286,25 @@ export class Street {
       }` })); this.sky.renderOrder = -10; this.scene.add(this.sky);
     // KOMTAR: tall many-sided shaft, vertical fins, crown. Kept as a hazy silhouette with lit floors at night.
     const kt = (em) => canvasTex(256, 1024, (g) => { g.fillStyle = em ? '#000' : '#e8e4e0'; g.fillRect(0, 0, 256, 1024); for (let y = 0; y < 68; y++) for (let x = 0; x < 24; x++) { if (em) { if (hash(x * 71 + y * 131) < 0.38) { g.fillStyle = hash(x + y * 7) < 0.7 ? '#ffd890' : '#bfe6ff'; g.fillRect(x * 10.7 + 3, y * 15 + 4, 5, 7); } } else { g.fillStyle = '#7f8ca6'; g.fillRect(x * 10.7 + 3, y * 15 + 4, 5, 7); } } });
+    this.round = new THREE.Group(); this.far = new THREE.Group(); this.scene.add(this.round, this.far); // they turn when the road turns. far: the landmarks
     this.kom = new THREE.Group(); this.komMat = new THREE.MeshBasicMaterial({ map: kt(false), fog: false }); this.komLit = new THREE.MeshBasicMaterial({ map: kt(true), fog: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.komFoot = { value: new THREE.Color() }; for (const m of [this.komMat, this.komLit]) m.onBeforeCompile = (h) => { // its foot melts into the mist, or it seems to hang in the air when the road turns
+      h.uniforms.uFoot = this.komFoot; h.vertexShader = h.vertexShader.replace('void main() {', 'varying float vFoot; void main() { vFoot = (modelMatrix * vec4(position, 1.0)).y;');
+      h.fragmentShader = h.fragmentShader.replace('void main() {', 'varying float vFoot; uniform vec3 uFoot; void main() {').replace('#include <opaque_fragment>', `float ft = smoothstep(4.0, 24.0, vFoot); ${m === this.komLit ? 'diffuseColor.a *= ft;' : 'outgoingLight = mix(uFoot, outgoingLight, ft);'}\n#include <opaque_fragment>`); };
     this.komCap = new THREE.MeshBasicMaterial({ fog: false }); const sh = new THREE.CylinderGeometry(8.5, 8.5, 82, 12, 1, true); this.kom.add(new THREE.Mesh(sh, this.komMat), new THREE.Mesh(new THREE.CylinderGeometry(8.6, 8.6, 82, 12, 1, true), this.komLit));
-    const cap = (r, h, y, r2 = r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, 12), this.komCap); m.position.y = y; this.kom.add(m); }; cap(9.3, 3.5, 42); cap(7.2, 4, 45.5); cap(0.35, 11, 52, 0.1); cap(9.2, 1.6, 12); this.scene.add(this.kom);
+    const cap = (r, h, y, r2 = r) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, h, 12), this.komCap); m.position.y = y; this.kom.add(m); }; cap(9.3, 3.5, 42); cap(7.2, 4, 45.5); cap(0.35, 11, 52, 0.1); cap(9.2, 1.6, 12); this.far.add(this.kom);
     // Penang Hill ridge and some generic mid-rise blocks
     // the strip bends around you, so a wide screen never sees where it ends
-    const sil = (fn, z, n = 40) => { const p = []; n *= 2; const bend = (x) => [Math.sin(x / -z) * -z, -z - Math.cos(x / z) * -z]; for (let i = 0; i < n; i++) { const s0 = -520 + (i / n) * 1040, s1 = -520 + ((i + 1) / n) * 1040, a = fn(s0), b = fn(s1), [x0, z0] = bend(s0), [x1, z1] = bend(s1); p.push(x0, -60, z0, x1, -60, z1, x1, b, z1, x0, -60, z0, x1, b, z1, x0, a, z0); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ fog: false, side: THREE.DoubleSide })); m.position.z = z; this.scene.add(m); return m; };
-    this.hill = sil((x) => 14 + 13 * Math.sin(x * 0.013 + 1.2) + 5 * Math.sin(x * 0.041) + 2 * Math.sin(x * 0.11), -300, 60);
+    const sil = (fn, z, n = 40) => { const p = []; n *= 2; const half = -Math.PI * z; const bend = (x) => [Math.sin(x / -z) * -z, -z - Math.cos(x / z) * -z]; for (let i = 0; i < n; i++) { const s0 = -half + (i / n) * 2 * half, s1 = -half + ((i + 1) / n) * 2 * half, a = fn(s0), b = fn(s1), [x0, z0] = bend(s0), [x1, z1] = bend(s1); p.push(x0, -60, z0, x1, -60, z1, x1, b, z1, x0, -60, z0, x1, b, z1, x0, a, z0); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ fog: false, side: THREE.DoubleSide })); m.position.z = z; m.material.onBeforeCompile = (q) => { q.uniforms.uMist = { value: this.scene.fog.color }; q.vertexShader = 'varying float vUp;\n' + q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvUp = position.y;'); q.fragmentShader = 'uniform vec3 uMist; varying float vUp;\n' + q.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(uMist, diffuseColor.rgb, smoothstep(-6.0, 15.0, vUp));'); }; // the feet melt into the haze, for when a bend opens the view
+      this.round.add(m); return m; };
+    this.hill = sil((x) => 14 + 13 * Math.sin((x * 4) / 300 + 1.2) + 5 * Math.sin((x * 12) / 300) + 2 * Math.sin((x * 33) / 300), -300, 110);
     // the bridge run heads west for the island, so the sun goes down straight ahead behind Penang Hill
     const sd = canvasTex(256, 256, (g) => { const r = g.createRadialGradient(128, 128, 0, 128, 128, 128); r.addColorStop(0, 'rgba(255,236,190,1)'); r.addColorStop(0.3, 'rgba(255,214,150,.75)'); r.addColorStop(0.6, 'rgba(255,150,110,.25)'); r.addColorStop(1, 'rgba(255,120,110,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
     this.glow = new THREE.Mesh(new THREE.PlaneGeometry(210, 150), new THREE.MeshBasicMaterial({ map: sd, transparent: true, fog: false, depthWrite: false, blending: THREE.AdditiveBlending })); this.glow.position.set(-16, 26, -312);
-    this.sunset = new THREE.Mesh(new THREE.CircleGeometry(13, 40), new THREE.MeshBasicMaterial({ color: '#fff0c0', transparent: true, fog: false, depthWrite: false })); this.sunset.position.set(-16, 30, -311); this.glow.renderOrder = this.sunset.renderOrder = -9; this.scene.add(this.glow, this.sunset);
-    this.blocks = sil((x) => 1 + Math.floor(hash(Math.floor(x / 13) + 40) * 17), -250, 160); this.skyline = new Skyline(this.scene);
+    this.sunset = new THREE.Mesh(new THREE.CircleGeometry(13, 40), new THREE.MeshBasicMaterial({ color: '#fff0c0', transparent: true, fog: false, depthWrite: false })); this.sunset.position.set(-16, 30, -311); this.glow.renderOrder = this.sunset.renderOrder = -9; this.round.add(this.glow, this.sunset);
+    this.blocks = sil((x) => 1 + Math.floor(hash(Math.floor(x / 13) + 40) * 17), -250, 242); this.skyline = new Skyline(this.far);
   }
-  #lights() { this.hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 2); this.sun = new THREE.DirectionalLight(0xffffff, 2); this.sun.position.set(-6, 12, 9); this.scene.add(this.hemi, this.sun); this.scene.fog = new THREE.Fog(0xffffff, 45, 135); }
+  #lights() { this.hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 2); this.sun = new THREE.DirectionalLight(0xffffff, 2); this.sun.position.set(-6, 12, 9); this.scene.add(this.hemi, this.sun); }
 
   // ---- content is a pure function of the slot number, so streets are endless and need no storage
   // What is open: shutters are down on most shops at night and half way up in the morning; coffee shops start early.
@@ -297,7 +315,17 @@ export class Street {
     if (day && ((z === 'chulia' && (LIT[key] || key === 'meja2')) || key === 'lok' || key === 'tent')) return swap(z === 'ferringhi' ? ['plants', 'tourists', 'moto'] : ['meja1', 'aunties', 'uncle', 'moto', 'plants', 'roti']);
     if (t === 'morning' && (key === 'tourists' || key === 'chope' || key === 'rojak') && r < 0.75) return 'meja1'; return t === 'night' && key === 'pasar' ? swap(['meja1', 'moto', 'meja2']) : key;
   }
-  #content(k, s) { const z = LAMP[stageAt(Math.max(0, k * W + 0.1)).stage.zone], l = this.#slot(k, s); return z ? l.map((q) => (q === 'lamp' ? z : q)) : l; }
+  #content(k, s) { const at = stageAt(Math.max(0, k * W + 0.1)).stage.zone, z = LAMP[at], l = this.#clear(this.#slot(k, s), k, s, at); return z ? l.map((q) => (q === 'lamp' ? z : q)) : l; }
+  #clear(l, k, s, z) { // nothing of the street stands in a real junction, and nothing long or deep reaches into one
+    const X = this.cross; if (!X?.list.length) return l; const sea = l.includes('sea') || l.includes('beach') || l.includes('water');
+    if (X.shut(k, W)) return sea ? ['water'] : []; if (!X.by(k, W, 48)) return l; const deep = X.by(k, W, 8, 48), side = X.by(k, W, 32), hole = !l.some((q) => q[0] === 'h' && q[1] === ':') && (l.includes('junction') || mod(k, PER) === 1) && TOWN.has(z) && !sea && !(s < 0 && (this.stops.taken(k) || k >= this.gk - 8));
+    return l.filter((q) => { const c = q.split(':')[0], reach = LONG[q] || LONG[c] || 0; for (let i = 1; i <= reach; i++) if (X.shut(k + i, W)) return false; return !((deep && WIDE.has(c)) || (side && (c === '#lights' || c === 'junction' || c === 'n' || c[0] === '_')) || (c[0] === '#' && s > 0)); }).concat(hole && side ? [`h:${mod(k * 5 + s, 6)}:${this.#high(z, mod(k, 5))}:-1`] : []); // no minor side road right next to a real one: a house instead
+  }
+  bits(key, s) { return this.#tpl(key, s).parts; }
+  front(z, s, n) { // a plain house for a side road
+    const other = { pantai: n % 3 ? 'bank2' : 'bank', weld: n % 2 ? 'godown' : 'godown2' }[z]; if (other && (n % 10 < 7) && !(ONE[other] && ONE[other] !== s)) return this.#tpl(other, s).parts;
+    const A = this.atlas[z] || Object.values(this.atlas)[0], f = this.#front(['r', 'd', 'o'][n % 3], hash(n)), c = A.byKind[f], v = this.#high(z, n % 5); return [[A.bat, this.house[s].body[v + this.#rolled(f, z)], A.cells[c[n % c.length]].uv], [A.bat, this.house[s].sides, A.cells[c[n % c.length]].uv]];
+  }
   #slot(k, s) {
     const out = [], st = stageAt(Math.max(0, k * W + 0.1)), z = st.stage.zone, j = mod(k, PER), q = hash(k * 2 + (s > 0 ? 1 : 0)), block = Math.floor(st.into / W / PER), last = st.left < PER * W, gate = !j && st.into < W && this.gates.has(k);
     if (z === 'bridge') return out; // the bridge draws itself. A trip that starts in a street has houses behind the start too
@@ -412,7 +440,7 @@ export class Street {
   }
   #put(e) {
     const { key, s, k } = e, z = -(k + 0.5) * W; let glow = null;
-    if (key.startsWith('h:')) { const [, c, v, n] = key.split(':').map(Number), A = this.atlas[stageAt(Math.max(0, k * W + 0.1)).stage.zone], H = this.house[s]; e.h = [[A.bat, A.bat.add(H.body[v], 0, 0, z, A.cells[c].uv)]]; if (n >= 0) e.h.push([A.bat, A.bat.add(H.board[v % 5], 0, 0, z, A.names[n].board)], [A.bat, A.bat.add(H.blade, 0, 0, z, A.names[n].blade)]); }
+    if (key.startsWith('h:')) { const [, c, v, n] = key.split(':').map(Number), A = this.atlas[stageAt(Math.max(0, k * W + 0.1)).stage.zone], H = this.house[s]; e.h = [[A.bat, A.bat.add(H.body[v], 0, 0, z, A.cells[c].uv)]]; if (this.cross.by(k, W, 13)) e.h.push([A.bat, A.bat.add(H.sides, 0, 0, z, A.cells[c].uv)]); if (n >= 0) e.h.push([A.bat, A.bat.add(H.board[v % 5], 0, 0, z, A.names[n].board)], [A.bat, A.bat.add(H.blade, 0, 0, z, A.names[n].blade)]); }
     else if (key === 'junction') e.h = this.#junction(k, s);
     else if (key === 'boat' || key === 'ferry') { e.o = (this.free[key + s] ||= []).pop() || this.#make(key, s); e.o.position.z = z; this.root.add(e.o); return; }
     else { const t = this.#tpl(key, s); e.h = t.parts.map(([b, q]) => [b, b.add(q, 0, 0, z)]); glow = t.glow; }
@@ -420,20 +448,25 @@ export class Street {
   }
   #drop(e) { if (e.h) { for (const [b, h] of e.h) if (h) b.del(h); } else { this.root.remove(e.o); (this.free[e.key + e.s] ||= []).push(e.o); } }
   reset(trip = LEVELS.getTrip()) {
+    setRoad(trip?.total ?? 3000, trip ? turnsOf(trip) : [], trip ? calmOf(trip) : []); this.home = null;
     for (const e of this.live.values()) this.#drop(e); this.live.clear(); this.seen.clear(); this.close.clear();
     const total = trip?.total ?? stageAt(0).total ?? 1e9; let at = -1, len = 0; for (let S = 0, i = 0; i < 12 && S < Math.min(total, 9000);) { const q = stageAt(S + 0.1); if (q.stage.zone === 'bridge') { at = S; len = q.stage.len; break; } S += q.stage.len; i++; }
-    this.bridge.place(at, len); const dest = trip && (trip.dest?.id || trip.dest); this.goal.place(dest, total); this.stops.place(trip?.stops); this.bumps.place(trip?.bumps); this.gk = this.goal.id ? Math.round(total / W) : 1e9; this.total = total; this.gates = new Set((trip?.legs || []).filter((l, i, L) => i && L[i - 1].zone !== l.zone && GATE[l.zone]).map((l) => Math.round(l.start / W)));
+    this.bridge.place(at, len); const dest = trip && (trip.dest?.id || trip.dest); this.cross.place(trip); this.goal.place(dest, total, (m) => this.cross.by(Math.round((total - m) / W), W, 9)); this.stops.place(trip?.stops); this.bumps.place(trip?.bumps); this.gk = this.goal.id ? Math.round(total / W) : 1e9; this.total = total; this.gates = new Set((trip?.legs || []).filter((l, i, L) => i && L[i - 1].zone !== l.zone && GATE[l.zone]).map((l) => Math.round(l.start / W)));
     // one shop texture per street of this trip, others are let go
     const need = new Set((trip?.legs || []).map((l) => l.zone).filter((z) => z !== 'bridge')); for (const z of Object.keys(this.atlas)) if (!need.has(z)) { this.atlas[z].bat.dispose(); this.atlas[z].dispose(); delete this.atlas[z]; }
-    for (const z of need) if (!this.atlas[z]) { const a = (this.atlas[z] = streetAtlas(z, this.mats)); if (WASH[z]) a.mat.color.set(WASH[z]); a.bat = new Batch(this.root, a.mat, 11000, FAC); }
+    for (const z of need) if (!this.atlas[z]) { const a = (this.atlas[z] = streetAtlas(z, this.mats)); if (WASH[z]) a.mat.color.set(WASH[z]); a.bat = new Batch(this.root, a.mat, 26000, FAC); }
     forget(need); this.prep = [...need].map(ground); this.skyline.need(need); // painted now, sent to the GPU one a frame
   }
   // 'morning' | 'noon' | 'evening' | 'night'. Colours are ready-made, so a change only refills the visible slots once.
-  setTime(t) { if (!TIMES.includes(t) || t === this.time) return; this.time = t; for (const e of this.live.values()) this.#drop(e); this.live.clear(); this.seen.clear(); this.close.clear(); this.#light(); }
+  setTime(t) { if (!TIMES.includes(t) || t === this.time) return; this.time = t; for (const e of this.live.values()) this.#drop(e); this.live.clear(); this.seen.clear(); this.close.clear(); this.cross.redo(); this.#light(); }
   #light() {
     const p = this.light[this.time][0], moon = this.time === 'night'; aim(p); this.sun.position.set(...p.key);
     this.sunset.scale.setScalar(moon ? 0.42 : 1); this.glow.scale.setScalar(moon ? 0.42 : 1); this.sunset.material.color.set(moon ? '#f4f6ff' : '#fff0c0'); this.glow.material.color.set(moon ? '#8fa6ff' : '#ffffff'); this.sunset.position.x = this.glow.position.x = moon ? -54 : -16;
     for (const [w, x] of [[this.water, -0.5], [this.bridge.sea, -0.05]]) w.material.uniforms.uSun.value.x = moon ? -0.17 : this.time === 'evening' ? x : this.time === 'morning' ? 1.6 : -0.9; // glitter path under the sun or moon
+  }
+  #turnFar(S) { // hills and roofs turn with the road. The landmarks do too, sink away when they leave the picture and come up again ahead
+    const h = road.heading; if (this.home === null) { this.home = h; this.dip = 0; this.lastS = S; } let rel = h - this.home; this.dip = Math.max(0, this.dip - Math.abs(S - this.lastS) / 130); this.lastS = S; if (Math.abs(rel) > 1.05) { this.home = h; this.dip = 1; rel = 0; }
+    const t = Math.max(0, Math.min(1, (Math.abs(rel) - 0.45) / 0.6)), d = Math.max(this.dip, t); this.round.rotation.y = h; this.far.rotation.y = rel; this.far.position.y = -95 * d * d * (3 - 2 * d);
   }
   stopGlow(on) { this.stops.glow(on); }
   update(S, time) {
@@ -451,22 +484,22 @@ export class Street {
         const e = { k, s, key }; this.#put(e); this.live.set(`${k}|${s}|${i}`, e);
       });
     }
-    SUN.uGo.value = S % 409.6; this.root.position.z = S; for (const b of this.bat.values()) b.tick(); for (const z in this.atlas) this.atlas[z].bat.tick();
+    this.cross.update(S); SUN.uGo.value = S % 409.6; this.root.position.z = S; for (const b of this.bat.values()) b.tick(); for (const z in this.atlas) this.atlas[z].bat.tick();
     if (dirty) { let i = 0; for (const e of this.live.values()) { const q = e.o.userData.glow; if (q && i < 96) this.glows.setMatrixAt(i++, MX.makeScale(q[3], q[3], 1).setPosition(q[0], q[1], e.o.position.z + q[2])); } this.glows.count = i; this.glows.instanceMatrix.needsUpdate = true; }
     for (const e of this.live.values()) if (e.o.userData.boat) { e.o.userData.boat.position.y = -1.75 + Math.sin(time * 1.4 + e.k) * 0.12; e.o.userData.boat.rotation.z = Math.sin(time + e.k) * 0.05; }
     { // the road underfoot and the one after the next border. The surface changes just past the junction, under the gate
       const q = stageAt(Math.max(0, S - 31)), to = q.next.zone, from = q.stage.zone === 'bridge' ? to : q.stage.zone, away = from === to ? 1e6 : q.stage.start + q.stage.len + 12 - S, A = ground(from), B = this.prep.pop() || (away < 170 ? ground(to) : A);
       this.edge.value = away; this.scroll.forEach(({ mat, rep }, i) => { mat.map = A[i]; this.next[i].value = B[i]; mat.map.offset.y = (S / rep) % 1; });
     }
-    const [ca, cb] = this.bridge.update(S, time); this.cut.value.set(ca, cb); this.goal.update(S, time); this.stops.update(S, time); this.bumps.update(S); this.bay.value.set(...(this.goal.id ? [this.total - S - 7, this.total - S + 7] : [1e6, 1e6]));
+    const [ca, cb] = this.bridge.update(S, time); this.cut.value.set(ca, cb); this.goal.update(S, time); this.stops.update(S, time); this.bumps.update(S); this.#turnFar(S); this.bay.value.set(...(this.goal.id ? [this.total - S - 7, this.total - S + 7] : [1e6, 1e6]));
     // blend the light over the last 70 m of each street
     const st = stageAt(Math.max(0, S)), P = this.light[this.time], a = P[ZI[st.stage.zone]], b = P[ZI[st.next.zone]], t = S >= this.total - 71 ? 0 : Math.max(0, 1 - st.left / 70), e = t * t * (3 - 2 * t);
     const mix = (k, to) => to.copy(a[k]).lerp(b[k], e), n = lerp(a.night, b.night, e);
     const u = this.sky.material.uniforms; mix('top', u.a.value); mix('bot', u.b.value); u.n.value = n;
     mix('fog', this.scene.fog.color); this.scene.fog.near = lerp(a.near, b.near, e); this.scene.fog.far = lerp(a.far, b.far, e); this.neon = lerp(NEON[a.id], NEON[b.id], e); mix('sky', this.hemi.color); mix('gnd', this.hemi.groundColor); mix('sun', this.sun.color); this.hemi.intensity = lerp(a.hemi, b.hemi, e); this.sun.intensity = lerp(a.sunI, b.sunI, e);
     for (const z in this.atlas) this.atlas[z].mat.emissiveIntensity = n * 1.15; winMat.opacity = Math.max(0, n - 0.1); this.halo.opacity = 0.03 + n * 0.45;
-    this.kom.position.set(lerp(a.kom[0], b.kom[0], e) + bend.value.x * 12000, -6 + 41 * lerp(a.kom[1], b.kom[1], e) - 41 * (1 - 1), -235); this.kom.scale.setScalar(lerp(a.kom[1], b.kom[1], e)); this.kom.visible = !(this.goal.id === 'komtar' && this.goal.on);
-    const f = this.scene.fog.color; this.komMat.color.set('#ffffff').lerp(f, 0.35 + n * 0.4).multiplyScalar(1 - n * 0.35); this.komCap.color.set('#d9dbe6').lerp(f, 0.45).multiplyScalar(1 - n * 0.4); this.komLit.opacity = n; this.komLit.visible = n > 0.02;
+    this.kom.position.set(lerp(a.kom[0], b.kom[0], e), -6 + 41 * lerp(a.kom[1], b.kom[1], e) - 41 * (1 - 1), -235); this.kom.scale.setScalar(lerp(a.kom[1], b.kom[1], e)); this.kom.visible = !(this.goal.id === 'komtar' && this.goal.on);
+    const f = this.scene.fog.color; this.komFoot.value.copy(f); this.komMat.color.set('#ffffff').lerp(f, 0.35 + n * 0.4).multiplyScalar(1 - n * 0.35); this.komCap.color.set('#d9dbe6').lerp(f, 0.45).multiplyScalar(1 - n * 0.4); this.komLit.opacity = n; this.komLit.visible = n > 0.02;
     this.hill.scale.y = lerp(a.hill || 1, b.hill || 1, e); this.hill.material.color.copy(a.leaf).lerp(b.leaf, e).lerp(f, a.mist).lerp(u.a.value, n * (this.time === 'night' ? 0.6 : 0.35)); this.blocks.material.color.set('#8fa0ae').lerp(f, 0.62).multiplyScalar(1 - n * 0.25);
     this.skyline.update(a.id, b.id, a.id === b.id ? 0 : e, f, n, a.mist * 0.62);
     const br = (a.id === 'bridge' ? 1 - e : 0) + (b.id === 'bridge' ? e : 0); const moon = this.time === 'night', sky = moon ? 1 : this.time === 'evening' ? br : 0; this.sunset.visible = this.glow.visible = sky > 0.02; this.sunset.material.opacity = sky; this.glow.material.opacity = sky * 0.75; const low = lerp(ZONES[ZI[a.id]].low || 0, ZONES[ZI[b.id]].low || 0, e); this.blocks.scale.y = (1 - 0.5 * br) * (1 - low); this.blocks.position.set(0, -20 * br - 6 * low, -250 + 24 * br); this.hill.position.y = -30 * br; this.kom.position.y -= 22 * br; this.sunset.position.y = moon ? 104 : 30 - 22 * br; this.glow.position.y = moon ? 104 : 26 - 20 * br; // the sea horizon sits lower than a street's

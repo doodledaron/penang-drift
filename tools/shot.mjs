@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 const a = {}; process.argv.slice(2).forEach((v, i, l) => { if (v.startsWith('--')) a[v.slice(2)] = l[i + 1]?.startsWith('--') || l[i + 1] === undefined ? '1' : l[i + 1]; });
 if (a.help) { console.log(`node tools/shot.mjs --out x.png [--size 390x844] [--html dist/index.html]
  --s METRES     where on the road   --dest ID   --leg N
- --play SEC     let the auto-driver play this many seconds first (default 3)   --seed N   --only HABIT   --notraffic
+ --play SEC     let the auto-driver play this many seconds first (default 3)   --seed N   --only HABIT   --notraffic   --upto METRES  drive on to there
  --screen menu|cast|map|licence|garage|intro|pause|arrive|won|over   --cast ID   --car ID   --q 0|1|2 quality   --live SEC  run in real time and report fps`); process.exit(); }
 const [w, h] = (a.size || '390x844').split('x').map(Number);
 const b = await puppeteer.launch({ executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', headless: true, args: ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', '--hide-scrollbars', '--mute-audio'] });

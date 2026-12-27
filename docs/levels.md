@@ -4,49 +4,49 @@ A destination is a level. The table is `DESTS` in `src/levels.js`; how tight eac
 The level sets speed, gaps, warning time and which drivers exist. The street sets the vehicle mix, the habits it favours and its set piece.
 
 ## The 35 levels
-Measured 26 December 2026 (before the collision rebuild; every level was rechecked against its target on 27 December) with `test/sim.mjs`. Speed is m/s. Tight is `HARD`: larger is harder (shorter warnings, smaller gaps, more double blocks). Above about 1.3 it hardly changes anything, so the size of a meal (`PLATE`) does the fine tuning.
+Measured 27 December 2026 (with turns you take yourself, the uncle who catches you and busier roads after a junction) with `test/sim.mjs`. Speed is m/s. Tight is `HARD`: larger is harder (shorter warnings, smaller gaps, more double blocks). Above about 1.3 it hardly changes anything, so the size of a meal (`PLATE`) does the fine tuning.
 Traffic is vehicles met per minute (time at stalls included). Hit is the energy one collision costs. Meal is what a stall gives. Fly is flying motors a trip.
 Empty at = how far a full tank takes the ordinary car, clean, without eating. Left = energy on arrival after a clean trip with every meal.
 Coins: average player, arriving / not arriving. The last six columns are arrival rates for human-like bots. "Improving" goes from 700 ms on level 1 to 350 ms on level 35.
-Target for the average player: a straight line from 91% on level 1 to 35% on level 35. Part P fails when a level is more than 8 points off. This replaces the 16 separate targets from before the areas.
+Target for the average player: a straight line from 80% on level 1 to 35% on level 35 (it was 91% on level 1 before the uncle could catch you and corners were yours to take). Part P fails when a level is more than 8 points off. This replaces the 16 separate targets from before the areas.
 
 | # | Place | Area | Tier | New thing | Metres | Speed | Tight | Traffic | Hit | Stalls | Meal | Empty at | Left | Fly | Coins | slow 700 ms | casual 600 | average 500 | good 350 | sharp 250 | improving |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | queensbay | bayanlepas | easy | nosig | 1536 | 25 to 26 | 1.17 | 64 | 21 | 1 | 100 to 108 | 86% | 68 | 0.0 | 64 / 33 | 55% | 67% | 84% | 100% | 100% | 44% |
-| 2 | snaketemple | bayanlepas | easy | fake (+ decor) | 1536 | 26 to 27 | 1.06 | 66 | 21.2 | 1 | 100 to 108 | 86% | 68 | 0.0 | 64 / 35 | 58% | 83% | 89% | 97% | 100% | 65% |
-| 3 | airport | bayanlepas | easy | fly | 1632 | 27 to 27 | 1.9 | 53 | 21.5 | 2 | 29 to 37 | 80% | 49 | 2.5 | 78 / 49 | 65% | 78% | 88% | 100% | 100% | 67% |
-| 4 | sampoh | bayanlepas | easy | straddle | 1632 | 27 to 28 | 1.28 | 52 | 21.7 | 2 | 48 to 56 | 80% | 87 | 0.6 | 99 / 37 | 67% | 77% | 84% | 98% | 100% | 72% |
-| 5 | warmuseum | bayanlepas | easy | moto | 1728 | 28 to 28 | 1.26 | 56 | 22 | 2 | 41 to 49 | 80% | 72 | 0.8 | 101 / 63 | 65% | 72% | 84% | 98% | 100% | 64% |
-| 6 | chewjetty | georgetown | easy | wrong | 1728 | 28 to 29 | 1.24 | 48 | 22.2 | 2 | 46 to 54 | 79% | 78 | 1.1 | 93 / 41 | 43% | 67% | 80% | 100% | 100% | 53% |
-| 7 | clocktower | georgetown | mid | trishaw | 1824 | 29 to 29 | 1.22 | 48 | 22.4 | 2 | 44 to 52 | 79% | 77 | 1.8 | 99 / 50 | 48% | 72% | 85% | 97% | 100% | 65% |
-| 8 | cornwallis | georgetown | mid | double | 1824 | 29 to 30 | 1.4 | 46 | 22.7 | 2 | 41 to 49 | 79% | 67 | 1.0 | 114 / 66 | 47% | 58% | 81% | 98% | 100% | 60% |
-| 9 | peranakan | georgetown | mid | - | 1920 | 30 to 30 | 1.18 | 47 | 22.9 | 2 | 53 to 61 | 79% | 91 | 2.3 | 111 / 49 | 50% | 65% | 81% | 98% | 100% | 56% |
-| 10 | mural | georgetown | mid | cross | 1920 | 30 to 30 | 1.16 | 41 | 23.2 | 2 | 42 to 50 | 79% | 71 | 1.8 | 109 / 54 | 47% | 57% | 74% | 97% | 100% | 57% |
-| 11 | khookongsi | georgetown | mid | hog | 1920 | 30 to 31 | 1.14 | 43 | 23.4 | 2 | 46 to 54 | 79% | 80 | 2.2 | 115 / 52 | 50% | 57% | 74% | 92% | 100% | 56% |
-| 12 | kapitan | georgetown | mid | snake | 2016 | 31 to 31 | 1.12 | 53 | 23.6 | 2 | 45 to 53 | 79% | 78 | 1.9 | 120 / 56 | 47% | 65% | 74% | 98% | 100% | 60% |
-| 13 | chowrasta | georgetown | mid | - | 2016 | 31 to 31 | 1.1 | 51 | 23.9 | 2 | 42 to 50 | 79% | 72 | 2.5 | 122 / 70 | 40% | 57% | 73% | 97% | 100% | 60% |
-| 14 | chendul | georgetown | mid | maybe | 2112 | 31 to 32 | 1.1 | 51 | 24.1 | 2 | 47 to 55 | 78% | 74 | 1.9 | 133 / 65 | 35% | 55% | 75% | 100% | 100% | 57% |
-| 15 | komtar | georgetown | mid | insta (+ follow) | 2112 | 32 to 32 | 1.09 | 55 | 24.4 | 2 | 48 to 56 | 78% | 74 | 1.8 | 125 / 67 | 27% | 58% | 70% | 97% | 100% | 53% |
-| 16 | bluemansion | georgetown | mid | - | 2208 | 32 to 33 | 1.08 | 51 | 24.6 | 2 | 47 to 55 | 78% | 71 | 2.0 | 135 / 75 | 27% | 38% | 70% | 98% | 100% | 57% |
-| 17 | ckt | georgetown | mid | gas | 2208 | 33 to 33 | 1.08 | 50 | 24.8 | 2 | 39 to 47 | 78% | 64 | 1.3 | 124 / 69 | 28% | 38% | 65% | 100% | 100% | 51% |
-| 18 | suffolk | airitam | hard | door | 2304 | 33 to 33 | 0.98 | 54 | 25.4 | 2 | 48 to 56 | 78% | 74 | 1.9 | 127 / 69 | 30% | 47% | 62% | 95% | 100% | 57% |
-| 19 | keklok | airitam | hard | - | 2304 | 33 to 33 | 1.06 | 56 | 25.8 | 2 | 48 to 56 | 78% | 78 | 1.9 | 143 / 74 | 27% | 45% | 65% | 98% | 100% | 63% |
-| 20 | hill | airitam | hard | gostan | 2304 | 33 to 34 | 0.92 | 50 | 26.2 | 2 | 47 to 55 | 78% | 75 | 1.5 | 131 / 76 | 30% | 37% | 64% | 97% | 100% | 68% |
-| 21 | botanic | airitam | hard | highbeam | 2400 | 34 to 34 | 1.24 | 45 | 26.6 | 2 | 44 to 52 | 78% | 69 | 1.8 | 133 / 80 | 23% | 35% | 60% | 93% | 100% | 68% |
-| 22 | gurney | gurney | hard | - | 2400 | 34 to 34 | 0.94 | 54 | 27.1 | 2 | 53 to 61 | 78% | 85 | 2.5 | 128 / 59 | 25% | 25% | 62% | 98% | 100% | 63% |
-| 23 | watchaya | gurney | hard | - | 2496 | 34 to 35 | 1.03 | 58 | 27.5 | 2 | 53 to 61 | 77% | 68 | 2.1 | 129 / 66 | 17% | 30% | 59% | 95% | 100% | 70% |
-| 24 | burmese | gurney | hard | - | 2496 | 35 to 35 | 1.08 | 59 | 27.9 | 2 | 56 to 64 | 77% | 90 | 2.8 | 129 / 63 | 12% | 20% | 58% | 93% | 100% | 68% |
-| 25 | tikus | gurney | hard | - | 2592 | 35 to 35 | 1.01 | 57 | 28.3 | 2 | 54 to 62 | 77% | 70 | 2.6 | 131 / 69 | 13% | 25% | 54% | 87% | 100% | 68% |
-| 26 | floatmosque | gurney | hard | - | 2592 | 35 to 36 | 1.06 | 57 | 28.7 | 2 | 57 to 65 | 77% | 92 | 2.7 | 129 / 65 | 17% | 27% | 53% | 97% | 100% | 76% |
-| 27 | ferringhi | ferringhi | siao | - | 2592 | 36 to 36 | 1.0 | 57 | 29.1 | 2 | 53 to 61 | 77% | 85 | 2.6 | 135 / 70 | 8% | 30% | 55% | 90% | 100% | 73% |
-| 28 | spicegarden | ferringhi | siao | - | 2688 | 36 to 36 | 0.99 | 55 | 29.5 | 2 | 54 to 62 | 77% | 87 | 2.8 | 140 / 65 | 7% | 28% | 51% | 90% | 100% | 73% |
-| 29 | tbahang | ferringhi | siao | - | 2688 | 36 to 36 | 0.98 | 53 | 29.9 | 2 | 53 to 61 | 77% | 85 | 3.0 | 138 / 72 | 5% | 18% | 49% | 97% | 100% | 73% |
-| 30 | entopia | ferringhi | siao | - | 2784 | 36 to 37 | 0.97 | 53 | 30.3 | 2 | 55 to 63 | 77% | 88 | 2.9 | 144 / 72 | 3% | 28% | 48% | 95% | 100% | 79% |
-| 31 | natpark | ferringhi | siao | - | 2784 | 37 to 37 | 0.97 | 55 | 30.7 | 2 | 55 to 63 | 76% | 88 | 2.9 | 144 / 76 | 0% | 30% | 45% | 92% | 100% | 79% |
-| 32 | balikpulau | balikpulau | siao | - | 2880 | 37 to 37 | 0.86 | 49 | 31.1 | 2 | 57 to 65 | 76% | 90 | 3.2 | 155 / 84 | 2% | 25% | 45% | 92% | 100% | 82% |
-| 33 | paddy | balikpulau | siao | - | 2880 | 37 to 37 | 0.9 | 49 | 31.6 | 2 | 58 to 66 | 76% | 92 | 2.7 | 159 / 91 | 17% | 15% | 43% | 93% | 100% | 91% |
-| 34 | durianfarm | balikpulau | siao | - | 2976 | 37 to 38 | 0.89 | 49 | 32 | 2 | 58 to 66 | 76% | 91 | 2.8 | 157 / 90 | 3% | 15% | 37% | 90% | 100% | 85% |
-| 35 | pasirpanjang | balikpulau | siao | - | 2976 | 38 to 38 | 0.88 | 48 | 32.4 | 2 | 59 to 67 | 76% | 93 | 2.8 | 159 / 91 | 3% | 10% | 38% | 92% | 100% | 93% |
+| 1 | queensbay | bayanlepas | easy | nosig | 1536 | 25 to 26 | 1.17 | 56 | 21 | 1 | 104 to 112 | 86% | 68 | 0.0 | 61 / 14 | 50% | 72% | 77% | 93% | 100% | 45% |
+| 2 | snaketemple | bayanlepas | easy | fake (+ decor) | 1536 | 26 to 27 | 1.06 | 40 | 21.2 | 1 | 48 to 56 | 86% | 42 | 0.0 | 64 / 45 | 45% | 52% | 77% | 98% | 100% | 42% |
+| 3 | airport | bayanlepas | easy | fly | 1632 | 27 to 27 | 1.9 | 52 | 21.5 | 2 | 22 to 30 | 80% | 35 | 1.7 | 82 / 56 | 38% | 47% | 70% | 90% | 97% | 37% |
+| 4 | sampoh | bayanlepas | easy | straddle | 1632 | 27 to 28 | 1.28 | 45 | 21.7 | 2 | 30 to 38 | 80% | 51 | 0.5 | 92 / 37 | 38% | 45% | 80% | 97% | 100% | 49% |
+| 5 | warmuseum | bayanlepas | easy | moto | 1728 | 28 to 28 | 1.26 | 48 | 22 | 2 | 27 to 35 | 80% | 44 | 0.0 | 96 / 56 | 30% | 57% | 71% | 95% | 97% | 37% |
+| 6 | chewjetty | georgetown | easy | wrong | 1728 | 28 to 29 | 1.24 | 46 | 22.2 | 2 | 36 to 44 | 79% | 58 | 0.4 | 94 / 33 | 45% | 67% | 76% | 95% | 100% | 51% |
+| 7 | clocktower | georgetown | mid | trishaw | 1824 | 29 to 29 | 1.22 | 47 | 22.4 | 2 | 31 to 39 | 79% | 51 | 1.0 | 101 / 58 | 52% | 67% | 78% | 98% | 97% | 61% |
+| 8 | cornwallis | georgetown | mid | double | 1824 | 29 to 30 | 1.4 | 47 | 22.7 | 2 | 21 to 29 | 79% | 27 | 0.9 | 102 / 63 | 32% | 50% | 73% | 97% | 100% | 47% |
+| 9 | peranakan | georgetown | mid | - | 1920 | 30 to 30 | 1.18 | 44 | 22.9 | 2 | 64 to 72 | 79% | 94 | 0.8 | 100 / 10 | 50% | 50% | 67% | 83% | 100% | 57% |
+| 10 | mural | georgetown | mid | cross | 1920 | 30 to 30 | 1.16 | 43 | 23.2 | 2 | 32 to 40 | 79% | 51 | 0.3 | 105 / 39 | 38% | 60% | 68% | 97% | 100% | 53% |
+| 11 | khookongsi | georgetown | mid | hog | 1920 | 30 to 31 | 1.14 | 44 | 23.4 | 2 | 19 to 27 | 79% | 26 | 1.1 | 108 / 73 | 32% | 52% | 72% | 92% | 100% | 57% |
+| 12 | kapitan | georgetown | mid | snake | 2016 | 31 to 31 | 1.12 | 55 | 23.6 | 2 | 21 to 29 | 79% | 30 | 0.0 | 113 / 64 | 28% | 48% | 66% | 93% | 100% | 55% |
+| 13 | chowrasta | georgetown | mid | - | 2016 | 31 to 31 | 1.1 | 56 | 23.9 | 2 | 37 to 45 | 79% | 62 | 0.4 | 114 / 41 | 28% | 47% | 66% | 88% | 97% | 46% |
+| 14 | chendul | georgetown | mid | maybe | 2112 | 31 to 32 | 1.1 | 52 | 24.1 | 2 | 42 to 50 | 78% | 71 | 0.7 | 122 / 47 | 25% | 48% | 62% | 93% | 97% | 48% |
+| 15 | komtar | georgetown | mid | insta (+ follow) | 2112 | 32 to 32 | 1.09 | 51 | 24.4 | 2 | 62 to 70 | 78% | 74 | 0.8 | 118 / 29 | 28% | 42% | 61% | 88% | 100% | 53% |
+| 16 | bluemansion | georgetown | mid | - | 2208 | 32 to 33 | 1.08 | 51 | 24.6 | 2 | 51 to 59 | 78% | 71 | 0.5 | 124 / 34 | 28% | 37% | 63% | 97% | 100% | 51% |
+| 17 | ckt | georgetown | mid | gas | 2208 | 33 to 33 | 1.08 | 55 | 24.8 | 2 | 37 to 45 | 78% | 60 | 0.3 | 120 / 56 | 18% | 23% | 61% | 90% | 100% | 47% |
+| 18 | suffolk | airitam | hard | door | 2304 | 33 to 33 | 0.98 | 52 | 25.4 | 2 | 42 to 50 | 78% | 68 | 0.2 | 119 / 54 | 20% | 35% | 62% | 95% | 100% | 61% |
+| 19 | keklok | airitam | hard | - | 2304 | 33 to 33 | 1.06 | 50 | 25.8 | 2 | 27 to 35 | 78% | 38 | 0.5 | 131 / 65 | 13% | 25% | 56% | 93% | 100% | 53% |
+| 20 | hill | airitam | hard | gostan | 2304 | 33 to 34 | 0.92 | 49 | 26.2 | 2 | 37 to 45 | 78% | 59 | 0.8 | 118 / 61 | 10% | 18% | 57% | 82% | 100% | 56% |
+| 21 | botanic | airitam | hard | highbeam | 2400 | 34 to 34 | 1.24 | 49 | 26.6 | 2 | 23 to 31 | 78% | 31 | 0.2 | 123 / 67 | 15% | 33% | 53% | 95% | 100% | 57% |
+| 22 | gurney | gurney | hard | - | 2400 | 34 to 34 | 0.94 | 56 | 27.1 | 2 | 44 to 52 | 78% | 69 | 0.8 | 123 / 37 | 22% | 30% | 53% | 87% | 100% | 58% |
+| 23 | watchaya | gurney | hard | - | 2496 | 34 to 35 | 1.03 | 59 | 27.5 | 2 | 83 to 91 | 77% | 68 | 1.6 | 128 / 27 | 25% | 30% | 50% | 82% | 97% | 61% |
+| 24 | burmese | gurney | hard | - | 2496 | 35 to 35 | 1.08 | 58 | 27.9 | 2 | 73 to 81 | 77% | 96 | 0.8 | 127 / 27 | 18% | 23% | 47% | 78% | 97% | 60% |
+| 25 | tikus | gurney | hard | - | 2592 | 35 to 35 | 1.01 | 54 | 28.3 | 2 | 48 to 56 | 77% | 70 | 2.3 | 130 / 63 | 13% | 27% | 50% | 82% | 100% | 67% |
+| 26 | floatmosque | gurney | hard | - | 2592 | 35 to 36 | 1.06 | 55 | 28.7 | 2 | 54 to 62 | 77% | 86 | 2.0 | 129 / 53 | 10% | 27% | 48% | 90% | 100% | 63% |
+| 27 | ferringhi | ferringhi | siao | - | 2592 | 36 to 36 | 1.0 | 57 | 29.1 | 2 | 41 to 49 | 77% | 63 | 1.1 | 128 / 38 | 3% | 23% | 50% | 90% | 100% | 65% |
+| 28 | spicegarden | ferringhi | siao | - | 2688 | 36 to 36 | 0.99 | 57 | 29.5 | 2 | 42 to 50 | 77% | 65 | 2.0 | 133 / 41 | 8% | 25% | 47% | 83% | 100% | 65% |
+| 29 | tbahang | ferringhi | siao | - | 2688 | 36 to 36 | 0.98 | 54 | 29.9 | 2 | 51 to 59 | 77% | 81 | 2.2 | 136 / 51 | 5% | 22% | 40% | 87% | 100% | 62% |
+| 30 | entopia | ferringhi | siao | - | 2784 | 36 to 37 | 0.97 | 56 | 30.3 | 2 | 50 to 58 | 77% | 78 | 1.5 | 144 / 50 | 3% | 27% | 42% | 87% | 100% | 71% |
+| 31 | natpark | ferringhi | siao | - | 2784 | 37 to 37 | 0.97 | 54 | 30.7 | 2 | 50 to 58 | 76% | 78 | 2.8 | 139 / 56 | 8% | 15% | 36% | 87% | 100% | 73% |
+| 32 | balikpulau | balikpulau | siao | - | 2880 | 37 to 37 | 0.86 | 49 | 31.1 | 2 | 53 to 61 | 76% | 82 | 1.3 | 146 / 69 | 8% | 18% | 41% | 85% | 100% | 79% |
+| 33 | paddy | balikpulau | siao | - | 2880 | 37 to 37 | 0.9 | 53 | 31.6 | 2 | 56 to 64 | 76% | 88 | 2.5 | 153 / 69 | 3% | 3% | 30% | 82% | 100% | 79% |
+| 34 | durianfarm | balikpulau | siao | - | 2976 | 37 to 38 | 0.89 | 54 | 32 | 2 | 43 to 51 | 76% | 65 | 1.2 | 155 / 69 | 5% | 10% | 35% | 85% | 100% | 80% |
+| 35 | pasirpanjang | balikpulau | siao | - | 2976 | 38 to 38 | 0.88 | 56 | 32.4 | 2 | 56 to 64 | 76% | 87 | 1.6 | 158 / 67 | 3% | 12% | 34% | 83% | 97% | 86% |
 
 Trips per number: average 250, improving 120, sharp 30, the others 60, so those are good to about 13 points at worst.
 Speed climbs steadily. `HARD` doesn't: some drivers are easier to read than others, so it is tuned per level to keep the average player's curve smooth.
@@ -64,7 +64,8 @@ Most slow traffic comes in lines of two or three in the same lane, so the road i
 - Sitting in one lane is not a plan: after a while the slow ones end up in front of you. A car that never steers never arrives.
 - Traffic comes in waves, then a gap. No quiet stretch is longer than 6 s. Every trip has a set piece. Traffic keeps coming until about 80 to 90 m before the destination, then the car pulls over by itself for the last 45 m. The road is empty for about 2 s before that. No three vehicles are ever level across all three lanes.
 - Trips grow with the level from 1536 to 2976 m in blocks of 96, never over 3000. The first leg is short, the last one the longest.
-- Energy: start 100, max 130. A light scrape costs 8. A collision costs one amount: 4 are survived from full on easy and medium, 3 on hard and very hard. After any collision you are safe for 2.6 s, and whoever you hit drives off.
+- Energy: start 100, max 130. A light scrape costs 8. A collision costs one amount: 4 are survived from full on easy and medium, 3 on hard and very hard. After a collision nothing can hit you for 1.3 s (2.6 s when the shield took it), and whoever you hit drives off.
+- **The uncle** (`CHASE` in sim.js). He is already behind you for the first 6 s of every trip: hit anything then and he has you. After any later collision or scrape he chases for about 5 s: hit again before he gives up and the trip ends. A shield still takes one hit. Eating shakes him off. For the average player that is about 4 in 10 of the failed trips (121 of 282, 700 trips measured).
 - Hunger goes by the metre, not by the second (`trip.full` = metres 100 energy lasts), so `sim.dryAt()` is an exact place and `sim.tank()` real seconds. Braking, calm or turbo don't change it. Practice keeps the old slow drain.
 - Nobody arrives without eating in the ordinary car: the tank is empty at 76 to 88% of the trip. One stall on levels 1 and 2 (a big plate), two from level 3.
 - The first stall is always early in the second leg, in reach even after a crash before it (25 energy or more left). The second is on the next street or the last one, in reach on a full tank, so whoever drives past the first still has a chance.
@@ -94,10 +95,10 @@ Average player, 200 trips each: arrival rate and coins per trip, failed ones inc
 
 | Car | Level 17 | Level 26 | Level 35 |
 |---|---|---|---|
-| player | 67%, 105 | 56%, 102 | 36%, 115 |
-| mpv | 83%, 113 | 73%, 111 | 62%, 131 |
-| defender | 91%, 119 | 87%, 117 | 84%, 146 |
-| racer | 93%, 167 | 83%, 161 | 72%, 195 |
+| player | 59%, 93 | 47%, 89 | 35%, 98 |
+| mpv | 72%, 99 | 54%, 93 | 56%, 112 |
+| defender | 78%, 102 | 62%, 97 | 58%, 114 |
+| racer | 91%, 159 | 80%, 154 | 62%, 172 |
 
 Prices: tiny 120, sedan 280, taxi 480, mpv 750, vintage 950, ev 1,200, defender 1,600, racer 2,200.
 No car can arrive without eating. Extra health is a bigger tank with bigger meals: hunger empties it just as fast, but a crash takes a smaller part of it.

@@ -77,7 +77,7 @@ export function createMeta(storage, { allOpen = false } = {}) {
     finish(to) { // call once when the trip ends, won or not. A second call returns the same result
       if (to === sim && result) return result;
       sim = to;
-      const dest = sim.trip.dest, won = !!sim.won, seconds = Math.round(sim.time * 10) / 10;
+      const dest = sim.trip.dest, won = !!sim.won, seconds = Math.round((sim.time - (sim.stall || 0)) * 10) / 10;
       const newPlace = won && !s.visited.includes(dest), old = s.best[dest];
       const open = unlocked(), before = areas();
       s.trips++; s.last = dest;
