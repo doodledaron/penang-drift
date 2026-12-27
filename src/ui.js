@@ -1,4 +1,5 @@
 // Screens and HUD. No game rules here: it shows state and calls on(action, value).
+import { areaTitle } from './areas.js';
 import * as COPY from './copy.js';
 import { HABITS } from './sim.js';
 import { DESTS } from './levels.js';
@@ -149,6 +150,7 @@ export function createUI(on, { LOOK = {}, SWATCH = {} } = {}) {
       const u = sim.uncleT > 0 && sim.uncleArmed; show($('cun'), u); if (u) bar($('cun').querySelector('i'), sim.uncleT / 7.5); $('danger').classList.toggle('on', u); $('hunger').classList.toggle('on', !u && !!sim.low && !sim.stopping);
     },
     calm() { $('danger').classList.remove('on'); $('hunger').classList.remove('on'); },
+    area(z, c) { areaTitle($('big'), z, c, esc); }, // crossing into a new area: areas.js
     big(t, small = '', yel = false, secs = 2.6) { $('big').innerHTML = `<div class="cap${yel ? ' yel' : ''}" style="animation-duration:${secs}s">${esc(t)}${small ? `<small>${esc(small)}</small>` : ''}</div>`; },
     tell(h) { const t = HABIT[h]; if (!t) return; const e = $('tell'); e.innerHTML = `<h3>${esc(t.name)}<span>${esc(t.zh)}</span></h3><p>${esc(t.tell)}</p>`; show(e, true); e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; tellT = 6; },
     hint(t) { const e = $('tell'); e.innerHTML = `<p>${esc(t)}</p>`; show(e, true); tellT = 5; },

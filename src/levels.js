@@ -61,7 +61,7 @@ const mix = (a, b, t) => a + (b - a) * t;
 // Speed climbs steadily from trip to trip, m/s. t = 0..1 through the trip
 const speedAt = (level, t) => 25 + 13 * ((level - 1 + t) / LEVELS) ** 0.7;
 // Tightness at the start of each level (gaps, warning time, double blocks), tuned from arrival rates in test/sim.mjs (part P)
-export const HARD = [1.17, 1.06, 1.9, 1.28, 1.26, 1.24, 1.22, 1.4, 1.18, 1.16, 1.14, 1.12, 1.1, 1.1, 1.09, 1.08, 1.08, 0.98, 1.06, 0.92, 1.24, 0.94, 1.03, 1.08, 1.01, 1.06, 1.0, 0.99, 0.98, 0.97, 0.97, 0.86, 0.9, 0.89, 0.88];
+export const HARD = [1.17, 1.06, 1.9, 1.28, 1.26, 1.24, 1.22, 1.4, 1.18, 1.16, 1.14, 1.12, 1.1, 1.1, 1.09, 1.08, 1.08, 0.98, 1.06, 0.92, 1.3, 0.94, 1.03, 1.08, 1.01, 1.06, 1.0, 0.99, 0.98, 0.97, 0.97, 0.86, 0.9, 0.89, 0.88];
 const base = (level) => HARD[level - 1], rise = (level) => mix(0.03, 0.12, far(level));
 
 const GAP = 150; // metres into a street before its food stall
@@ -70,7 +70,7 @@ const blocks = (L) => 16 + Math.round(15 * far(L));
 // How far a full tank (100) takes the ordinary car, as a share of the trip. Always short of the destination, so you have to eat.
 const reach = (L) => (L < 3 ? 0.86 : mix(0.8, 0.76, far(L)));
 // What a meal gives on top of the dish's own share, by level. Dishes differ by a few points only (40 to 48), so nobody gets a harder trip for what they don't eat. Levels 1 and 2 have one stall only: a big plate, close to a full tank.
-export const PLATE = [60, 60, -11, 8, 1, 6, 4, 1, 13, 2, 6, 5, 2, 7, 8, 7, -1, 8, 8, 7, -3, 13, 13, 16, 14, 17, 13, 14, 13, 15, 15, 17, 18, 18, 19]; // tuned together with HARD
+export const PLATE = [60, 60, -11, 8, 1, 6, 4, 1, 13, 2, 3, 5, 2, 7, 8, 7, -1, 8, 8, 7, 6, 13, 13, 16, 14, 17, 13, 14, 13, 15, 15, 17, 14, 18, 19]; // tuned together with HARD
 export const BUMP = { at: 38.4, len: 25 }; // where in a 96 m block (between the painted arrows) and how long
 // The way there. Legs start in the street of `from` and end in the street of the destination. Inside George Town the streets in between change every trip.
 const TOWN = ['weld', 'pantai', 'armenian', 'chulia', 'penang'], zoneOf = (id) => DESTS.find((d) => d.id === id)?.zone || 'bridge';

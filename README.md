@@ -33,9 +33,12 @@ Screenshot and play-test tools in `tools/` use a local copy of Google Chrome on 
 
 ## How it works
 Plain JavaScript with [Three.js](https://threejs.org), bundled by esbuild into one HTML file. No external assets: models, signs, dishes, music and sounds are all made in code.
-- `src/sim.js`, `src/levels.js`: the rules, with no drawing. Bots in `test/` drive every level to check it is fair.
+- `src/sim.js`, `src/levels.js`: the rules, with no drawing. Bots in `test/` drive every level to check it is fair, and `test/crash.mjs` checks that nobody flies or drives through anybody.
 - `src/main.js`, `src/ui.js`: game flow and screens.
 - `src/street.js`, `src/places2.js`, `src/map.js`: streets, landmarks and the island map.
+- `src/areas.js`, `src/scenes.js`, `src/liveries.js`: the look of each area: road, light, gate, buildings and traffic.
+- `src/life.js`, `src/lifecast.js`, `src/lifemoves.js`: people and animals along the road.
+- `src/cabin.js`, `src/board.js`: the inside of the car, and getting in and out.
 - `src/audio.js`: music and sound, played live.
 
 ## Sources and accuracy

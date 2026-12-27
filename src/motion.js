@@ -58,9 +58,9 @@ const MASS = { bicycle: 0.3, moto: 0.4, flymoto: 0.4, uncle: 0.4, trishaw: 0.55,
 // size of each part of the motion per kind: dive, roll, yaw, hop, squash, shove sideways, bounce back, luggage
 const KIND = {
   bump: { dive: 0.05, roll: 0.05, yaw: 0.07, hop: 0.05, sq: 0.03, x: 0.12, z: 0.1, bag: 0.1, T: 1.0 },
-  swipe: { dive: 0.012, roll: 0.12, yaw: 0.15, hop: 0.04, sq: 0.02, x: 0.34, z: 0, bag: 0.2, T: 1.3 },
-  crash: { dive: 0.15, roll: 0.06, yaw: 0.22, hop: 0.2, sq: 0.1, x: 0.22, z: 0.5, bag: 0.3, T: 1.6 },
-  final: { dive: 0.2, roll: 0.12, yaw: 0.85, hop: 0.5, sq: 0.16, x: 0.75, z: 1.7, bag: 0.35, T: 2.4 },
+  swipe: { dive: 0.012, roll: 0.12, yaw: 0.15, hop: 0.02, sq: 0.02, x: 0.34, z: 0, bag: 0.2, T: 1.3 },
+  crash: { dive: 0.15, roll: 0.06, yaw: 0.22, hop: 0.04, sq: 0.1, x: 0.22, z: 0.5, bag: 0.3, T: 1.6 },
+  final: { dive: 0.2, roll: 0.12, yaw: 0.85, hop: 0.07, sq: 0.16, x: 0.75, z: 1.7, bag: 0.35, T: 2.4 },
 };
 export function crashStart({ x = 0, vx = 0, v = 20, dx = 0, dz = 3, model = 'sedan', side = false, kind } = {}) {
   const m = MASS[model] ?? 1, k = kind || (side ? 'swipe' : m < 0.6 ? 'bump' : 'crash'), s = dx ? Math.sign(dx) : vx ? Math.sign(vx) : 1;
@@ -82,8 +82,8 @@ export function crashStep(o, dt, car, npc) {
   }
   // the other one: light things fly further, a bus hardly notices
   const p = o.push * G, N = F ? out3(t / 0.7) : kick(t, 0.12, 3.6) * w, soft = o.k === 'bump' ? 0.5 : 1;
-  o.nx = s * p * (o.k === 'swipe' ? 0.5 : 0.35 * (0.3 + o.off)) * N; o.nz = o.k === 'swipe' ? 0 : -p * (F ? 1.3 : 0.55 * soft) * N; o.nyaw = -s * p * (F ? 0.3 * o.off : 0.1 * soft) * N;
-  o.nrx = p * (o.k === 'swipe' ? 0.02 : 0.09 * soft) * ring(t - 0.02, 13, 3.8) * w; o.nrz = -s * p * (o.k === 'swipe' ? 0.14 : 0.06) * ring(t - 0.02, o.light ? 9 : 12, 3.4) * w; o.ny = p * 0.12 * soft * arc(t - 0.02, 0.3);
+  o.nx = F ? s * p * 0.35 * (0.3 + o.off) * N : 0; o.nz = F ? -p * 1.3 * N : 0; /* on a trip the rules move him (knock in sim.js) */ o.nyaw = -s * p * (F ? 0.3 * o.off : 0.1 * soft) * N;
+  o.nrx = p * (o.k === 'swipe' ? 0.02 : 0.09 * soft) * ring(t - 0.02, 13, 3.8) * w; o.nrz = -s * p * (o.k === 'swipe' ? 0.14 : 0.06) * ring(t - 0.02, o.light ? 9 : 12, 3.4) * w; o.ny = p * 0.03 * soft * arc(t - 0.02, 0.3);
   if (car) {
     car.position.x += o.px; car.position.y += o.py; car.position.z += o.pz; car.rotation.y += o.yaw; car.rotation.z = o.tilt; if (o.tilt) car.position.y += Math.abs(Math.sin(o.tilt)) * 0.85; // tips over its outer wheels, never into the road
     const b = car.body, lim = o.rx < -0.09 ? -0.09 : o.rx > 0.09 ? 0.09 : o.rx, tip = o.rx - lim; car.rotation.x = tip; car.position.y += Math.abs(Math.sin(tip)) * 1.1; b.rotation.x += lim; // the springs take the first part, then the far wheels leave the road

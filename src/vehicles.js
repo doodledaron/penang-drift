@@ -1,8 +1,11 @@
 import * as THREE from 'three';
+import { LIVERY, colourOf, liveryOf } from './liveries.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Builder, bendy, canvasTex, hash, lifeT, paintMat } from './lib.js';
 import { motion, road, spring } from './motion.js';
-import { PART, addHead, addPerson, addDriver, makeOfficer, Walker, WALKERS, TRAVELLERS, SKIN, TONE, fixLook } from './characters.js';
+import { PART, addHead, addPerson, makeAvatar, makeOfficer, Walker, WALKERS, TRAVELLERS, SKIN } from './characters.js';
+import { CAB, fitCabin, pivots } from './cabin.js';
+import { seatPose } from './board.js';
 import { DIM as HIT } from './sim.js';
 
 // Toy cars: soft hull, thin pillars, big clear windows and a big-headed driver. Every design is generic, no badges.
@@ -30,6 +33,7 @@ function pane(w0, w1, y0, y1, zf0, zf1, zr0, zr1) {
   g.deleteAttribute('uv'); g.computeVertexNormals(); return g;
 }
 function cabin(b, G, c, { hw, belt, top, zf, zft, zrt, zr, mid, roof = c, ins = 0.07, taper = 0.12, pil = 0.055 }) {
+  if (ghost) { mid = [CAB[b.model].door[1] + 0.035, ...(mid || []).slice(1)]; b.cab = { hw, belt, top, zf, zft, zrt, zr, w0: hw - ins, w1: hw - ins - taper, frame: c }; } // a car you drive: the pillar stands behind its door
   const w0 = hw - ins, w1 = hw - ins - taper;
   b.loft([[zf + 0.08, w0 - 0.05, belt - 0.12, belt + 0.09, 0.04], [zr - 0.07, w0 - 0.05, belt - 0.12, belt + 0.09, 0.04]], TUB, 0, 1);
   b.loft([[zft - 0.05, w1 + 0.05, top - 0.03, top + 0.09, 0.06], [(zft + zrt) / 2, w1 + 0.06, top - 0.03, top + 0.13, 0.08], [zrt + 0.07, w1 + 0.05, top - 0.03, top + 0.09, 0.06]], roof, 0.07, 2);
@@ -41,7 +45,7 @@ function cabin(b, G, c, { hw, belt, top, zf, zft, zrt, zr, mid, roof = c, ins = 
 }
 let nobody = false; // true while building a parked car with no one in it
 let ghost = false; // true while building a car whose driver is a separate mesh (setDriver)
-function crew(b, list, y, r = 0.3) { b.seat = [list[0][0], y, list[0][1], r]; if (nobody) list = []; else if (ghost) list = list.slice(1); list.forEach(([x, z, st, sk], i) => { b.cap(r * 0.62, [x, y - r * 1.75, z], [x, y - r * 1.3, z], ['#fbf7ec', '#e07b35', '#5f8f6a', '#d8587a'][sk % 4], 8); b.tag(i || ghost ? PART.hull : PART.head, i || ghost ? null : [x, y - r * 1.1, z], () => addHead(b, { x, y, z, r, ry: Math.PI, style: st, skin: SKIN[sk % SKIN.length], seg: 12, back: true })); }); }
+function crew(b, list, y, r = 0.3) { b.seat = [list[0][0], y, list[0][1], r]; if (nobody) list = []; else if (ghost) { b.riders = list.slice(1).map((a) => [...a, r, y]); return; } list.forEach(([x, z, st, sk], i) => { b.cap(r * 0.62, [x, y - r * 1.75, z], [x, y - r * 1.3, z], ['#fbf7ec', '#e07b35', '#5f8f6a', '#d8587a'][sk % 4], 8); b.tag(i ? PART.hull : PART.head, i ? null : [x, y - r * 1.1, z], () => addHead(b, { x, y, z, r, ry: Math.PI, style: st, skin: SKIN[sk % SKIN.length], seg: 12, back: true })); }); }
 function tail(b, hw, hl, y, plateY = y) { // bumper and plate: Malaysian plates are black with white characters
   b.loft([[hl - 0.1, hw - 0.04, y - 0.12, y + 0.08, 0.08], [hl + 0.07, hw - 0.08, y - 0.12, y + 0.08, 0.08]], '#e4e0d6', 0.05, 2);
   b.rbox(0.6, 0.18, 0.05, 0, plateY, hl + 0.06, '#17151a', 0.03); for (let i = 0; i < 6; i++) b.box(0.05, 0.085, 0.02, -0.2 + i * 0.075 + (i > 2 ? 0.03 : 0), plateY, hl + 0.09, '#f7f5ee');
@@ -294,11 +298,11 @@ function rigMesh(g) { // -> SkinnedMesh with .bones; every part turns about its 
 }
 const _m = new THREE.Matrix4(), _w = new THREE.Matrix4(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 const geos = new Map();
-export function vehicleGeo(model, tint = 0, variant, noDriver = false) {
+export function vehicleGeo(model, tint = 0, variant, noDriver = false, area = '') { // area: the livery it wears there (liveries.js)
   variant = kindOf(model, variant);
-  const fixed = ['bus', 'trishaw', 'player', 'uncle', 'tiny', 'lorry', 'taxi', 'vintage', 'ev', 'defender', 'racer', 'bicycle'].includes(model), n = PAINT.length, t = fixed ? 0 : tint % n, key = model + t + variant + (noDriver ? '!' : '');
+  const fixed = ['bus', 'trishaw', 'player', 'uncle', 'tiny', 'lorry', 'taxi', 'vintage', 'ev', 'defender', 'racer', 'bicycle'].includes(model), n = PAINT.length, wear = LIVERY[area]?.[model], t = fixed || (wear && !wear.keep) ? 0 : tint % n, key = model + t + variant + (noDriver ? '!' : '') + (wear ? area : '');
   if (!geos.has(key)) {
-    const b = new Builder(), G = []; ghost = noDriver; nobody = variant === 'empty' || variant === 'boot'; (BUILD[model] || BUILD.hatch)(b, model === 'lorry' ? '#3f86c0' : (ghost && OWN[model]) || PAINT[t], t, G, undefined, variant); ghost = nobody = false; if (variant === 'boot') openBoot(b, model, PAINT[t]);
+    const b = new Builder(), G = []; b.model = model; ghost = noDriver; nobody = variant === 'empty' || variant === 'boot'; (BUILD[model] || BUILD.hatch)(b, model === 'lorry' ? '#3f86c0' : (ghost && OWN[model]) || wear?.body || PAINT[t], t, G, undefined, variant); if (ghost) { fitCabin(b, G, model, DOOR_C[model] || OWN[model], b.riders); for (const [, , st, sk, r, y, at] of b.riders.map((a) => [...a, a.at])) addHead(b, { x: at[0], y, z: at[1], r, ry: Math.PI, style: st, skin: SKIN[sk % SKIN.length], seg: 12, back: true }); } pivots(model, b.piv); ghost = nobody = false; if (variant === 'boot') openBoot(b, model, wear?.body || PAINT[t]); wear?.f(b);
     const L = lampSpec(model), dull = (a, col) => { for (const s of a[0] ? [-1, 1] : [0]) b.rbox(a[2], a[3], 0.1, a[0] * s, a[1], (a[4] ?? L.z) + 0.01, col, 0.04); };
     dull(L.ind, '#b8732c'); L.brk.forEach((a) => dull(a, '#a3231f')); L.rev.forEach((a) => dull(a, '#d9d6d0'));
     const g = b.build(); rigged(g, b); g.userData.seat = b.seat; geos.set(key, [g, G.length ? mergeGeometries(G) : null]);
@@ -328,16 +332,19 @@ export class Vehicle extends THREE.Group {
     if (model === 'flymoto') { const [a, c] = trail(); this.dust = quad(a, M.dust); this.wind = quad(c, M.wind); this.flare = quad(plane, M.flare); this.flare.position.set(0, 1.15, -1.15); this.dust.renderOrder = 1; this.wind.renderOrder = 2; this.flare.renderOrder = 3; this.add(this.dust, this.wind, this.flare); }
     this.lights(0, false, false, 0);
   }
-  paint(tint = 0) { if (this.tint !== tint) { for (const k of ['door', 'hole', 'walker']) if (this[k]) { this[k].removeFromParent(); this[k] = null; } this.tint = tint; } const [g, k] = vehicleGeo(this.model, tint, this.variant, !!this.driver); this.mesh.geometry = g.userData.rig; this.glass.visible = !!k; if (k) this.glass.geometry = k; }
+  paint(tint = 0) { if (this.tint !== tint) { for (const k of ['door', 'hole', 'walker']) if (this[k]) { this[k].removeFromParent(); this[k] = null; } this.tint = tint; } const [g, k] = vehicleGeo(this.model, tint, this.variant, !!this.driver, this.area); this.mesh.geometry = g.userData.rig; this.glass.visible = !!k; if (k) this.glass.geometry = k; }
   reset() { this.s.fill(0); this.last = null; this.vx = 0; this.sp = 0; this.roll = 0; this.pedal = 0; this.glance = 0; this.wheelA = 0; this.body.rotation.set(0, 0, 0); this.body.position.set(0, 0, 0); this.body.scale.set(1, 1, 1); this.rotation.x = this.rotation.z = 0; for (const o of this.bones) { o.rotation.set(0, 0, 0); if (this.dust) o.scale.set(1, 1, 1); } this.fallT = 0; if (this.faller) this.faller.visible = false; if (this.dust) this.dust.visible = this.wind.visible = true; this.free = 0; if (this.bag) this.bones[PART.bag].position.set(-0.22, 2.0, 0.5); }
   // travelled = metres rolled so far (goes down as the car goes forward), null = leave the spin alone. steer in radians, + = left.
   // Past 13 m/s the eye can't follow a wheel and it would seem to turn backwards, so main's distance is slowed down there.
   wheels(travelled, steer, v = 0) {
     const B = this.bones; if (travelled !== null) { const a = this.rolled === undefined ? 0 : travelled - this.rolled, k = Math.min(1, 13 / Math.max(13, Math.abs(v))); this.rolled = travelled; if (Math.abs(a) < 5) this.wheelA = (this.wheelA + (a * k) / this.wheelR) % 6.2832; for (let i = PART.wheelL; i <= PART.wheelC; i++) B[i].rotation.x = this.wheelA; }
-    if (!BIKE.has(this.model)) { B[PART.wheelL].rotation.y = steer; if (this.model !== 'trishaw') B[PART.wheelR].rotation.y = steer; }
+    if (!BIKE.has(this.model)) { B[PART.wheelL].rotation.y = steer; if (this.model !== 'trishaw') B[PART.wheelR].rotation.y = steer; } if (this.driver) this.hold(steer);
+  }
+  hold(steer) { // hands on the wheel, and the wheel turns with the road
+    if (!this.driver) return; const c = CAB[this.model]; this.bones[PART.steer].quaternion.setFromAxisAngle(_p.set(0, Math.sin(c.tilt), Math.cos(c.tilt)), steer * 2.1); if (this.driver.visible) seatPose(this, this.driver, steer, this.nod || 0);
   }
   luggage(roll, pitch) { const a = this.bones[PART.bag], b = this.bones[PART.load]; if (!this.free) { a.rotation.set(pitch * 0.7, 0, roll * 0.7); a.position.x = -0.22 - roll * 0.5; a.position.z = 0.5 + pitch * 0.5; } b.rotation.set(pitch, 0, roll); }
-  lean(a) { if (this.driver) this.driver.rotation.z = a; this.bones[PART.head].rotation.z = a; }
+  lean(a) { this.nod = a; if (this.driver) return; this.bones[PART.head].rotation.z = a; }
   loose(k, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { // the suitcase leaves the roof: a place in the world, k = 0..1 how much it has let go
     if (!this.bag) return; this.free = k; if (!k) { const b = this.bones[PART.bag]; b.rotation.set(0, 0, 0); b.position.set(-0.22, 2.0, 0.5); b.scale.set(1, 1, 1); b.matrixAutoUpdate = true; return; } (this.fly ||= new THREE.Matrix4()).compose(_p.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(1, 1, 1));
   }
@@ -377,18 +384,15 @@ export class Vehicle extends THREE.Group {
     F.position.set(X * c + Z * d, 0.12 + (1 - e) * 0.95 + up, Z * c - X * d); F.rotation.set((1 - e) * -12.566 * C, yaw - side * 0.35 + (q < 1 ? 0 : Math.sin(T * 7) * 0.12 * C), q < 1 ? 0 : Math.sin(T * 14) * 0.05 * C * (T < 3.4 ? 1 : 0));
   }
   setDriver(look) { // the chosen character sits behind the wheel
-    if (!PLAYER_CARS.includes(this.model)) return; if (this.driver) { this.body.remove(this.driver); this.driver.geometry.dispose(); }
-    const [x, y, z, r] = vehicleGeo(this.model, 0)[0].userData.seat, b = new Builder(); addDriver(b, look, { x, y, z, r });
-    const k = new Builder(), tone = TONE[fixLook(look).skin] || SKIN[0], dark = '#3a2a30'; // a small face, for the showroom and the arrival camera in front of the car
-    for (const e of [-1, 1]) { k.orb(r * 0.15, r * 0.06, r * 0.05, e * r * 0.36, 0, r * 0.92, dark, 6, 0, e * 0.38); k.cap(r * 0.04, [e * r * 0.15, -r * 0.39, r * 0.9], [0, -r * 0.44, r * 0.9], '#7d3a38', 4); } k.orb(r * 0.13, r * 0.12, r * 0.12, 0, -r * 0.15, r * 0.98, tone, 6); b.put(k, { x, y, z, ry: Math.PI });
-    this.driver = quad(b.build(), paintMat); this.body.add(this.driver); this.paint(0);
+    if (!PLAYER_CARS.includes(this.model)) return; if (this.driver) { this.body.remove(this.driver); this.driver.userData.free(); }
+    this.cab = CAB[this.model]; this.driver = makeAvatar(look); this.driver.children[0].visible = false; this.body.add(this.driver); this.paint(0); this.hold(0);
   }
   setSignal(dir) { this.signal = Math.sign(dir || 0); } // the player's own blinker; lights(0, ...) then keeps showing it
   // Driver's door, on the RIGHT. k = 0 shut .. 1 wide open. out = 0..1 also brings the driver out onto the road (habit `door`).
-  setDoor(k, out = 0, side = -1) { // side = 1: parked at the right kerb, so the LEFT door opens instead, towards the traffic
+  setDoor(k, out = 0, side = -1) { if (this.driver) return this.doorTo(k * 1.15); // side = 1: parked at the right kerb, so the LEFT door opens instead, towards the traffic
     const D = DOORS[this.model]; if (!D || (!k && !out && !this.door)) return; const [x, y0, y1, z0, z1, top] = D;
     if (!this.door) {
-      const c = DOOR_C[this.model] || (this.driver && OWN[this.model]) || PAINT[(this.tint || 0) % PAINT.length], h = new Builder(), b = new Builder(), L = z1 - z0; h.rbox(0.05, y1 - y0, L, x - 0.005, (y0 + y1) / 2, (z0 + z1) / 2, '#4a3a40', 0.02); h.rbox(0.05, 0.1, L * 0.8, x + 0.01, y0 + 0.03, (z0 + z1) / 2, '#c9ccd2', 0.02);
+      const c = DOOR_C[this.model] || (this.driver && OWN[this.model]) || LIVERY[this.area]?.[this.model]?.body || PAINT[(this.tint || 0) % PAINT.length], h = new Builder(), b = new Builder(), L = z1 - z0; h.rbox(0.05, y1 - y0, L, x - 0.005, (y0 + y1) / 2, (z0 + z1) / 2, '#4a3a40', 0.02); h.rbox(0.05, 0.1, L * 0.8, x + 0.01, y0 + 0.03, (z0 + z1) / 2, '#c9ccd2', 0.02);
       b.rbox(0.09, y1 - y0, L, 0, (y0 + y1) / 2, L / 2, c, 0.04); b.rbox(0.05, (y1 - y0) * 0.7, L * 0.8, -0.04, (y0 + y1) / 2, L / 2, '#c9a88c', 0.03); b.cap(0.03, [0, y1, 0.06], [-0.1, top, 0.34], c, 6); b.cap(0.03, [-0.1, top, 0.34], [-0.1, top, L - 0.04], c, 6); b.cap(0.03, [-0.1, top, L - 0.04], [0, y1, L - 0.05], c, 6); b.rbox(0.04, 0.05, 0.16, 0.055, y1 - 0.12, L - 0.2, '#e9e6df', 0.018);
       this.door = quad(b.build(), paintMat); this.door.position.set(x + 0.02, 0, z0); this.hole = quad(h.build(), paintMat); this.body.add(this.door, this.hole);
     }
@@ -396,6 +400,7 @@ export class Vehicle extends THREE.Group {
     if (out > 0 && !this.walker) { const b = new Builder(); addPerson(b, { style: ['uncle', 'boss', 'auntie'][(this.tint || 0) % 3], skin: SKIN[(this.tint || 0) % 4], ry: 0.5 }); this.walker = b.mesh(); this.add(this.walker); }
     if (this.walker) { const t = Math.min(1, Math.max(0, out)); this.walker.visible = t > 0.02; this.walker.position.set(f * (x - 0.35 + t * 1.15), Math.sin(Math.min(1, t * 1.4) * Math.PI) * 0.22, z1 - 0.15); this.walker.scale.setScalar(0.7 + 0.3 * Math.min(1, t * 2)); }
   }
+  doorTo(a) { this.bones[PART.door].rotation.y = a; } // a car with a real door, in radians
   // Headlamps seen from behind: light thrown on the road ahead. mode 0 off, 1 steady, 2 impatient flashing (habit `highbeam`).
   setHeadlamps(mode, time = 0) {
     if (!mode && !this.flash) return;
@@ -413,18 +418,20 @@ export class Vehicle extends THREE.Group {
   }
 }
 export class VehiclePool {
-  constructor(scene) { this.scene = scene; this.free = {}; this.live = new Map(); }
-  get(n) { // called every frame, so doors, headlamps and people follow the sim here
+  constructor(scene) { this.scene = scene; this.free = {}; this.live = new Map(); this.todo = []; }
+  get(n, sim) { // called every frame, so doors, headlamps and people follow the sim here
     let v = this.live.get(n.id);
     if (!v) {
       const who = n.model === 'person', kind = who ? (n.group ? WALKERS + (n.mind % TRAVELLERS) : Math.abs(Math.floor(n.mind ?? n.tint ?? 0)) % WALKERS) : kindOf(n.model, n.role === 'double' && !n.variant ? ['', 'boot', 'empty'][Math.abs(n.tint || 0) % 3] : n.variant);
       v = (this.free[n.model + kind] ||= []).pop() || (who ? Object.assign(new Walker(kind), { model: 'person', variant: kind }) : new Vehicle(n.model, kind)); v.visible = true; v.reset();
-      if (!who) { v.paint(n.role === 'gas' ? 5 : n.tint); v.setSignal(0); v.setDoor(0); v.setHeadlamps(0); v.setHazard(n.role === 'double' || n.role === 'door'); } this.scene.add(v); this.live.set(n.id, v);
+      if (!who) { const q = Math.abs(n.tint || 0), z = sim?.trip?.legs?.findLast((l) => l.start <= Math.max(0, sim.S + n.d))?.zone, a = n.role === 'gas' ? '' : liveryOf(z, n.model, q); if (a !== v.area) { v.tint = undefined; v.area = a; } v.paint(n.role === 'gas' ? 5 : colourOf(z, q)); v.setSignal(0); v.setDoor(0); v.setHeadlamps(0); v.setHazard(n.role === 'double' || n.role === 'door'); } this.scene.add(v); this.live.set(n.id, v);
     }
     const now = road.on ? road.t : performance.now() / 1000, dt = Math.max(0, Math.min(0.1, now - (v.at ?? now))); v.at = now; if (n.model === 'person') v.pose(n, now, dt); else { v.drive(n, dt); if (n.door !== undefined) v.setDoor(n.door, n.step, n.side); if (n.beam) v.setHeadlamps(2, now); }
     return v;
   }
-  sweep(ids) { for (const [id, v] of this.live) if (!ids.has(id)) { this.live.delete(id); this.scene.remove(v); v.at = undefined; this.free[v.model + v.variant].push(v); } }
+  sweep(ids, legs) { // legs of this trip: the liveries it needs are built beforehand, one a frame
+    if (legs && legs !== this.legs) { this.legs = legs; this.todo = [...new Set(legs.map((l) => l.zone))].flatMap((z) => Object.keys(LIVERY[z] || {}).filter((m) => m !== 'moto').map((m) => [m, z])); } const w = this.todo.shift(); if (w) vehicleGeo(w[0], 0, '', false, w[1]);
+    for (const [id, v] of this.live) if (!ids.has(id)) { this.live.delete(id); this.scene.remove(v); v.at = undefined; this.free[v.model + v.variant].push(v); } }
 }
 export { M as lampMats, plane, flat };
 

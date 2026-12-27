@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { motion, road, spring } from './motion.js';
 import { Builder, hash, paintMat, shadowMat } from './lib.js';
 import * as COPY from './copy.js';
+import { joints } from './joints.js';
 // Vinyl-toy Penangites. ry = 0 faces +z (the camera). About 1.45 m tall at scale 1, the head is nearly half of that.
 // y is the ground, except pose 'ride' where y is the seat. Pose 'sit' expects a 0.42 m stool under the person.
 export const SKIN = ['#f3cda6', '#e3ae80', '#cf9164', '#a96c45', '#7d4c32'];
@@ -58,7 +59,7 @@ function torso(k, s, c, pose, skip = -1) { // torso and arms, hips at the local 
   else { arm(0, [-0.28, 0.2, 0.02], [-0.29, 0.03, 0.06]); arm(1, [0.28, 0.2, 0.02], [0.29, 0.03, 0.06]); }
 }
 let n = 0;
-export const PART = { hull: 0, axle: 1, wheelL: 2, wheelR: 3, wheelB: 4, wheelC: 5, head: 6, legL: 7, legR: 8, bag: 9, load: 10 }; // moving parts of a vehicle
+export const PART = { hull: 0, axle: 1, wheelL: 2, wheelR: 3, wheelB: 4, wheelC: 5, head: 6, legL: 7, legR: 8, bag: 9, load: 10, door: 11, steer: 12 }; // moving parts of a vehicle
 export function addPerson(b, { x = 0, y = 0, z = 0, ry = 0, style = 'uncle', pose = 'stand', scale = 1, skin, shirt, hat, skipArm, back, rig } = {}) { // rig: head and legs become moving parts (a rider)
   const i = n++, s = { ...(L[style] || L.uncle) }, k = new Builder(), c = skin || SKIN[Math.floor(hash(i * 31 + 7) * SKIN.length)];
   if (shirt) s.shirt = shirt;
@@ -191,7 +192,7 @@ function avTorso(k, W) { // hips at the origin, ground at y = -0.33
     const P = []; for (let i = 0; i <= 8; i++) { const t = i / 8, a = -1.15 + t * 1.9, y = 0.09 + t * 0.32; P.push([Math.sin(a) * (rad(y) + 0.012) * (t > 0.85 ? 0.9 : 1), y, Math.cos(a) * (rad(y) + 0.012) * (1 - t * t * 0.35)]); } for (let i = 0; i < 8; i++) { k.cap(0.055, P[i], P[i + 1], c, 7); k.cap(0.012, [P[i][0] * 1.13, P[i][1] - 0.05, P[i][2] * 1.13 + 0.01], [P[i + 1][0] * 1.13, P[i + 1][1] - 0.05, P[i + 1][2] * 1.13 + 0.01], z, 5); }
     k.orb(0.085, 0.06, 0.12, 0.14, 0.41, 0, c, 12); k.rbox(0.17, 0.52, 0.045, 0.1, 0.14, -w * 1.0, c, 0.02, 1, -0.04); k.rbox(0.18, 0.05, 0.05, 0.1, -0.1, -w * 1.0 + 0.008, z, 0.015); for (const e of [-1, 1]) k.rbox(0.014, 0.5, 0.05, 0.1 + e * 0.082, 0.14, -w * 1.0 - 0.002, z, 0.006, 1, -0.04); for (let i = 0; i < 9; i++) on(-0.17 + (i % 2) * 0.12, 0.6 + i * 0.55, 0.012, z, r(-0.1)); }
   if (l.hair === 'tudung') { k.cyl(0.275, 0.26, 0, 0.29, 0.01, W.scarf, 'y', 20, 0.16); k.ring(0.272, 0.008, 0, 0.17, 0.01, tint(W.scarf, WHITE, 0.5), Math.PI / 2, 0, 22); }
-  const e = l.extra; // things worn on the body
+  const e = l.extra; k.own = k.parts.reduce((a, g) => a + g.attributes.position.count, 0); // things worn on the body
   if (e === 'lanyard') { for (const s of [-1, 1]) k.cap(0.011, [s * 0.1, 0.42, 0.09], [0, 0.2, rad(0.2) + 0.02], '#2f64b0', 5); k.rbox(0.09, 0.12, 0.018, 0, 0.14, rad(0.14) + 0.025, WHITE, 0.012); k.rbox(0.07, 0.03, 0.022, 0, 0.17, rad(0.14) + 0.026, '#2f64b0', 0.006); k.orb(0.018, 0.018, 0.012, 0, 0.13, rad(0.14) + 0.034, TONE.honey, 7); }
   if (e === 'backpack') { k.rbox(0.32, 0.38, 0.19, 0, 0.22, -0.28, '#3d7a4f', 0.08, 2); k.rbox(0.22, 0.15, 0.07, 0, 0.14, -0.39, '#2f6040', 0.03); for (const s of [-1, 1]) k.cap(0.02, [s * 0.12, 0.42, 0.04], [s * 0.15, 0.12, rad(0.12) * 0.72], '#2f6040', 6); }
   if (e === 'camera') { for (const s of [-1, 1]) k.cap(0.01, [s * 0.11, 0.42, 0.08], [s * 0.05, 0.22, rad(0.2) + 0.03], '#4a342c', 5); k.rbox(0.17, 0.11, 0.07, 0, 0.18, rad(0.18) + 0.045, '#3a3640', 0.02); k.cyl(0.042, 0.06, 0, 0.175, rad(0.18) + 0.1, '#c9ccd2', 'z', 14); }
@@ -201,13 +202,14 @@ function avArm(W, s) { // hangs from the shoulder at the origin; s = -1 left of 
   const k = new Builder(), { l, main, skin, c } = W, T = l.top, long = ['batik', 'bajumelayu', 'bajukurung', 'kurta', 'kebaya', 'hoodie'].includes(T) || l.hair === 'tudung', none = T === 'singlet' || T === 'cheongsam', cloth = T === 'saree' ? tint(c, '#2a1530', 0.32) : main;
   const E = [s * 0.085, -0.17, 0.01], F = [s * 0.1, -0.33, 0.05]; k.cap(none ? 0.058 : 0.07, [0, 0, 0], E, none ? skin : cloth, 9, long ? 0.066 : none ? 0.055 : 0.068); k.cap(long ? 0.062 : 0.053, E, long ? [F[0], F[1] + 0.03, F[2]] : F, long ? cloth : skin, 9); k.ball(0.07, ...F, skin, 2);
   if (T === 'jersey' || T === 'polo') k.cyl(0.075, 0.03, s * 0.08, -0.155, 0.01, W.acc, 'y', 12); if (T === 'stripe') k.cyl(0.077, 0.03, s * 0.05, -0.09, 0.005, WHITE, 'y', 12); if (T === 'saree' || T === 'kebaya') for (const o of [0.045, 0.07]) k.ring(0.058, 0.01, F[0], F[1] + o, F[2] - 0.01, GOLD, Math.PI / 2, 0, 12); if (T === 'batik') for (let i = 0; i < 3; i++) k.ball(0.022, s * (0.09 + i * 0.022), -0.04 - i * 0.09, 0.05, i % 2 ? W.acc : tint(main, WHITE, 0.4), 1);
+  const own = k.parts.reduce((a, g) => a + g.attributes.position.count, 0);
   if (l.extra === 'teh' && s < 0) { k.cap(0.007, F, [F[0], F[1] - 0.12, F[2] + 0.02], '#e8402c', 5); k.orb(0.062, 0.1, 0.05, F[0], F[1] - 0.18, F[2] + 0.02, '#c9793c', 12); k.cyl(0.03, 0.03, F[0], F[1] - 0.085, F[2] + 0.02, '#f6e3c4', 'y', 8); k.cap(0.009, [F[0], F[1] - 0.12, F[2] + 0.02], [F[0] - 0.045, F[1] + 0.0, F[2] + 0.075], '#ff7fa0', 5); } // teh bungkus on a string
   if (l.extra === 'pasar' && s < 0) { for (const q of [-1, 1]) k.cap(0.01, F, [F[0], F[1] - 0.09, F[2] + q * 0.06], '#d8402f', 5); k.rbox(0.1, 0.17, 0.2, F[0], F[1] - 0.16, F[2], '#e85a4a', 0.04, 2); k.cap(0.02, [F[0], F[1] - 0.1, F[2] + 0.04], [F[0] - 0.02, F[1] + 0.03, F[2] + 0.12], '#5fa84a', 6); k.cap(0.02, [F[0], F[1] - 0.1, F[2]], [F[0], F[1] + 0.0, F[2] - 0.09], '#8fc05a', 6); }
-  return k.build();
+  const g = k.build(); g.userData.own = own; return g;
 }
 function avLeg(W, s) { // hangs from the hip at the origin, sole at y = -0.36
   const k = new Builder(), { l, leg, skin, long } = W, T = l.top, full = !long && (T === 'bajumelayu' || T === 'kurta' || T === 'uniform' && l.bottom !== 'shorts' || ['jeans', 'slacks', 'track'].includes(l.bottom)), r = T === 'kurta' ? 0.07 : 0.085;
-  if (!long) k.cap(r, [0, 0, 0], [0, -0.14, 0], leg, 9, full ? 0.078 : 0.09); k.cap(full ? 0.072 : 0.055, [0, -0.15, 0], [0, -0.28, 0], full ? leg : skin, 9);
+  if (!long) k.cap(r, [0, 0, 0], [0, -0.14, 0], leg, 9, full ? 0.078 : 0.09); if (long && (l.bottom !== 'skirt' || DRESS[T])) { k.cap(0.074, [0, -0.02, 0], [0, -0.235, 0], leg, 9, 0.07); k.cap(0.052, [0, -0.24, 0], [0, -0.28, 0], skin, 7); } else k.cap(full ? 0.072 : 0.055, [0, -0.15, 0], [0, -0.28, 0], full ? leg : skin, 9); // under a long skirt: covered to the ankle, so nothing bare shows when the knee comes up
   if (l.bottom === 'track' && full) k.cap(0.012, [s * 0.082, 0, 0], [s * 0.07, -0.27, 0], WHITE, 5); if (l.bottom === 'jeans' && full) k.cyl(0.08, 0.04, 0, -0.27, 0, '#8fb0d4', 'y', 12);
   const bare = ['shorts', 'sarong'].includes(l.bottom) && !DRESS[T] && T !== 'uniform' || ['singlet', 'saree', 'kurta', 'bajumelayu'].includes(T);
   if (bare) { k.orb(0.062, 0.042, 0.11, 0, -0.312, 0.045, skin, 10); k.rbox(0.13, 0.03, 0.25, 0, -0.345, 0.045, T === 'saree' || T === 'kurta' || T === 'bajumelayu' ? '#6b4030' : '#3aa0e0', 0.014); for (const e of [-1, 1]) k.cap(0.012, [0, -0.275, 0.1], [e * 0.05, -0.32, 0.02], T === 'singlet' || l.bottom === 'shorts' ? WHITE : '#e0a85a', 5); }
@@ -249,16 +251,16 @@ function starGeo() {
 }
 function crossGeo() { const k = new Builder(); for (const e of [-1, 1]) k.cap(0.026, [e * 0.045, 0.045, 0.375], [e * 0.2, 0.135, 0.325], INK, 6); return k.build(); } // knitted brows
 // ---- one rig for everybody on foot: a skinned mesh with rigid parts, so a whole person is one draw call plus a shadow.
-const HIP = 0.36, B = { root: 0, torso: 1, head: 2, armL: 3, armR: 4, legL: 5, legR: 6, palm: 7, stars: 8, cross: 9, eyes: 10 }, UP = [-1, 0, 1, 1, 1, 0, 0, 4, 2, 2, 2], TINY = 0.0001;
+const HIP = 0.36, B = { root: 0, torso: 1, head: 2, armL: 3, armR: 4, legL: 5, legR: 6, palm: 7, stars: 8, cross: 9, eyes: 10 }, UP0 = [-1, 0, 1, 1, 1, 0, 0, 4, 2, 2, 2], TINY = 0.0001;
 function rigGeo(W, { extra, hat, dress } = {}) {
   const sx = W.w * 0.93, lx = W.long ? 0.08 : 0.1, t = new Builder(), h = new Builder(); avTorso(t, W); dress?.(t); avHead(h, W, 0.36, false); hat?.(h);
   const at = [[0, 0, 0], [0, HIP, 0], [0, HIP + 0.76, 0], [-sx, HIP + 0.37, 0], [sx, HIP + 0.37, 0], [-lx, HIP, 0], [lx, HIP, 0], [sx + 0.1, HIP + 0.02, 0.05], [0, HIP + 0.76, 0], [0, HIP + 0.76, 0], [0, HIP + 0.753, 0.324]];
   const parts = [], add = (b, g) => { const n = g.attributes.position.count, ix = new Uint8Array(n * 4), w = new Uint8Array(n * 4); for (let j = 0; j < n; j++) { ix[j * 4] = b; w[j * 4] = 255; } g.setAttribute('skinIndex', new THREE.BufferAttribute(ix, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4, true)); parts.push(g.translate(...at[b === B.eyes ? B.head : b])); };
   add(B.torso, t.build()); for (const e of [false, true]) { const p = h.parts.filter((g) => (g.userData.bone === EYES) === e); if (p.length) add(e ? B.eyes : B.head, mergeGeometries(p)); }
-  add(B.armL, avArm(W, -1)); add(B.armR, avArm(W, 1)); add(B.legL, avLeg(W, -1)); add(B.legR, avLeg(W, 1)); if (extra) { add(B.palm, palmGeo(W.skin)); if (extra === 'all') { add(B.stars, starGeo()); add(B.cross, crossGeo()); } }
-  return { geo: mergeGeometries(parts), at, long: W.long };
+  const held = avArm(W, -1), h0 = parts.reduce((a, g) => a + g.attributes.position.count, 0); add(B.armL, held); add(B.armR, avArm(W, 1)); add(B.legL, avLeg(W, -1)); add(B.legR, avLeg(W, 1)); if (extra) { add(B.palm, palmGeo(W.skin)); if (extra === 'all') { add(B.stars, starGeo()); add(B.cross, crossGeo()); } }
+  return { geo: mergeGeometries(parts), at, long: W.long, held: W.l?.extra === 'backpack' ? [t.own, parts[0].attributes.position.count] : [h0 + held.userData.own, h0 + held.attributes.position.count] };
 }
-function rigUp({ geo, at }) { // -> { mesh, b: bones }
+function rigUp({ geo, at, up: UP = UP0 }) { // -> { mesh, b: bones }
   const b = at.map(() => new THREE.Bone()), mesh = new THREE.SkinnedMesh(geo, paintMat); b.forEach((o, i) => { const q = at[i], r = UP[i] < 0 ? [0, 0, 0] : at[UP[i]]; o.position.set(q[0] - r[0], q[1] - r[1], q[2] - r[2]); if (i) b[UP[i]].add(o); }); b[B.armR].rotation.order = 'YXZ';
   mesh.frustumCulled = false; mesh.add(b[0]); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(b), new THREE.Matrix4()); return { mesh, b };
 }
@@ -282,17 +284,19 @@ function stand(b, t, seed, k = 1) { // weight from one hip to the other, a breat
 }
 // One standalone person. Faces +z, feet on y = 0, 1.45 m tall. userData: idle(t), wave(t), cheer(t), walk(metres), look.
 // Call wave(t) or cheer(t) on the frames you want it: arms go up with a little overshoot, and come down by themselves when you stop calling.
+let kept = null; // the last person built: the one on the pavement and the one behind the wheel share their geometry
+const personGeo = (W) => { const key = JSON.stringify(W.l); if (kept?.key !== key) kept = { key, ...joints(rigGeo(W), W, HIP) }; return kept; };
 export function makeAvatar(look) {
-  const W = wardrobe(typeof look === 'string' ? defaultLook(look) : look), g = new THREE.Group(), body = new THREE.Group(), info = rigGeo(W), { mesh, b } = rigUp(info), seed = strHash(JSON.stringify(W.l)) & 7, s = new Float64Array(4); body.add(mesh); g.add(blob(0.46), body);
+  const W = wardrobe(typeof look === 'string' ? defaultLook(look) : look), g = new THREE.Group(), body = new THREE.Group(), info = personGeo(W), { mesh, b } = rigUp(info), home = b[18].position.clone(), seed = strHash(JSON.stringify(W.l)) & 7, s = new Float64Array(4); body.add(mesh); g.add(blob(0.46), body);
   let want = 0, hands = false, last = -1, clock = 0, hopT = 0;
-  const rest = () => { hands = true; body.position.y = 0; body.rotation.set(0, 0, 0); body.scale.set(1, 1, 1); calmly(b); };
+  const rest = () => { hands = true; body.position.y = 0; body.rotation.set(0, 0, 0); body.scale.set(1, 1, 1); calmly(b); b[18].position.copy(home); };
   const show = (t, w, c) => { // w = waving, c = cheering, both 0..1 and a touch over
     rest(); hands = false; const m = motion.calm ? 0.25 : 1, i = Math.max(0, 1 - Math.max(w, c)); stand(b, t, seed, 0.3 + 0.7 * i); blink(b, t, seed, 1 + 0.7 * sat(c));
     const f = Math.sin(t * 8.5) * m, u = (hopT * 1.75) % 1, air = u < 0.6 ? 4 * (u / 0.6) * (1 - u / 0.6) : 0, dip = u >= 0.6 ? Math.sin(((u - 0.6) / 0.4) * Math.PI) : 0;
     b[B.armR].rotation.z += (1.98 + f * 0.26) * w; b[B.armR].rotation.x -= 0.3 * w; b[B.torso].rotation.z += (0.05 + f * 0.012) * w; b[B.head].rotation.z -= 0.1 * w; b[B.head].rotation.y *= 1 - sat(w) * 0.8; b[B.armL].rotation.z -= 0.12 * w;
     if (c > 0.001) { b[B.armR].rotation.z += (2.12 + f * 0.16) * c; b[B.armL].rotation.z -= (2.12 - f * 0.16) * c; b[B.root].position.y += air * 0.24 * c * m - dip * 0.02 * c; b[B.torso].scale.y -= dip * 0.07 * c * m; for (const l of [B.legL, B.legR]) { b[l].scale.y = 1 - dip * 0.05 * c * m; b[l].rotation.x = air * 0.4 * c * m; } b[B.head].rotation.x = -0.12 * c; }
   };
-  g.userData = { look: W.l, body, arms: [b[B.armL], b[B.armR]], legs: [b[B.legL], b[B.legR]], torso: b[B.torso], head: b[B.head], root: b[B.root], rest, step: STEP(W.long), blink: (t, wide) => blink(b, t, seed, wide),
+  g.userData = { look: W.l, body, arms: [b[B.armL], b[B.armR]], legs: [b[B.legL], b[B.legR]], torso: b[B.torso], head: b[B.head], root: b[B.root], fore: [b[11], b[12]], shin: [b[13], b[14]], foot: [b[15], b[16]], lap: b[17], carry: b[18], held: info.held[1] > info.held[0], pack: W.l.extra === 'backpack', top: info.top, rest, free() { g.traverse((o) => o.geometry?.dispose()); mesh.skeleton.dispose(); }, step: STEP(W.long), blink: (t, wide) => blink(b, t, seed, wide),
     idle(t) { show(t, 0, 0); }, wave(t) { want = 1; hands = false; if (!road.on) show(t, 1, 0); }, cheer(t) { want = 2; hands = false; if (!road.on) { hopT = t; show(t, 0, 1); } },
     walk(d, k = 1) { rest(); gait(b, W.long, (d / STEP(W.long)) * Math.PI, k); } };
   const up = g.updateMatrixWorld; g.updateMatrixWorld = function (force) { // finishes the gesture after the caller stopped asking for it

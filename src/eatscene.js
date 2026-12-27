@@ -1,16 +1,17 @@
 import * as THREE from 'three';
 import { bendy, paintMat } from './lib.js';
 import { fixLook, makeAvatar, TONE } from './characters.js';
+import { IN, OUT, boarding } from './board.js';
 import { motion } from './motion.js';
 import { softTex } from './vehicles.js';
 import { LIFT, TOOL, eatOf, propGeo, satayChunk } from './eatfood.js';
-// The food stop: the car pulls in, the camera swings down to the stall, they get out, trot round the nose, order, eat this very dish, trot back and drive off.
+// The food stop: the car pulls in, the camera swings down to the stall, they get out (board.js), trot round the nose, order, eat this very dish, trot back, get in and drive off.
 // const eat = createEatScene({ scene, camera, car, avatar, look, stop, stall, secs: EAT, on });
 //   scene, camera, car   the game's own. The driving camera is worked out first, every frame; this only blends away from it and back.
 //   avatar, look         the player's person and their look. Borrowed: always put back hidden, at rest and still in the scene.
 //   stop, stall          the trip.stops entry and its group from stops.js (userData.cook, userData.kind)
 //   secs                 how long the car stands (sim.js EAT)
-//   on(what)             'door_open' 'door' 'order' 'cook' 'bite' 'yum' 'done': sounds and words, at the moment they belong to
+//   on(what)             'door_open' 'door' 'order' 'cook' 'bite' 'yum' 'seat': sounds and words, at the moment they belong to
 // update(dt, { left, from, v, eatT, S }) every frame after the camera is placed. All timing follows the sim's own clock, so pause and slow motion just work.
 //   left = metres still to roll, from / v = the same at the start of the stop, eatT = seconds at the stall (null once the car drives off), S = metres driven.
 //   Returns true when the stall is behind the car and everything is given back.
@@ -22,7 +23,8 @@ const back = (t) => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2; // arrives with
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const SIZE = 1.2, PAVE = 0.18, STALL = V3(-5.42, 0, -3.8); // the spot in front of the cart, metres from the stop
 // Seconds since the car stood still. The way back ends when the car leaves (secs), so that part counts from the end.
-const T = { open: [-0.12, 0.16], out: [0.06, 0.48], shut: [0.5, 0.68], run: [0.44, 1.62], call: [1.3, 1.95], nod: [1.6, 2.05], give: [1.85, 2.15], pass: [2.12, 2.5], turn: [2.12, 2.5], eat: 2.55 };
+// out = [when they reach for the door, how fast it is played], feet = standing beside the car, back = [run back, hand on the handle, door shut], both measured from secs
+const T = { out: [-0.34, 1.13], shut: [0.8, 1.0], run: [0.58, 1.5], call: [1.2, 1.82], nod: [1.46, 1.9], give: [1.7, 2.0], pass: [1.97, 2.32], turn: [1.97, 2.32], eat: 2.37, back: [-1.7, -0.8, 0.1] };
 const PEOPLE = { // the person at the stall, dressed like the one stops.js draws there
   uncle: { base: 'slim', skin: 'honey', hair: 'bald', top: 'singlet', color: 'blue', bottom: 'shorts', extra: 'towel' }, auntie: { base: 'round', skin: 'light', hair: 'perm', top: 'batik', color: 'pink', bottom: 'slacks', extra: 'none' },
   boss: { base: 'round', skin: 'tan', hair: 'bald', top: 'apron', color: 'white', bottom: 'slacks', extra: 'glasses' }, hawker: { base: 'sturdy', skin: 'honey', hair: 'cap', top: 'apron', color: 'tomato', bottom: 'slacks', extra: 'none' },
@@ -39,8 +41,8 @@ function reach(U, i, p, k) {
 const handAt = (U, i, out) => { U.torso.updateMatrix(); U.root.updateMatrix(); U.arms[i].updateMatrix(); return out.set(i ? 0.1 : -0.1, -0.33, 0.05).applyMatrix4(U.arms[i].matrix).applyMatrix4(U.torso.matrix).applyMatrix4(U.root.matrix); };
 
 export function createEatScene({ scene, camera, car, avatar, look, stop, stall, secs, on = () => {}, puff }) {
-  const food = eatOf(stop.food), style = food.style, calm = motion.calm, A = calm ? 0.25 : 1, X = -4.1, bag = ['teh', 'pasar'].includes(look?.extra); // a bag in the hand stays in the car
-  const me = bag ? makeAvatar({ ...look, extra: 'none' }) : avatar, U = me.userData, own = [], add = (parent, fn, mat = paintMat) => { const g = propGeo(fn), m = new THREE.Mesh(g, mat), o = new THREE.Group(); m.position.y = -LIFT; m.frustumCulled = false; o.add(m); parent.add(o); own.push(g); return o; };
+  const food = eatOf(stop.food), style = food.style, calm = motion.calm, A = calm ? 0.25 : 1, X = -4.1, seat = boarding(car), R0 = secs + T.back[0], R1 = secs + T.back[1], RATE = IN.slam / (T.back[2] - T.back[1]), DONE = R1 + IN.end / RATE; // a bag in the hand stays in the car
+  const me = avatar, U = me.userData, own = [], add = (parent, fn, mat = paintMat) => { const g = propGeo(fn), m = new THREE.Mesh(g, mat), o = new THREE.Group(); m.position.y = -LIFT; m.frustumCulled = false; o.add(m); parent.add(o); own.push(g); return o; };
   scene.add(me); me.visible = false;
   // ---- the stall person
   const world = new THREE.Group(); scene.add(world); const kind = stall?.userData.kind, who = PEOPLE[WHO[kind] || 'auntie'], cook = makeAvatar(who), C = cook.userData; world.add(cook); cook.position.set(...(kind === 'tst' ? [-6.88, 0.3, -6.1] : kind === 'kopi' ? [-6.75, 0.3, -6.16] : [-6.9, 0.32, -6.16])); cook.scale.setScalar(1.43); cook.children[0].visible = false;
@@ -53,45 +55,49 @@ export function createEatScene({ scene, camera, car, avatar, look, stop, stall, 
   const mouth = add(face, (k) => { k.orb(0.052, 0.05, 0.02, 0, 0, 0, '#5a1c1c', 10); k.orb(0.032, 0.02, 0.014, 0, -0.022, 0.012, '#e8604f', 7); }), cheek = [-1, 1].map((e) => add(face, (k) => k.orb(0.066, 0.052, 0.03, 0, 0, 0, tone, 9, 0, e * 0.62))); mouth.position.set(0, -0.15, 0.318); cheek.forEach((c, i) => c.position.set((i ? 1 : -1) * 0.205, -0.1, 0.262));
   puffMat ||= bendy(new THREE.MeshBasicMaterial({ map: softTex, color: '#fff8ea', transparent: true, depthWrite: false, opacity: 0.3 })); const quad = new THREE.PlaneGeometry(1, 1); own.push(quad); const steam = food.hot ? [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(quad, puffMat); m.frustumCulled = false; m.renderOrder = 4; scene.add(m); return m; }) : [];
   // ---- the way round the nose, and the camera
-  const nose = -(car.half?.[1] || 1.8), way = new THREE.CatmullRomCurve3([V3(X + 1.72, 0, 0.5), V3(X + 1.62, 0, -0.9), V3(X + 1.05, 0, nose - 0.62), V3(X - 0.1, 0, nose - 1.25), STALL.clone()], false, 'centripetal'), far = way.getLength(), hop = U.step * SIZE * (U.step < 0.4 ? 2 : 1.5); // they run: both feet leave the ground, so a step carries further than a walking one
+  const nose = -(car.half?.[1] || 1.8), SK = seat.c.skin, tip = seat.tip(seat.wide, [0, 0, 0]), edge = [0, 0, 0], at = (x, z) => V3(X + x, 0, z), curve = (l) => new THREE.CatmullRomCurve3(l, false, 'centripetal');
+  const wayOut = curve([at(...seat.out), at(tip[0] - 0.02, tip[2] + 0.42), at(tip[0] + 0.4, tip[2] - 0.02), at(SK + 0.78, seat.c.door[0] - 0.55), at(0.9, nose - 0.55), at(-0.1, nose - 1.05), STALL.clone()]), wayIn = curve([STALL.clone(), at(0.2, nose - 0.8), at(SK + 0.45, nose - 0.1), at(SK + 0.86, -0.3), at(SK + 0.84, seat.at[1] - 0.12), at(...seat.at)]);
+  const runs = [wayOut, wayIn].map((c) => { const far = c.getLength(), hop = U.step * SIZE * (U.step < 0.4 ? 2 : 1.5), n = Math.round(far / hop); return { c, far, hop: far / n, n }; }); // they run: both feet leave the ground, so a step carries further than a walking one. A whole number of steps, so they end on both feet
   const tall = camera.aspect < 0.8, wide = camera.aspect > 1.5, turn = tall ? 0.98 : 1.06, beside = (a, d, y, look, fov) => ({ pos: V3(STALL.x + sin(a) * d, y, STALL.z + cos(a) * d), look, fov });
   const ASK = beside(tall ? 1.2 : 1.22, tall ? 4.9 : wide ? 5.1 : 4.8, 2.3, V3(STALL.x + (tall ? -0.4 : -0.45), tall ? 1.25 : wide ? 1.36 : 1.25, STALL.z - (tall ? 0.42 : 0.5)), tall ? 48 : wide ? 36 : 40); // both of them: the person at the stall beside your head
   const SEE = beside(turn, tall ? 4.3 : wide ? 4.3 : 4.3, 2.12, V3(STALL.x + (tall ? 0.02 : -0.2), tall ? 1.14 : wide ? 1.14 : 1.12, STALL.z - (tall ? 0.05 : 0.2)), tall ? 45 : wide ? 36 : 40); // you and the dish
-  const OUT = { pos: V3(X + (tall ? 5.3 : 5.4), tall ? 3.0 : 2.5, tall ? 5.0 : 3.6), look: V3(X + (tall ? 1.0 : 0.7), 0.8, -0.7), fov: tall ? 50 : 42 };
+  const high = seat.c.hip[0] - 0.57, CAR = { pos: V3(X + (tall ? 4.9 : 4.3), 2.35 + high, tall ? 3.0 : 2.5), look: V3(X + 1.0, 0.82 + high, 0.12), fov: tall ? 50 : 34 }, BACK = { pos: V3(X + (tall ? 4.7 : 4.2), 2.3 + high, tall ? 2.6 : 2.2), look: V3(X + 0.9, 0.85 + high, 0.2), fov: tall ? 48 : 33 }; // the open door: seat and steering wheel
   const pos = V3(), eye = V3(), up = V3(), base = V3(), q0 = new THREE.Quaternion(), look4 = new THREE.Matrix4(), home = turn; // home = facing the camera
-  const HOLD = V3(0, 0.6, 0.5), MOUTH = V3(0, 0.965, 0.375), cues = [[T.open[0], 'door_open'], [0.66, 'door'], [1.32, 'order'], [T.give[0] - 0.1, 'cook'], [T.eat + 0.22, 'bite'], [secs - 1.62, 'yum'], [secs - 0.42, 'door_open'], [secs + 0.04, 'door']];
+  const HOLD = V3(0, 0.6, 0.5), MOUTH = V3(0, 0.965, 0.375), cues = [[T.out[0] + OUT.open / T.out[1], 'door_open'], [T.shut[1] - 0.06, 'door'], [T.call[0] + 0.02, 'order'], [T.give[0] - 0.1, 'cook'], [T.eat + 0.22, 'bite'], [R0 - 0.32, 'yum'], [R1 + IN.open / RATE, 'door_open'], [R1 + IN.sit / RATE, 'seat'], [secs + T.back[2] - 0.06, 'door']];
   let t = -9, clock = 0, last = 0, skipAt = null, given = false, fov = camera.fov, W = 0, z = 0, gone = false; const heading = { y: 0 };
 
   function giveBack() { // the person and the car, exactly as the drive expects them
     if (given) return; given = true; kit.removeFromParent(); face.removeFromParent(); U.body.position.set(0, 0, 0); U.body.scale.set(1, 1, 1); U.rest?.(); for (const s of steam) s.visible = false;
-    if (bag) { me.removeFromParent(); me.traverse((o) => o.geometry?.dispose()); } avatar.visible = false; avatar.position.set(0, 0, 0); avatar.rotation.set(0, 0, 0); avatar.scale.setScalar(1); scene.add(avatar); car.setDoor?.(0); if (car.driver) car.driver.visible = true;
+    avatar.visible = false; avatar.position.set(0, 0, 0); avatar.rotation.set(0, 0, 0); avatar.scale.setScalar(1); scene.add(avatar); car.setDoor?.(0); if (car.driver) car.driver.visible = true; car.hold?.(0);
   }
   function dispose() {
-    if (gone) return; giveBack(); gone = true; camera.fov = fov; camera.updateProjectionMatrix(); for (const s of steam) s.removeFromParent(); ladle.removeFromParent(); cook.traverse((o) => o.geometry?.dispose()); world.removeFromParent(); own.forEach((g) => g.dispose()); if (still) still.visible = true; if (halo) halo.position.z = 0;
+    if (gone) return; giveBack(); gone = true; camera.fov = fov; camera.updateProjectionMatrix(); for (const s of steam) s.removeFromParent(); ladle.removeFromParent(); C.free(); world.removeFromParent(); own.forEach((g) => g.dispose()); if (still) still.visible = true; if (halo) halo.position.z = 0;
   }
-  const dirAt = (w) => { way.getTangentAt(sat(w), D); return atan2(D.x, D.z); };
+  const dirAt = (c, w) => { c.getTangentAt(sat(w), D2); return atan2(D2.x, D2.z); };
   const swing = (a, b, k) => { let d = (b - a) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return a + d * k; };
 
   function person(e0) {
-    const R0 = secs - 1.3, R1 = secs - 0.34, home2 = t > R0, w0 = home2 ? 1 - seg(t, R0, R1) : seg(t, ...T.run), pace = (u) => (u < 0.16 ? (u * u) / 0.2688 : u > 0.84 ? 1 - ((1 - u) * (1 - u)) / 0.2688 : 0.0952 + (u - 0.16) * 1.1905), go = pace(w0), inside = t < T.out[0] || t > secs - 0.02, out = home2 ? 1 - E(t, R1 - 0.02, secs - 0.03) : E(t, ...T.out);
-    me.visible = !inside; if (car.driver) car.driver.visible = inside; car.setDoor?.(max(back(seg(t, ...T.open)) * (1 - E(t, ...T.shut)), E(t, secs - 0.46, secs - 0.24) * (1 - E(t, secs - 0.06, secs + 0.1))));
-    const sag = (home2 ? 1 - out : 1 - E(t, 0.1, 0.4)); car.body.position.y -= 0.025 * sag * A; car.body.rotation.z += (hump(t, 0.1, 0.55) * 0.03 + hump(t, 0.55, 0.85) * -0.012 - hump(t, secs - 0.3, secs + 0.1) * 0.03) * A; if (inside) return;
-    const run = home2 ? E(t, R0, R0 + 0.12) * (1 - E(t, R1 - 0.1, R1)) : E(t, T.run[0], T.run[0] + 0.12) * (1 - E(t, T.run[1] - 0.16, T.run[1])), feet = go * far, bounce = abs(sin((feet / hop) * PI)) * 0.075 * run * A;
-    U.walk((feet / hop) * U.step * (home2 ? -1 : 1) + 0.0001, run); U.blink(clock, 1);
-    way.getPointAt(sat(go), P1); me.position.set(P1.x, PAVE * ease(sat((-P1.x - 4.72) / 0.3)), P1.z); me.position.y += bounce;
-    const tan = dirAt(go) + (home2 ? PI : 0), toCook = atan2(cook.position.x - STALL.x, cook.position.z - STALL.z), still2 = home2 ? E(t, R0 - 0.16, R0 + 0.1) : 1 - E(t, T.run[1] - 0.25, T.run[1]);
-    let y = home2 ? swing(home, tan, still2) : swing(toCook, tan, still2); if (!home2) y = swing(y, home, E(t, ...T.turn)); if (home2) y = swing(y, -PI / 2, E(t, R1 - 0.14, R1 + 0.04)); else y = swing(PI / 2, y, E(t, 0.3, 0.6)); me.rotation.set(0, y, 0);
-    if (out < 1) { // through the door: up off the seat, one leg after the other
-      const k = 1 - out, arcY = sin(out * PI); me.position.set(mix(X + 0.5, way.points[0].x, out), 0.42 * k + arcY * 0.12, mix(0.12, way.points[0].z, out)); U.legs[0].rotation.x = -1.35 * E(k, 0.45, 0.95); U.legs[1].rotation.x = -1.35 * E(k, 0.05, 0.55); U.torso.rotation.x = 0.55 * arcY; U.head.rotation.x = 0.35 * arcY; U.arms[0].rotation.x = -1.0 * arcY; U.arms[1].rotation.x = -0.7 * arcY; }
-    me.scale.setScalar(mix(SIZE * 0.68, SIZE, E(out, 0, 0.8)));
+    const tau = (t - T.out[0]) * T.out[1], out = t < T.run[0], inn = t >= R1, home2 = !out && t > R0, there = t >= DONE; let load = out ? 1 - E(tau, 0.5, 0.7) : inn ? E((t - R1) * RATE, 0.98, 1.2) : 0;
+    // springs: the car comes up as they leave it, sinks when they drop into the seat, and rocks when the door slams
+    const slam = max(0, t < R1 ? t - T.shut[1] : t - secs - T.back[2]), hit = slam > 0 ? sin(slam * 22) * exp(-slam * 6) : 0; car.body.position.y -= (0.028 * load + 0.01 * hit) * A; car.body.rotation.z += (-0.02 * load + (inn || !out ? 0.022 * hit : 0) + 0.02 * hump(tau, 0.45, 0.9)) * A;
+    me.visible = !out && !inn; if (car.driver) car.driver.visible = out || inn;
+    if (out) { if (tau > 0) seat.exit(tau); return; } if (inn) { if (!there) seat.enter((t - R1) * RATE, true); car.driver.userData.blink(clock, 1); return; }
+    const q = seg(t, ...T.shut); car.doorTo?.(home2 ? 0 : seat.wide * (1 - q * q)); // a flick with the left hand on the way past
+    const { c, n } = runs[home2 ? 1 : 0], w0 = home2 ? seg(t, R0, R1) : seg(t, ...T.run), pace = (u) => (u < 0.16 ? (u * u) / 0.2688 : u > 0.84 ? 1 - ((1 - u) * (1 - u)) / 0.2688 : 0.0952 + (u - 0.16) * 1.1905), go = pace(w0);
+    const run = w0 <= 0 || w0 >= 1 ? 0 : E(w0, 0, 0.1) * (1 - E(w0, 0.9, 1)), feet = go * n, bounce = abs(sin(feet * PI)) * 0.075 * run * A;
+    U.walk((feet + 0.5) * U.step, run); U.blink(clock, 1); U.carry.scale.setScalar(U.held ? 0.001 : 1);
+    c.getPointAt(sat(go), P1); me.position.set(P1.x, PAVE * ease(sat((-P1.x - 4.72) / 0.3)), P1.z); me.position.y += bounce; me.scale.setScalar(mix(1, SIZE, home2 ? 1 - E(go, 0.2, 0.85) : E(go, 0.2, 0.85))); // the picture is closer at the stall, so they may be a little bigger there
+    const tan = dirAt(c, go), toCook = atan2(cook.position.x - STALL.x, cook.position.z - STALL.z);
+    let y; if (home2) { y = swing(home, tan, E(t, R0 - 0.02, R0 + 0.14)); y = swing(y, seat.face, E(t, R1 - 0.2, R1)); } else { y = swing(toCook, tan, 1 - E(t, T.run[1] - 0.25, T.run[1])); y = swing(seat.off, y, E(t, T.run[0], T.run[0] + 0.14)); y = swing(y, home, E(t, ...T.turn)); } me.rotation.set(0, y, 0);
+    if (!home2 && t < T.shut[1] + 0.05) { const k = E(t, T.shut[0] - 0.1, T.shut[0]) * (1 - E(t, T.shut[0] + 0.08, T.shut[0] + 0.18)); if (k > 0) { seat.tip(seat.wide * (1 - q * q), edge); me.updateMatrix(); reach(U, 1, F.set(X + edge[0], seat.c.belt, edge[2]).applyMatrix4(M2.copy(me.matrix).invert()), k); } }
     // ---- order
     const call = E(t, ...[T.call[0], T.call[0] + 0.16]) * (1 - E(t, T.call[1], T.call[1] + 0.2)); if (call > 0) { U.arms[0].rotation.z -= (2.2 + sin(clock * 15) * 0.22 * A) * call; U.arms[0].rotation.x -= 0.35 * call; U.torso.rotation.z -= 0.06 * call; U.torso.scale.y = 1 + 0.03 * call; U.body.position.y = abs(sin(seg(t, 1.5, 1.95) * PI * 2)) * 0.05 * A; } else U.body.position.y = 0;
-    eating(e0, R0);
+    eating(e0);
   }
   // Where the dish is: over the counter in the cook's hands, through the air, in front of the player, and back again.
   // Everything in the kit is worked out as if the tool hand were at +x, then mirrored: people here eat with the RIGHT hand, and that is arm 0
   const hold = (i, p, k) => reach(U, 1 - i, D2.set(-p.x, p.y, p.z), k), grip = (o) => { handAt(U, 0, o); o.x *= -1; return o; };
-  function eating(e, R0) {
+  function eating(e) {
     const stay = R0 - T.eat, pass = seg(t, ...T.pass), ret = seg(t, R0 - 0.2, R0 + 0.16), bare = ['finger', 'cone', 'stick', 'cup', 'glass'].includes(style); kit.visible = t > T.give[0] && t < R0 + 0.55;
     const got = E(t, T.pass[0] - 0.12, T.pass[1]) * (1 - E(t, R0 - 0.2, R0)); // 1 = both hands are busy with it
     const n = sat(e / stay), BITE = [[0.02, 0.36], [0.36, 0.68]], joy = E(e, stay - 0.52, stay - 0.36) * (1 - E(e, stay - 0.1, stay + 0.05)), H = HOLD, lean = got * (1 - joy);
@@ -141,7 +147,7 @@ export function createEatScene({ scene, camera, car, avatar, look, stop, stall, 
   }
   const y0 = () => me.rotation.y;
   function server() { // stirs, nods, holds it out, watches them eat, waves
-    C.rest(); const nod = seg(t, ...T.nod), give = E(t, T.give[0] - 0.12, T.give[1]) * (1 - E(t, T.pass[0] + 0.05, T.pass[1] + 0.1)), busy = 1 - E(t, T.nod[0] - 0.25, T.nod[0]) * (1 - E(t, T.pass[1] + 0.2, T.pass[1] + 0.6)), bye = E(t, secs - 1.1, secs - 0.9) * (1 - E(t, secs + 0.7, secs + 1)); C.blink(clock + 1.3, 1);
+    C.rest(); const nod = seg(t, ...T.nod), give = E(t, T.give[0] - 0.12, T.give[1]) * (1 - E(t, T.pass[0] + 0.05, T.pass[1] + 0.1)), busy = 1 - E(t, T.nod[0] - 0.25, T.nod[0]) * (1 - E(t, T.pass[1] + 0.2, T.pass[1] + 0.6)), bye = E(t, R0 + 0.3, R0 + 0.5) * (1 - E(t, secs + 0.5, secs + 0.8)); C.blink(clock + 1.3, 1);
     const see = E(t, 0.9, 1.4), at = atan2(STALL.x - cook.position.x, STALL.z - cook.position.z); cook.rotation.y = at * 0.75 * see; C.torso.rotation.z = sin(clock * 3.2) * 0.025 * A; C.head.rotation.x = (0.22 * busy * (1 - see * 0.7) + abs(sin(nod * PI * 2)) * 0.38) * (0.6 + 0.4 * A); C.head.rotation.y = -at * 0.1 * see; C.root.position.y = (abs(sin(clock * 5)) * 0.012 + hump(t, T.nod[0], T.nod[1]) * 0.03) * A;
     const s = clock * 7; reach(C, 1, P1.set(0.16 + sin(s) * 0.06, 0.8, 0.36 + cos(s) * 0.05), busy * (1 - give) * (1 - bye)); reach(C, 0, P1.set(-0.18, 0.68, 0.33), busy * (1 - give)); if (give > 0) { C.torso.rotation.x = 0.2 * give; reach(C, 0, P1.set(-0.05, 1.03, 0.42), give); reach(C, 1, P1.set(0.32, 1.03, 0.42), give); }
     if (bye > 0) { C.arms[1].rotation.set(-0.3 * bye, 0, (2.1 + sin(clock * 12) * 0.25 * A) * bye); } handAt(C, 1, F); ladle.position.copy(F); ladle.rotation.set(-0.5, 0, 0.25); ladle.visible = busy > 0.6 && give < 0.1 && bye < 0.1;
@@ -157,12 +163,14 @@ export function createEatScene({ scene, camera, car, avatar, look, stop, stall, 
       if (gone) return true; clock += dt; z = S - stop.S; world.position.z = z;
       if (eatT === null) t = max(t, secs) + dt; else t = max(t, eatT > 0 ? eatT : (-2 * sqrt(max(0, left) * from)) / max(5, v));
       if (skipAt === null) while (last < cues.length && t >= cues[last][0]) on(cues[last++][1]);
-      if (halo) halo.position.z = -1.4 * E(t, -1.6, 0); /* the lamp glow steps behind the stall person, or it washes them out */ server(); if (skipAt === null && !given) { person(t - T.eat); if (t >= secs + 0.12) giveBack(); }
+      if (halo) halo.position.z = -1.4 * E(t, -1.6, 0); /* the lamp glow steps behind the stall person, or it washes them out */ server(); if (skipAt === null && !given) { person(t - T.eat); if (t >= DONE) giveBack(); }
       // ---- camera: driving view -> beside the car -> the stall -> driving view, one curve without a stop
-      fov = camera.fov; const w1 = soft(seg(t, -1.15, 0.35)), w2 = soft(seg(t, calm ? -0.6 : 0.62, 1.72)), out = skipAt === null ? soft(seg(t, secs - 1.42, secs + 0.15)) : soft(seg(clock - skipAt, 0, 0.62)); W = (calm ? w2 : w1) * (1 - out);
+      fov = camera.fov; const w1 = soft(seg(t, -1.25, 0.1)), w2 = soft(seg(t, calm ? -0.6 : 0.62, 1.62)), out = skipAt === null ? (calm ? soft(seg(t, R0 + 0.1, R0 + 1)) : soft(seg(t, secs - 0.12, secs + 0.62))) : soft(seg(clock - skipAt, 0, 0.62)); W = (calm ? w2 : w1) * (1 - out);
       if (W > 0.0005) {
-        if (calm) { pos.copy(SEE.pos); eye.copy(SEE.look); } else { pos.lerpVectors(OUT.pos, ASK.pos, w2); eye.lerpVectors(OUT.look, ASK.look, w2); const w3 = soft(seg(t, 1.98, 2.72)), go = me.visible && !given ? max(E(t, 0.3, 0.7) * (1 - E(t, 1.25, 1.75)), E(t, secs - 1.35, secs - 1.0)) : 0; if (w3 > 0) { pos.lerp(SEE.pos, w3); eye.lerp(SEE.look, w3); } if (go > 0) eye.lerp(P1.set(me.position.x, 0.95, me.position.z), go * 0.75); const near = seg(t, T.eat, secs - 1.4); pos.lerp(SEE.look, 0.07 * ease(near)); }
-        const f = calm ? SEE.fov : mix(mix(OUT.fov, ASK.fov, w2), SEE.fov, soft(seg(t, 1.98, 2.72))); base.copy(camera.position); q0.copy(camera.quaternion); pos.lerpVectors(base, pos, W); pos.y += sin(W * PI) * (out > 0 ? 1.0 : 0); look4.lookAt(pos, eye, up.set(0, 1, 0)); Q.setFromRotationMatrix(look4); camera.position.copy(pos); camera.quaternion.copy(q0).slerp(Q, W); camera.fov = mix(fov, f, W); camera.updateProjectionMatrix();
+        const w3 = soft(seg(t, 1.85, 2.55)), w4 = calm ? 0 : soft(seg(t, R0 - 0.1, R1 + 0.02));
+        if (calm) { pos.copy(SEE.pos); eye.copy(SEE.look); } else { pos.lerpVectors(CAR.pos, ASK.pos, w2); eye.lerpVectors(CAR.look, ASK.look, w2); if (w3 > 0) { pos.lerp(SEE.pos, w3); eye.lerp(SEE.look, w3); } const near = seg(t, T.eat, R0 - 0.1); pos.lerp(SEE.look, 0.07 * ease(near)); if (w4 > 0) { pos.lerp(BACK.pos, w4); pos.y += sin(w4 * PI) * 0.5; eye.lerp(BACK.look, w4); }
+          const go = me.visible && !given ? max(E(t, 0.62, 0.9) * (1 - E(t, 1.1, 1.6)), hump(t, R0, R1)) : 0; if (go > 0) eye.lerp(P1.set(me.position.x, 0.95, me.position.z), go * 0.6); }
+        const f = calm ? SEE.fov : mix(mix(mix(CAR.fov, ASK.fov, w2), SEE.fov, w3), BACK.fov, w4); base.copy(camera.position); q0.copy(camera.quaternion); pos.lerpVectors(base, pos, W); pos.y += sin(W * PI) * (out > 0 ? 0.6 : 0); look4.lookAt(pos, eye, up.set(0, 1, 0)); Q.setFromRotationMatrix(look4); camera.position.copy(pos); camera.quaternion.copy(q0).slerp(Q, W); camera.fov = mix(fov, f, W); camera.updateProjectionMatrix();
       }
       if ((given && W <= 0.0005 && z > 22) || z > 60) { dispose(); return true; } return false;
     },

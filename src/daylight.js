@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { lampMats } from './vehicles.js';
 import { bendy, hash, shadowMat } from './lib.js';
+import { tune } from './areas.js';
 // Morning, noon, evening, night. One base light for the whole trip, and each street leans it a little towards its own colour.
 // `at` points to the sun or moon you can see, or to where it is behind the camera. Every shadow falls away from it.
 // `key` is the light that models the toys. In the evening and at night it stays on the camera side, so tail lamps and number plates are never black.
@@ -22,7 +23,7 @@ export function palettes(zones) {
     for (const k of ['top', 'bot', 'fog', 'sky', 'gnd', 'sun']) { o[k] = C(b[k]); if (t === 'evening') o[k].lerp(z[k], KEEP[z.id]); else if (k === 'bot' || k === 'fog') o[k].lerp(t === 'night' ? l.clone().multiplyScalar(0.3) : l, b.lean); else if (k === 'sky') o[k].lerp(l, b.lean * 0.6); }
     if (t === 'evening') { o.night = DUSK[z.id]; o.hemi += (z.hemi - o.hemi) * KEEP[z.id]; o.sunI += (z.sunI - o.sunI) * KEEP[z.id]; }
     if (t === 'night' && z.id === 'bridge') o.night = 0.56; // no neon out at sea
-    return o;
+    return tune(o, t);
   })]));
 }
 // Long building shade on road and pavement. A 64-slot strip of roof heights per side is walked along the sun ray: no shadow map, no extra draw.

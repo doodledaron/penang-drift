@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
-    "test": "node test/meta.mjs && node test/audio.mjs && node test/sim.mjs",
+    "test": "node test/meta.mjs && node test/audio.mjs && node test/crash.mjs 5,15,25,35 2 && node test/sim.mjs",
     "test:play": "node tools/playtest.mjs"
   },
   "dependencies": {

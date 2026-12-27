@@ -33,7 +33,7 @@ export const TRACKS = {
 };
 import { speak, VISIT } from './voice.js';
 export const SOUNDS = ['horn', 'move', 'coin', 'kopi', 'tri', 'read', 'bump', 'crash', 'gostan', 'rev', 'beep', 'blink', 'stage', 'click', 'newbest', 'caught', 'motor', 'screech', 'eat', 'low', 'turbo', 'superhorn', 'door', 'win', 'signal', 'oi', 'wasted',
-  'crash_light', 'crash_side', 'crash_full', 'door_open', 'seatbelt', 'engine_start', 'wok', 'cup', 'cheer', 'map_pick', 'unlock', 'page', 'rough', 'stall_in', 'stall_eat', 'stall_go',
+  'crash_light', 'crash_side', 'crash_full', 'door_open', 'seat', 'seatbelt', 'engine_start', 'wok', 'cup', 'cheer', 'map_pick', 'unlock', 'page', 'rough', 'stall_in', 'stall_eat', 'stall_go',
   'coin_big', 'rush', 'rush_end', 'hungry', 'skipped', 'buy', 'broke', 'count', 'fly', 'fly_by'];
 export const TIMES = ['morning', 'noon', 'evening', 'night'];
 export const ZONES = ['armenian', 'pantai', 'weld', 'bridge', 'penang', 'chulia', 'gurney', 'airitam', 'bayan', 'balik', 'ferringhi', 'hill'];
@@ -402,6 +402,42 @@ export function createAudio(test = {}) {
     if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan * 0.7; g.connect(p); p.connect(to); g.nodes.push(p); } else g.connect(to);
     dst = g; try { fn(o); } finally { dst = sfx; }
   }
+  // ---- street life (life.js): what you hear from the people and animals you pass ----
+  // k(t) is the pitch of a thing at t seconds from now: a touch high while it comes, a touch low once it is behind.
+  // Wordless talk: one buzzing throat through two moving mouth shapes, no consonants. n syllables, f = pitch, up = how far it swings, step = pace.
+  function mumble(k, { t = 0, f = 130, n = 5, v = 0.3, step = 0.17, up = 0.12, size = 1, laugh = false }) {
+    const t0 = now() + t, o = ctx.createOscillator(), a = ctx.createBiquadFilter(), b = ctx.createBiquadFilter(), g = ctx.createGain(), end = t0 + n * step + 0.08; o.type = 'sawtooth'; a.type = b.type = 'bandpass'; a.Q.value = 4; b.Q.value = 7;
+    g.gain.setValueAtTime(0, t0); o.frequency.setValueAtTime(f * k(t), t0); a.frequency.setValueAtTime(450 * size, t0); b.frequency.setValueAtTime(1200 * size, t0);
+    for (let i = 0; i < n; i++) {
+      const at = t0 + i * step, r = Math.random(), m = laugh ? 1.25 - i * 0.07 : 1 + up * (r * 2 - 1) - i * 0.02, open = laugh ? 1 : Math.random(), hit = v * (laugh ? 1 - i * 0.1 : 0.6 + r * 0.4);
+      o.frequency.setTargetAtTime(f * m * k(t + i * step), at, 0.03); a.frequency.setTargetAtTime((320 + 480 * open) * size, at, 0.035); b.frequency.setTargetAtTime((900 + 900 * Math.random()) * size, at, 0.045);
+      g.gain.linearRampToValueAtTime(hit, at + step * 0.3); g.gain.linearRampToValueAtTime(hit * (laugh ? 0.03 : 0.3), at + step * 0.95);
+    }
+    g.gain.linearRampToValueAtTime(0, end); o.connect(a); o.connect(b); a.connect(g); b.connect(g); g.connect(dst); run(o, t0, end + 0.02, [a, b, g]);
+  }
+  const flap = (k, n, gap, f, v, t = 0) => { for (let i = 0; i < n; i++) hiss({ t: t + i * gap * (1 + i * 0.03), d: gap * 0.85, v: v * (1 - i / (n + 3)), a: gap * 0.25, f: f * k(t + i * gap), f2: f * 0.6, q: 1.1 }); };
+  // Each gets k and T (seconds until it is beside us) and returns how long it lasts.
+  const LIFE = {
+    dog(k, T) { const p = 0.8 + Math.random() * 0.5, at = Math.max(0, T - 0.4), n = 2 + (Math.random() < 0.5 ? 1 : 0); for (let i = 0; i < n; i++) { const t = at + i * 0.27 + (i > 1 ? 0.16 : 0), q = p * k(t); beep({ w: 'sawtooth', f: 330 * q, f2: 190 * q, t, d: 0.15, hold: 0.04, v: 0.34, a: 0.012, lp: 1500 }); beep({ w: 'triangle', f: 640 * q, f2: 330 * q, t, d: 0.12, v: 0.26, a: 0.008 }); hiss({ t, d: 0.1, v: 0.3, a: 0.008, f: 1150 * q, f2: 620, q: 1.4 }); } return at + n * 0.27 + 0.3; },
+    cat(k, T) { const p = 0.9 + Math.random() * 0.35, t = Math.max(0, T - 0.3), q = p * k(t); for (const [w, m, v] of [['sawtooth', 1, 0.15], ['sine', 2, 0.07]]) { beep({ w, f: 470 * q * m, f2: 760 * q * m, t, d: 0.24, hold: 0.16, v, a: 0.05, lp: 2300 }); beep({ w, f: 750 * q * m, f2: 430 * q * m, t: t + 0.2, d: 0.42, hold: 0.16, v: v * 1.1, a: 0.04, lp: 1900 }); } return t + 0.65; },
+    wings(k, T) { const t = Math.max(0, T - 0.65); flap(k, 11, 0.062, 1050, 0.5, t); flap(k, 8, 0.071, 820, 0.4, t + 0.13); return t + 1; },
+    myna(k, T) { const t = Math.max(0, T - 0.5); for (const [a, f, g, d] of [[0, 1900, 2700, 0.1], [0.14, 2900, 2050, 0.13], [0.36, 2300, 2350, 0.07], [0.46, 2300, 2900, 0.09], [0.68, 3000, 1800, 0.16]]) beep({ w: 'sine', f: f * k(t + a), f2: g * k(t + a), t: t + a, d, hold: d * 0.4, v: 0.15, a: 0.012 }); for (const a of [0.27, 0.6]) beep({ w: 'sawtooth', f: 1250 * k(t + a), f2: 1020, t: t + a, d: 0.08, v: 0.09, a: 0.006, lp: 3600, vib: 200 }); return t + 0.9; },
+    rooster(k, T) { const t = Math.max(0, T - 0.75); for (const [a, f, g, d] of [[0, 560, 720, 0.13], [0.17, 640, 860, 0.15], [0.36, 700, 1040, 0.3], [0.64, 1000, 610, 0.55]]) beep({ w: 'sawtooth', f: f * k(t + a), f2: g * k(t + a), t: t + a, d, hold: d * 0.55, v: 0.17, a: 0.03, lp: 2300 }); return t + 1.25; },
+    monkey(k, T) { const t = Math.max(0, T - 0.6); for (let i = 0; i < 3; i++) beep({ w: 'triangle', f: (430 + i * 60) * k(t), f2: (610 + i * 90) * k(t), t: t + i * 0.17, d: 0.15, hold: 0.06, v: 0.24, a: 0.03 }); for (let i = 0; i < 5; i++) beep({ w: 'sawtooth', f: (1250 + (i % 2) * 260) * k(t + 0.6), f2: 1650, t: t + 0.56 + i * 0.085, d: 0.065, v: 0.12, a: 0.008, lp: 3200, vib: 150 }); return t + 1.05; },
+    kids(k, T) { const t = Math.max(0, T - 0.55); mumble(k, { t, f: 360, n: 5, v: 0.5, step: 0.125, size: 1.35, laugh: true }); mumble(k, { t: t + 0.3, f: 425, n: 6, v: 0.4, step: 0.115, size: 1.4, laugh: true }); return t + 1.1; },
+    bell(k, T) { const t = Math.max(0, T - 0.45); for (let i = 0; i < 10; i++) { const a = t + i * 0.045 + (i > 4 ? 0.2 : 0); beep({ w: 'sine', f: (i % 2 ? 2960 : 2640) * k(a), t: a, d: 0.14, v: 0.14, a: 0.001 }); } return t + 0.85; },
+    egret(k, T) { const t = Math.max(0, T - 0.6); beep({ w: 'sawtooth', f: 265 * k(t), f2: 205 * k(t), t, d: 0.24, hold: 0.12, v: 0.2, a: 0.03, lp: 1300, vib: 260 }); flap(k, 6, 0.15, 480, 0.42, t + 0.2); return t + 1.25; },
+    chat(k, T) { const t = Math.max(0, T - 0.6), w = Math.random() < 0.5; mumble(k, { t, f: w ? 215 : 125, n: 5, v: 0.42, size: w ? 1.15 : 1 }); mumble(k, { t: t + 0.75, f: w ? 120 : 235, n: 4, v: 0.4, size: w ? 1 : 1.18, up: 0.18 }); return t + 1.6; },
+    uncles(k, T) { const t = Math.max(0, T - 0.55); for (const a of [0, 0.7]) { beep({ w: 'triangle', f: 880 * k(t + a), f2: 610, t: t + a, d: 0.06, v: 0.24, a: 0.001 }); hiss({ t: t + a, d: 0.04, v: 0.34, a: 0.001, f: 2300, q: 1.5 }); } mumble(k, { t: t + 0.12, f: 108, n: 4, v: 0.42, up: 0.16 }); mumble(k, { t: t + 0.8, f: 128, n: 3, v: 0.36, laugh: true, step: 0.15 }); return t + 1.35; },
+    kopi(k, T) { const t = Math.max(0, T - 0.65); mumble(k, { t, f: 122, n: 7, v: 0.34, step: 0.16 }); mumble(k, { t: t + 0.25, f: 220, n: 6, v: 0.28, size: 1.15 }); for (const [a, f] of [[0.1, 2350], [0.19, 2790], [0.62, 2480]]) { beep({ w: 'sine', f: f * k(t + a), t: t + a, d: 0.16, v: 0.17, a: 0.001 }); beep({ w: 'sine', f: f * 2.76, t: t + a, d: 0.06, v: 0.06, a: 0.001 }); } for (let i = 0; i < 5; i++) beep({ w: 'sine', f: (i % 2 ? 3050 : 2820) * k(t + 0.85), t: t + 0.85 + i * 0.1, d: 0.05, v: 0.11, a: 0.001 }); return t + 1.4; },
+    wok(k, T) { const t = Math.max(0, T - 0.55); hiss({ t, d: 1.1, v: 0.24, a: 0.12, type: 'highpass', f: 4200 }); for (const a of [0.15, 0.37, 0.53, 0.86]) { beep({ w: 'square', f: 1210 * k(t + a), t: t + a, d: 0.09, v: 0.09, a: 0.001, lp: 4000 }); beep({ w: 'sine', f: 3270 * k(t + a), t: t + a, d: 0.12, v: 0.1, a: 0.001 }); } return t + 1.2; },
+    waves(k, T) { const t = Math.max(0, T - 0.7); hiss({ t, d: 1.9, v: 0.42, a: 0.75, f: 420, f2: 1050, q: 0.7 }); hiss({ t: t + 0.55, d: 1.3, v: 0.12, a: 0.25, type: 'highpass', f: 3400 }); return t + 1.9; },
+    temple(k, T) { const t = Math.max(0, T - 0.35); for (const [f, v, d] of [[392, 0.32, 2.2], [1043, 0.13, 1.4], [2116, 0.05, 0.7]]) beep({ w: 'sine', f: f * k(t + 0.3), t, d, v, a: 0.004 }); return t + 2.2; },
+    eagle(k, T) { const t = Math.max(0, T - 0.6); for (const [a, d] of [[0, 0.3], [0.42, 0.55]]) beep({ w: 'triangle', f: 2350 * k(t + a), f2: 1750 * k(t + a), t: t + a, d, hold: d * 0.5, v: 0.13, a: 0.04, vib: 70 }); return t + 1; },
+  };
+  // LL evens out loudness. At most two at once, never the same twice running, a quiet gap after each start, and none near a horn, a crash or a warning.
+  const LL = { dog: 0.42, cat: 0.45, wings: 1.7, myna: 0.55, rooster: 0.5, monkey: 0.5, kids: 0.7, bell: 0.55, egret: 0.9, chat: 0.8, uncles: 0.6, kopi: 0.7, wok: 0.55, waves: 0.6, temple: 0.38, eagle: 0.6 }, WARN = ['signal', 'low', 'rev', 'beep', 'hungry', 'skipped', 'fly', 'motor', 'screech', 'crash_light', 'bump', 'turbo'];
+  let wild = null, lifeWas = '', lifeNext = 0, warnT = -9; const lifeEnd = [0, 0];
   const CLEAR = ['horn', 'superhorn', 'oi', 'wasted', 'crash', 'crash_side', 'crash_full', 'caught'];
   // Step i of the five-note scale of the tune that is playing, counted up from lo. All coin and money sounds use it, so they never clash.
   const inKey = (i, lo = 69) => { const T = cur && cur.T, k = T ? (T.key || 0) + (T.tr || 0) : 0; for (let m = lo; ; m++) if (PENTA.includes((m - k + 120) % 12) && i-- <= 0) return m; };
@@ -433,6 +469,7 @@ export function createAudio(test = {}) {
       let t = 0.62; for (let i = 0; i < 11; i++) { beep({ w: 'triangle', f: i % 2 ? 1290 : 1130, t, d: 0.075, v: 0.13 * (1 - i / 14), a: 0.001 }); t += 0.17 * 0.82 ** i + 0.022; }
     },
     door_open() { beep({ w: 'triangle', f: 900, f2: 1350, d: 0.03, v: 0.18, a: 0.001 }); hiss({ t: 0.03, d: 0.05, v: 0.2, f: 1700, q: 1.5 }); beep({ w: 'sawtooth', f: 300, f2: 430, t: 0.09, d: 0.24, v: 0.035, a: 0.06, lp: 1500, vib: 120 }); beep({ w: 'triangle', f: 140, f2: 90, t: 0.33, d: 0.1, v: 0.25 }); },
+    seat() { beep({ w: 'triangle', f: 118, f2: 62, d: 0.13, v: 0.42, a: 0.004 }); hiss({ d: 0.16, v: 0.17, a: 0.02, f: 900, f2: 380, q: 0.8 }); beep({ w: 'sawtooth', f: 250, f2: 330, t: 0.07, d: 0.11, v: 0.02, a: 0.03, lp: 1300, vib: 90 }); }, // cushion, cloth, one small spring
     seatbelt() { hiss({ d: 0.26, v: 0.16, a: 0.12, f: 1500, f2: 3400, q: 2.5 }); beep({ w: 'triangle', f: 1900, f2: 1200, t: 0.32, d: 0.03, v: 0.24, a: 0.001 }); beep({ w: 'triangle', f: 820, t: 0.345, d: 0.05, v: 0.2, a: 0.001 }); },
     engine_start() { for (let i = 0; i < 4; i++) { beep({ w: 'sawtooth', f: 150, f2: 118, t: i * 0.13, d: 0.11, v: 0.15, a: 0.02, lp: 1300 }); hiss({ t: i * 0.13, d: 0.09, v: 0.09, a: 0.02, f: 1100, q: 1 }); } beep({ w: 'sawtooth', f: 88, f2: 225, t: 0.52, d: 0.26, hold: 0.18, v: 0.22, a: 0.02, lp: 1200 }); beep({ w: 'sawtooth', f: 215, f2: 82, t: 0.76, d: 0.6, hold: 0.15, v: 0.19, a: 0.02, lp: 900 }); },
     wok() { wok(); },
@@ -617,6 +654,17 @@ export function createAudio(test = {}) {
       road.tyre.gain.setTargetAtTime(0.16 * s, t, 0.3); road.rat.gain.setTargetAtTime(low ? 0.05 + 0.05 * s : 0, t, 0.2);
     },
     // A speech bubble opened: music and street step back for a moment.
+    // life.js calls this when something with a sound is about to be beside us: kind, side (-1 left, 1 right), T = seconds until then. Most calls are let go on purpose.
+    life(kind, side = 1, T = 0.5) {
+      if (!ready || api.muted || hidden) return false;
+      const t = now(), i = lifeEnd[0] <= t ? 0 : lifeEnd[1] <= t ? 1 : -1; if (kind === 'kopi' && (tod === 'evening' || tod === 'night') && Math.random() < 0.5) kind = 'wok';
+      if (!Object.hasOwn(LIFE, kind) || i < 0 || t < lifeNext || kind === lifeWas || t - loudT < 1 || t - warnT < 0.8 || sirenOn || liveAt(t) > 13) return false;
+      T = Math.max(0, Math.min(1.5, +T || 0)); const g = gain(0.35, null), k = (a) => 1 + 0.045 * Math.tanh((T - a) / 0.18), p = ctx.createStereoPanner ? ctx.createStereoPanner() : null; let end = 0;
+      wild ||= gain(1, street); g.left = 0; g.nodes = [g]; g.gain.setValueAtTime(0.35, t); g.gain.linearRampToValueAtTime(1, t + T + 0.05); // comes up as we near it, falls away behind
+      g.gain.setTargetAtTime(0.16, t + T + 0.1, 0.35); if (p) { p.pan.setValueAtTime(side * 0.25, t); p.pan.linearRampToValueAtTime(side * 0.8, t + T + 0.25); g.connect(p); p.connect(wild); g.nodes.push(p); } else g.connect(wild);
+      const vol = gain(LL[kind], g); g.nodes.push(vol); vol.left = 0; vol.nodes = g.nodes; dst = vol; try { end = LIFE[kind](k, T); } finally { dst = sfx; }
+      lifeEnd[i] = t + end; lifeWas = kind; lifeNext = t + 1.5 + Math.random() * 2.5; return true;
+    },
     talk() { if (ready && !api.muted) { duckTo(0.72, 0.9); duckTo(0.75, 0.9, street); } },
     siren(on) { sirenOn = !!on; siren(); }, // police arriving: fades in, music drops back; safe to call every frame
     // Every frame while driving: 0 = fine, 1 = nearly empty. Stops by itself 0.7 s after the calls stop, and on mute or a menu tune.
@@ -675,9 +723,10 @@ export function createAudio(test = {}) {
       if (liveAt(t) >= CAP && !name.startsWith('crash') && !['crash', 'caught', 'horn', 'superhorn', 'wasted', 'oi', 'fly'].includes(name)) return;
       last[name] = t;
       if (CLEAR.includes(name)) { loudT = t; duckTo(0.3, 0.55, street); } // nothing on the street may cover these
+      if (WARN.includes(name)) { warnT = t; if (wild) duckTo(0.3, 0.5, wild); } // street life steps back for these too
       const o = opts || {}; routed(name === 'move' && o.dir && o.pan === undefined ? { ...o, pan: o.dir * 0.4 } : o, FX[name], sfx, LV[name]);
     },
   };
-  if (test.ctx) api._ = { pump, voices, liveAt };
+  if (test.ctx) api._ = { pump, voices, liveAt, LIFE: Object.keys(LIFE) };
   return api;
 }

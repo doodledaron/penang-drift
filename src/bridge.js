@@ -106,7 +106,7 @@ export class Bridge {
   constructor(root, glowMat) {
     this.g = new THREE.Group(); root.add(this.g); this.at = -1; this.len = 0; this.from = null; this.glowMat = glowMat;
     const road = canvasTex(512, 1024, (g) => {
-      g.fillStyle = '#6d6873'; g.fillRect(0, 0, 512, 1024); for (let i = 0; i < 3600; i++) { g.fillStyle = hash(i) < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(20,10,30,.08)'; g.fillRect(hash(i + 9e3) * 512, hash(i + 2e4) * 1024, 3, 3); }
+      g.fillStyle = '#7c848e'; g.fillRect(0, 0, 512, 1024); for (const y of [0, 512]) { g.fillStyle = 'rgba(40,46,60,.55)'; g.fillRect(0, y, 512, 5); g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(0, y + 5, 512, 2); } for (let i = 0; i < 3600; i++) { g.fillStyle = hash(i) < 0.5 ? 'rgba(255,255,255,.05)' : 'rgba(20,10,30,.08)'; g.fillRect(hash(i + 9e3) * 512, hash(i + 2e4) * 1024, 3, 3); }
       g.fillStyle = 'rgba(30,24,40,.13)'; for (const x of [50, 118, 220, 288, 392, 460]) g.fillRect(x - 14, 0, 30, 1024);
       g.fillStyle = '#fffaf0'; for (const x of [171, 341]) for (const y of [60, 572]) g.fillRect(x - 5, y, 10, 240); for (const x of [10, 494]) g.fillRect(x, 0, 9, 1024);
       g.fillStyle = '#ffe08a'; for (const x of [171, 341]) for (const y of [430, 942]) g.fillRect(x - 5, y, 10, 14);

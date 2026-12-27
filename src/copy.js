@@ -16,13 +16,13 @@ export const HABIT = {
   wrong: {
     name: 'Signal Tipu', zh: '打左去右',
     tell: "Signal one side, go the other. Look at his nose.",
-    calls: ['Signal left, khi right. Siao ah?', 'Tengah gi! Other side la!', 'Bak ciu tak stamp ah?!', 'Left, right, same same ma', 'My left or your left?', '打左去右,天才!'],
-    dead: ["Look at the car, not the signal.", "He signal wrong side la.", "Bak ciu tak stamp ah?!"],
+    calls: ['Signal left, khi right. Siao ah?', 'Tengah gi! Other side la!', 'Eh where your eyes ah?', 'Left, right, same same ma', 'My left or your left?', '打左去右,天才!'],
+    dead: ["Look at the car, not the signal.", "He signal wrong side la.", "Eh where your eyes ah?"],
   },
   door: {
     name: 'Door Surprise', zh: '开门杀',
     tell: "Hazard on, door sure open. Go one lane away.",
-    calls: ['One minute only! Buy kopi peng!', 'Celaka! Mm thang open door!', 'Bak ciu tak stamp ah?!', 'Wait ah, my tapau!', 'Hazard on, my parking liao', '开门也不看!'],
+    calls: ['One minute only! Buy kopi peng!', 'Celaka! Mm thang open door!', 'Eh where your eyes ah?', 'Wait ah, my tapau!', 'Hazard on, my parking liao', '开门也不看!'],
     dead: ["Kena door. Aiyo.", "He never look before open.", "Dont go so near la."],
   },
   follow: {
@@ -40,7 +40,7 @@ export const HABIT = {
   nosig: {
     name: 'Surprise Masuk', zh: '突然切入',
     tell: "No signal. See his nose turn, then go behind him.",
-    calls: ["Bak ciu tak stamp ah?!", "Celaka! Boh signal one!", "Lu co hamik?!", "Awat hang bawa macam ni?!", "Signal? Kiam siap, save bulb", "Mata letak mana?!", "我要进,你自己看"],
+    calls: ["Eh where your eyes ah?", "Celaka! Boh signal one!", "Lu co hamik?!", "Awat hang bawa macam ni?!", "Signal? Kiam siap, save bulb", "Mata letak mana?!", "我要进,你自己看"],
     dead: ["He just come in like that!", "No signal also he go.", "Watch his nose la."],
   },
   gostan: {
@@ -130,8 +130,8 @@ export const POLICE = {
   officer: ["Stop there. Engine off.", "Lesen mana? IC mana?", "Never see the hand ah?", "Don't know how to use brake?", "You bought your license isit?"],
   walker: ["Hey! We are walking here!", "Oh my god, my hat!", "Where is the mural?", "Is this normal here?!", "Watch out!"],
   walkerLines: ["Tourist also you langgar, {name}?", "Never see the flag ah?", "They ok. You not ok.", "Next time change lane la."],
-  person: ["Oi! My hand up already!", "KNN where are your eyes?!", "Bak ciu tak stamp ah?!", "Lu siao ah?!"],
-  fly: ["Oi! Never see me ah?!", "My motor! Aiyo!", "Bak ciu tak stamp ah?!", "I so fast also you langgar!", "My new exhaust!"],
+  person: ["Oi! My hand up already!", "KNN where are your eyes?!", "Eh where your eyes ah?", "Lu siao ah?!"],
+  fly: ["Oi! Never see me ah?!", "My motor! Aiyo!", "Eh where your eyes ah?", "I so fast also you langgar!", "My new exhaust!"],
   flyLines: ["Moto also you langgar, {name}?", "Never hear the engine ah?", "He ok. You not ok.", "Next time let him go first la."],
 };
 

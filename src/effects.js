@@ -318,7 +318,7 @@ export function createEffects(scene, { calm = false } = {}) {
     update(dt, time, S, street, st, speed = 0, aspect = 1) {
       const n = street.night || 0, zone = st.stage.zone, siao = (st.tier || st.stage.tier) === 'siao' ? 1 : 0, k = Math.min(1, Math.max(0, speed - 0.25) / 0.6), sea = zone === 'bridge' || zone === 'weld' || zone === 'gurney' || zone === 'ferringhi';
       street.water?.update(time, S, street); street.bridge?.sea?.update(time, S, street);
-      lines.update(dt, calm ? 0 : speed > 0 ? k * 0.7 + siao * 0.3 : 0, siao, aspect); wet.update(time, S, Math.min(1, Math.max(0, (n - 0.5) / 0.4)));
+      lines.update(dt, calm ? 0 : speed > 0 ? k * 0.7 + siao * 0.3 : 0, siao, aspect); wet.update(time, S, Math.min(1, Math.max(0, (n - 0.5) / 0.4)) * (street.neon ?? 1));
       party.update(dt, S); pops.update(dt); bought.update(dt); waves.update(dt); petals.update(time, S, sea ? 0 : 0.9, n);
       steam.begin(); for (const e of street.live.values()) if (HOT.has(e.key)) steam.at(e.s * 5.98, 1.55, e.o.position.z + S + 0.3, e.k); steam.end(time);
     } };

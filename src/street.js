@@ -14,6 +14,8 @@ import { Stops } from './stops.js';
 import { Bumps } from './bumps.js';
 import { makeWater } from './effects.js';
 import { shadowMat } from './lib.js';
+import { BARE, HIGH, LAMP, NEON, REPS, WASH, forget, ground } from './areas.js';
+import { ADD, ADD_BIG, ADD_ROOF, GATE, GATE_LIGHTS, GLOW, LIGHTS, Skyline } from './scenes.js';
 import { TIMES, palettes, roofs, setRoof, U as SUN, SHADE_V, SHADE_F, castAll, aim, winMat, boxWindows } from './daylight.js';
 
 export const W = 6.4, PER = 15; // one block = 15 slots = 96 m
@@ -171,6 +173,7 @@ export const PROP = {
   // headland and jungle: a deep block of land with trees far out, where the sea stops or the hill comes down to the road
   grove(b, s) { b.box(38, 2.4, W, s * 19.8, -1.16, 0, '#7fa65a'); for (let i = 0; i < 4; i++) b.ball(0.55, s * 2.1, 0.5, (i - 1.5) * 1.6, i % 2 ? '#4f9a55' : '#3b8350', 1); for (const [x, z, r, c] of [[5, 1.2, 2.3, '#5f9d58'], [9.6, -1.6, 2.9, '#3c8052'], [15, 1.4, 3.2, '#5f9d58'], [22, -1, 3.8, '#3c8052'], [31, 1, 4.4, '#4f8f55']]) { b.cyl(0.26, 4.4, s * x, 2.2, z, '#6b4a35', 'y', 6, 0.16); b.ball(r, s * x, 4.6 + r * 0.6, z, c, 1); } },
 };
+Object.assign(PROP, ADD); // buildings and furniture of single areas: scenes.js
 function rumah(b, s, wall, line, trim, zinc) { // wooden kampung house on stilts, steps and porch towards the road
   const X = s * 6.4, y0 = 1.05, c = zinc ? '#b9c6cc' : '#a8553c'; b.box(38, 0.2, W, s * 19.8, -0.06, 0, '#93b464'); for (const x of [-2.2, 0, 2.2]) for (const z of [-1.8, 1.8]) { b.cyl(0.13, y0, X + x, y0 / 2, z, '#7a5a44', 'y', 6); b.box(0.42, 0.16, 0.42, X + x, 0.1, z, '#cfc8bb'); }
   b.box(5, 2.5, 4.2, X, y0 + 1.25, 0, wall); b.box(6.6, 0.16, 4.5, X - s * 0.8, y0, 0, '#8a5a33'); for (let i = 0; i < 4; i++) { b.box(5.04, 0.05, 4.24, X, y0 + 0.5 + i * 0.55, 0, line); }
@@ -204,10 +207,10 @@ const GANTRY = { pantai: 'gPantai', weld: 'gWeld', penang: 'gPenang', gurney: 'g
 const TOWARDS = { bayan: { chewjetty: 'gUtara', sampoh: 'gMaung', warmuseum: 'gMaung' }, weld: { chewjetty: 'gJeti' }, balik: { balikpulau: 'gBalik' }, hill: { botanic: 'gBotani', gurney: 'gTurun' }, ferringhi: { entopia: 'gBahang', natpark: 'gBahang', balikpulau: 'gBahang' } };
 // places that stand on land although their street runs along the sea, and the other way round. The change comes COVE slots before the end
 const INLAND = new Set(['watchaya', 'burmese', 'tikus', 'spicegarden', 'entopia']), SEASIDE = { queensbay: 'sea', sampoh: 'sea', pasirpanjang: 'beach' }, COVE = 24;
-const BIG = new Set(['wires', 'durian', 'getai', 'chingay', 'tree', 'lamp', 'casu', 'palm', 'green', 'lawn', 'rain', 'kilang', 'verge', 'kampung', 'kampung2', 'padi', 'kebun', 'grove', 'gerai']), MX = new THREE.Matrix4(), SMALL = (k) => k === 'moto' || k === 'trishaw' || (PROP[k] && !BIG.has(k)) || (k[0] === '#' && k !== '#lights' && k[1] !== 'g');
-const ROOF = { green: 6, grove: 6, rain: 5, kebun: 5, kampung: 3, kampung2: 3 }, NEW = new Set(['bayan', 'balik', 'ferringhi', 'hill']);
-const LONG = { junction: 2, jetty: 2, clock: 2, getai: 2, durian: 2, chingay: 2, wires: 5, _box: 1, '#lights': 2, ferry: 3, kilang: 5, rain: 1 }; // slots an object reaches past its own
-const ONE = { sea: -1, water: -1, jetty: -1, boat: -1, ferry: -1, fisher: -1, clock: 1, lanterns: 1, '#lights': -1, '#gPantai': 1, '#gWeld': 1, '#gPenang': 1, '#gGurney': 1, '#gFerringhi': 1, '#gAiritam': 1, '#gHill': 1, beach: -1, casu: -1, brolly: -1, tent: 1, _box: 1, _zebra: 1, _slow: 1, _bas: 1, _arrows: 1, _ups: 1 };
+const BIG = new Set(['wires', 'durian', 'getai', 'chingay', 'tree', 'lamp', 'casu', 'palm', 'green', 'lawn', 'rain', 'kilang', 'verge', 'kampung', 'kampung2', 'padi', 'kebun', 'grove', 'gerai', ...ADD_BIG]), MX = new THREE.Matrix4(), SMALL = (k) => k === 'moto' || k === 'trishaw' || (PROP[k] && !BIG.has(k)) || (k[0] === '#' && k !== '#lights' && k[1] !== 'g');
+const ROOF = { ...ADD_ROOF, green: 6, grove: 6, rain: 5, kebun: 5, kampung: 3, kampung2: 3 }, NEW = new Set(['bayan', 'balik', 'ferringhi', 'hill']);
+const LONG = { junction: 2, gate: 3, jetty: 2, clock: 2, getai: 2, durian: 2, chingay: 2, wires: 5, _box: 1, '#lights': 2, ferry: 3, kilang: 5, rain: 1 }; // slots an object reaches past its own
+const ONE = { sea: -1, water: -1, jetty: -1, boat: -1, ferry: -1, fisher: -1, clock: 1, lanterns: 1, '#lights': -1, '#gPantai': 1, '#gWeld': 1, '#gPenang': 1, '#gGurney': 1, '#gFerringhi': 1, '#gAiritam': 1, '#gHill': 1, beach: -1, casu: -1, brolly: -1, tent: 1, bulbs: 1, flags: 1, boulder: -1, godown: 1, godown2: 1, _box: 1, _zebra: 1, _slow: 1, _bas: 1, _arrows: 1, _ups: 1 };
 const TINT = [[1, 1, 1], [1, 0.93, 0.84], [0.86, 0.95, 1], [1, 0.88, 0.9], [0.9, 1, 0.88]], TALL = [0, 0.7, -0.6, 0.3, -0.3];
 export function clockTower(b) { // four-storey Moorish tower: square base, octagonal upper stage, golden cupola
   const c = '#fffaf0', d = '#e3d3b4', g = '#3c4f66';
@@ -231,7 +234,7 @@ export function jetty(b) { // timber walkway straight out to sea, stilt houses b
 }
 function boat(b) { b.prof([[-1.9, 0.2], [-2.2, 0.75], [2.4, 0.95], [1.7, 0.2]], 1.3, '#2c6bb0'); b.box(1.36, 0.12, 4.2, 0, 0.8, 0, '#e0533d'); b.box(0.9, 0.7, 1.2, 0, 1.2, 0.6, '#fff3dc'); b.box(1.1, 0.1, 1.5, 0, 1.6, 0.6, '#1fa187'); }
 
-const FLOAT = new Set(['wires', 'chingay', 'getai', 'durian', 'green', 'halt', 'brolly', 'lawn', 'kilang', 'verge', 'kampung', 'kampung2', 'padi', 'kebun', 'grove', 'rain', 'bangau']), TREE = new Set(['tree', 'lamp', 'casu', 'palm']);
+const FLOAT = new Set(['wires', 'chingay', 'getai', 'durian', 'green', 'halt', 'brolly', 'lawn', 'kilang', 'verge', 'kampung', 'kampung2', 'padi', 'kebun', 'grove', 'rain', 'bangau', ...ADD_BIG.filter((k) => !k.startsWith('lamp'))]), TREE = new Set(['tree', 'lamp', 'lampM', 'lampG', 'lampK', 'casu', 'palm']);
 const FAC = { position: 3, normal: 3, color: 3, uv: 2 };
 export class Street {
   constructor(scene) {
@@ -249,26 +252,16 @@ export class Street {
     this.bridge = new Bridge(this.root, this.halo); this.goal = new Goal(this.root, this.murals, this.halo); this.stops = new Stops(this.root, this.halo); this.bumps = new Bumps(this.root); this.#warm(); this.reset(); this.#light();
   }
   #road() {
-    const strip = (x0, x1, y, mat, rep, seg = 70) => { const len = 170, g = new THREE.PlaneGeometry(x1 - x0, len, 1, seg); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, mat); m.position.set((x0 + x1) / 2, y, -len / 2 + 18); m.frustumCulled = false; mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping; mat.map.repeat.set(1, len / rep); this.scene.add(m); return { mat, rep }; };
-    const crack = (g, x, y, n, len, seed) => { g.strokeStyle = 'rgba(26,18,32,.42)'; let r = seed * 131; g.lineWidth = 1.6; g.beginPath(); g.moveTo(x, y); for (let i = 0; i < n; i++) { x += (hash(r++) - 0.5) * len * 1.1; y += len * (0.35 + hash(r++) * 0.6); g.lineTo(x, y); if (hash(r++) < 0.3) { g.lineTo(x + (hash(r++) - 0.5) * len * 1.8, y + hash(r++) * len * 0.5); g.moveTo(x, y); } } g.stroke(); };
-    const road = canvasTex(1024, 1024, (g) => { // tar with small stones, tyre-polished tracks, a patched hole, hairline cracks and chipped paint
-      g.fillStyle = '#6a6671'; g.fillRect(0, 0, 1024, 1024); g.save(); g.scale(2, 2);
-      for (const x of [58, 122, 224, 288, 390, 454]) { const t = g.createLinearGradient(x - 24, 0, x + 24, 0); t.addColorStop(0, 'rgba(26,18,32,0)'); t.addColorStop(0.5, 'rgba(26,18,32,.2)'); t.addColorStop(1, 'rgba(26,18,32,0)'); g.fillStyle = t; g.fillRect(x - 24, 0, 48, 512); }
-      g.fillStyle = 'rgba(30,24,40,.2)'; g.fillRect(352, 90, 92, 150); g.strokeStyle = 'rgba(20,14,28,.4)'; g.lineWidth = 2; g.strokeRect(352, 90, 92, 150); crack(g, 72, 20, 9, 26, 3); crack(g, 246, 300, 6, 24, 8); crack(g, 408, 330, 7, 20, 5);
-      g.fillStyle = '#fbf3df'; for (const x of [171, 341]) { g.fillRect(x - 5, 40, 10, 190); g.fillRect(x - 5, 296, 10, 190); }
-      g.fillStyle = '#ffc23d'; for (const x of [8, 22, 484, 498]) g.fillRect(x, 0, 6, 512); g.restore();
-      for (let i = 0; i < 520; i++) { const x = [342, 682, 22, 50, 974, 1002][i % 6] + (hash(i + 31) - 0.5) * 24; g.fillStyle = 'rgba(96,90,100,.5)'; g.fillRect(x, hash(i + 77) * 1024, 1 + hash(i + 5) * 4, 1 + hash(i + 6) * 5); } // paint worn by tyres
-      wear(g, 1024, 1024, { stones: 15000, stains: 16, seed: 4, wrap: true }); });
-    const pave = canvasTex(256, 256, (g) => { g.fillStyle = '#c9a994'; g.fillRect(0, 0, 256, 256); // each tile fired a little differently, with a lit edge and dark joints
-      for (let i = 0; i < 9; i++) for (const y of [0, 128]) { const x = i * 64 - (y ? 32 : 0), t = hash((i % (y ? 4 : 4)) + y * 3 + 11); g.fillStyle = t < 0.5 ? `rgba(110,60,50,${(0.5 - t) * 0.42})` : `rgba(255,236,210,${(t - 0.5) * 0.4})`; g.fillRect(x, y, 64, 128); g.fillStyle = 'rgba(255,244,225,.3)'; g.fillRect(x + 3, y + 3, 58, 3); g.fillRect(x + 3, y + 3, 3, 122); }
-      wear(g, 256, 256, { stones: 2600, stains: 7, k: 0.8, seed: 9, wrap: true }); g.strokeStyle = 'rgba(60,30,40,.5)'; g.lineWidth = 5; for (let i = 0; i < 5; i++) { g.strokeRect(i * 64, 0, 64, 128); g.strokeRect(i * 64 - 32, 128, 64, 128); } });
-    const kerb = canvasTex(32, 256, (g) => { g.fillStyle = '#fff3dc'; g.fillRect(0, 0, 32, 128); g.fillStyle = '#2b2533'; g.fillRect(0, 128, 32, 128); wear(g, 32, 256, { stones: 420, stains: 6, k: 1.2, seed: 6 }); for (let i = 0; i < 46; i++) { g.fillStyle = 'rgba(140,128,130,.55)'; g.fillRect(hash(i + 400) * 32, hash(i + 500) * 256, 1 + hash(i) * 4, 1 + hash(i + 3) * 3); } });
+    const strip = (x0, x1, y, mat, rep, face = 0) => { const len = 170, g = new THREE.PlaneGeometry(x1 - x0, len, face ? 2 : 1, 70); g.rotateX(-Math.PI / 2); if (face) { const p = g.attributes.position, n = g.attributes.normal, e = (x1 - x0) / 2; for (let i = 0; i < p.count; i++) { const q = p.getX(i) * face; if (q < -0.01) { p.setY(i, -y); n.setXYZ(i, -face * 0.8, 0.6, 0); } else if (q < 0.01) p.setX(i, -face * e); } } // face: the kerb has a front, down to the road
+      const m = new THREE.Mesh(g, mat); m.position.set((x0 + x1) / 2, y, -len / 2 + 18); m.frustumCulled = false; mat.map.wrapS = mat.map.wrapT = THREE.RepeatWrapping; mat.map.repeat.set(1, len / rep); this.scene.add(m); return { mat, rep }; };
+    const [road, pave, kerb] = ground('armenian'); // one set per area: areas.js. Two are on the strip at once while a border is in sight
+    this.edge = { value: 1e6 }; this.next = [road, pave, kerb].map((value) => ({ value }));
     this.bay = { value: new THREE.Vector2(1e6, 1e6) }; this.cut = { value: new THREE.Vector2(1e6, 1e6) }; // stretch of road (metres ahead) that Penang Bridge draws itself
-    const L = (map) => { const m = bendy(new THREE.MeshLambertMaterial({ map })), base = m.onBeforeCompile; m.customProgramCacheKey = () => 'strip'; m.onBeforeCompile = (q, r) => { base(q, r); q.uniforms.uCut = this.cut; q.uniforms.uBay = this.bay; Object.assign(q.uniforms, SUN);
+    const L = (map, i) => { const m = bendy(new THREE.MeshLambertMaterial({ map })), base = m.onBeforeCompile; m.customProgramCacheKey = () => 'strip'; m.onBeforeCompile = (q, r) => { base(q, r); q.uniforms.uCut = this.cut; q.uniforms.uBay = this.bay; q.uniforms.uEdge = this.edge; q.uniforms.uNext = this.next[i]; Object.assign(q.uniforms, SUN);
       q.vertexShader = SHADE_V + 'varying float vAhead, vSide;\n' + q.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvGp = (modelMatrix * vec4(position, 1.0)).xyz; vAhead = -(modelMatrix * vec4(position, 1.0)).z; vSide = (modelMatrix * vec4(position, 1.0)).x;');
-      q.fragmentShader = SHADE_F + 'uniform vec2 uCut, uBay; varying float vAhead, vSide;\n' + q.fragmentShader.replace('#include <map_fragment>', 'if (vAhead > uCut.x && vAhead < uCut.y || vSide < -4.86 && vAhead > uBay.x && vAhead < uBay.y) discard;\n#include <map_fragment>\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.46, 0.66), vAhead > uCut.x && vAhead < uCut.y ? 0.0 : roofShade());'); }; return m; };
-    this.scroll = [strip(-4.85, 4.85, 0, L(road), 9.7)]; const pm = L(pave), km = L(kerb);
-    for (const s of [-1, 1]) { const a = strip(s > 0 ? 5.1 : -6.7, s > 0 ? 6.7 : -5.1, 0.17, pm, 2.4), k = strip(s > 0 ? 4.8 : -5.15, s > 0 ? 5.15 : -4.8, 0.18, km, 2.4); if (s > 0) this.scroll.push(a, k); }
+      q.fragmentShader = SHADE_F + 'uniform sampler2D uNext; uniform float uEdge; uniform vec2 uCut, uBay; varying float vAhead, vSide;\n' + q.fragmentShader.replace('#include <map_fragment>', 'if (vAhead > uCut.x && vAhead < uCut.y || vSide < -4.86 && vAhead > uBay.x && vAhead < uBay.y) discard;\n#include <map_fragment>\nif (uEdge < 170.0) diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uNext, vMapUv).rgb, smoothstep(-2.5, 2.5, vAhead - uEdge + sin(vSide * 2.3) * 0.7 + sin(vSide * 7.1) * 0.35));\ndiffuseColor.rgb *= mix(vec3(1.0), vec3(0.42, 0.46, 0.66), vAhead > uCut.x && vAhead < uCut.y ? 0.0 : roofShade());'); }; return m; };
+    this.scroll = [strip(-4.85, 4.85, 0, L(road, 0), 9.7)]; const pm = L(pave, 1), km = L(kerb, 2);
+    for (const s of [-1, 1]) { const a = strip(s > 0 ? 5.1 : -6.7, s > 0 ? 6.7 : -5.1, 0.17, pm, 2.4), k = strip(s > 0 ? 4.8 : -5.15, s > 0 ? 5.15 : -4.8, 0.18, km, 2.4, s); if (s > 0) this.scroll.push(a, k); }
   }
   #backdrop() {
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(380, 24, 16), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, n: { value: 0 } }, vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }',
@@ -291,7 +284,7 @@ export class Street {
     const sd = canvasTex(256, 256, (g) => { const r = g.createRadialGradient(128, 128, 0, 128, 128, 128); r.addColorStop(0, 'rgba(255,236,190,1)'); r.addColorStop(0.3, 'rgba(255,214,150,.75)'); r.addColorStop(0.6, 'rgba(255,150,110,.25)'); r.addColorStop(1, 'rgba(255,120,110,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
     this.glow = new THREE.Mesh(new THREE.PlaneGeometry(210, 150), new THREE.MeshBasicMaterial({ map: sd, transparent: true, fog: false, depthWrite: false, blending: THREE.AdditiveBlending })); this.glow.position.set(-16, 26, -312);
     this.sunset = new THREE.Mesh(new THREE.CircleGeometry(13, 40), new THREE.MeshBasicMaterial({ color: '#fff0c0', transparent: true, fog: false, depthWrite: false })); this.sunset.position.set(-16, 30, -311); this.glow.renderOrder = this.sunset.renderOrder = -9; this.scene.add(this.glow, this.sunset);
-    this.blocks = sil((x) => 1 + Math.floor(hash(Math.floor(x / 13) + 40) * 17), -250, 160);
+    this.blocks = sil((x) => 1 + Math.floor(hash(Math.floor(x / 13) + 40) * 17), -250, 160); this.skyline = new Skyline(this.scene);
   }
   #lights() { this.hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 2); this.sun = new THREE.DirectionalLight(0xffffff, 2); this.sun.position.set(-6, 12, 9); this.scene.add(this.hemi, this.sun); this.scene.fog = new THREE.Fog(0xffffff, 45, 135); }
 
@@ -304,8 +297,9 @@ export class Street {
     if (day && ((z === 'chulia' && (LIT[key] || key === 'meja2')) || key === 'lok' || key === 'tent')) return swap(z === 'ferringhi' ? ['plants', 'tourists', 'moto'] : ['meja1', 'aunties', 'uncle', 'moto', 'plants', 'roti']);
     if (t === 'morning' && (key === 'tourists' || key === 'chope' || key === 'rojak') && r < 0.75) return 'meja1'; return t === 'night' && key === 'pasar' ? swap(['meja1', 'moto', 'meja2']) : key;
   }
-  #content(k, s) {
-    const out = [], st = stageAt(Math.max(0, k * W + 0.1)), z = st.stage.zone, j = mod(k, PER), q = hash(k * 2 + (s > 0 ? 1 : 0)), block = Math.floor(st.into / W / PER), last = st.left < PER * W;
+  #content(k, s) { const z = LAMP[stageAt(Math.max(0, k * W + 0.1)).stage.zone], l = this.#slot(k, s); return z ? l.map((q) => (q === 'lamp' ? z : q)) : l; }
+  #slot(k, s) {
+    const out = [], st = stageAt(Math.max(0, k * W + 0.1)), z = st.stage.zone, j = mod(k, PER), q = hash(k * 2 + (s > 0 ? 1 : 0)), block = Math.floor(st.into / W / PER), last = st.left < PER * W, gate = !j && st.into < W && this.gates.has(k);
     if (z === 'bridge') return out; // the bridge draws itself. A trip that starts in a street has houses behind the start too
     const goal = s < 0 && k >= this.gk - 2 && k <= this.gk + 5, near = this.gk < 1e8 && AWAY.some((m) => Math.abs(this.total - m - (k + 0.5) * W) < 16) || (k > this.gk - 16 && k < this.gk + 5);
     const old = z === 'armenian' || z === 'chulia', end = k >= this.gk - COVE, id = this.goal.id, coast = end && SEASIDE[id] ? true : (z === 'weld' || z === 'gurney' || z === 'ferringhi') && !(end && INLAND.has(id)), sea = s < 0 && coast, edge = (end && SEASIDE[id]) || (z === 'ferringhi' ? 'beach' : 'sea'), wild = z === 'bayan' || z === 'balik';
@@ -315,14 +309,15 @@ export class Street {
     
     if (s < 0 && this.stops.taken(k)) return sea ? ['water'] : out; // a food stop stands here
     if (s > 0) { // one-per-road things
+      if (gate) out.push('gate:' + z);
       if (j === 0) { if (old) out.push('_zebra'); else if (![-1, 0, 1, 2].some((e) => this.stops.taken(k + e))) out.push('_box'); }; if (j === 13 && !old) out.push('_arrows'); if (j === 10 && (old || coast || z === 'hill' || z === 'balik')) out.push('_slow'); if (j === 5) out.push(z === 'penang' ? '_bas' : '_ups');
       if ((GANTRY[z] && j === 8 && !near && (block % 2 || last)) && !AWAY.some((q) => Math.abs(this.total - k * W - q) < 60)) out.push('#' + (TOWARDS[z]?.[id] || GANTRY[z]));
-      if ((z === 'armenian' && j % 3 === 2) || (z === 'chulia' && j % 5 === 3)) out.push('lanterns');
-    } else if (j === 0 && !old) out.push('#lights');
-    if (j % 5 === 0 && z !== 'pantai' && z !== 'bayan' && !(z === 'ferringhi' && s < 0) && !(coast && z !== 'weld') && !sea && !(s < 0 && k > this.gk - 13 && k < this.gk + 6)) out.push('wires');
+      const clear = st.next.zone === z || st.left > 5 * W; if (z === 'armenian' && j % 3 === 2 && clear) out.push('lanterns'); if (z === 'chulia' && j % 3 === 1 && clear) out.push('bulbs'); if (z === 'penang' && j % 4 === 2 && clear) out.push('flags'); // nothing hangs in front of the next gate
+    } else if (j === 0 && !old && !gate) out.push('#lights');
+    if (j % 5 === 0 && !gate && z !== 'pantai' && z !== 'bayan' && z !== 'hill' && !(z === 'ferringhi' && s < 0) && !(coast && z !== 'weld') && !sea && !(s < 0 && k > this.gk - 13 && k < this.gk + 6)) out.push('wires');
     const slot = s > 0 ? [2, 9, 13].indexOf(j) : [3, 7, 11].indexOf(j), sign = slot < 0 ? null : z === 'pantai' && last && s > 0 && slot === 1 ? 'jam' : z === 'armenian' && !block && s < 0 && !slot ? 'seni' : id && s > 0 && slot === 1 && NEW.has(z) && block % 2 && k < this.gk - 20 ? 'd_' + id : SIGNS[z][mod(block * 3 + slot * 2 + (s > 0 ? 1 : 0), SIGNS[z].length)];
     if (sea && z !== 'weld') { // seafront: casuarinas and a rail at Gurney, palms and sand at Batu Ferringhi
-      out.push(edge); if (j % 5 === 0) out.push('lamp'); else if (j % 3 === 1) out.push(z === 'gurney' ? 'casu' : edge === 'beach' ? 'palm' : 'casu'); if (sign) out.push('#' + sign); else if (edge === 'beach') { if (j % 3 === 2 && q < 0.8 && this.time !== 'night') out.push('brolly'); } else if (j % 3 === 2) out.push(q < 0.4 ? 'fisher' : q < 0.75 ? 'bench' : 'tourists');
+      out.push(edge); if (j % 5 === 0) out.push('lamp'); else if (j % 3 === 1) out.push(z === 'gurney' ? 'casu' : edge === 'beach' ? 'palm' : 'casu'); if (sign) out.push('#' + sign); else if (edge === 'beach') { if (j % 5 === 3) out.push('boulder'); else if (j % 3 === 2 && q < 0.8 && this.time !== 'night') out.push('brolly'); } else if (j % 3 === 2) out.push(q < 0.4 ? 'fisher' : q < 0.75 ? 'bench' : 'tourists');
       if (z === 'gurney' && j === 6 && block % 2 === 0) out.push('boat'); return out;
     }
     if (sea) {
@@ -330,17 +325,19 @@ export class Street {
       if (j % 5 === 0) out.push('lamp'); else if (sign) out.push('#' + sign); else if (c !== 2 && q < 0.45) out.push('fisher'); return out;
     }
     if (j === 0 && !(s < 0 && [1, 2].some((q) => this.stops.taken(k + q)))) {
-      out.push('junction'); { const side = SIDE[z]; out.push('n:' + (s < 0 && st.into >= W && side ? side[mod(block, side.length)] : z)); } // left: the side road's own plate. Right: the road you are on
+      out.push('junction'); if (!gate) { const side = SIDE[z]; out.push('n:' + (s < 0 && st.into >= W && side ? side[mod(block, side.length)] : z)); } // left: the side road's own plate. Right: the road you are on
       if (z === 'pantai' && s > 0 && last && this.goal.id !== 'clocktower') out.push('clock'); else if (z === 'chulia' && s > 0 && block % 3 === 1) { if (this.time === 'evening' || this.time === 'night') out.push('getai'); } else if ((z === 'weld' || z === 'penang' || z === 'chulia') && q > 0.5) out.push('durian'); else if (z === 'penang' && q < 0.4) out.push('chingay');
       return out;
     }
     if (j === 1 && !(s < 0 && this.stops.taken(k + 1))) return out;
     if (wild) return this.#wild(out, k, s, j, q, z, sign);
     // each real name is used at most three times on a street; the houses between are plain ones, or gardens and towers out of town
-    const A = this.atlas[z], L = A.names.length, share = Math.min(1, (3 * L * W) / (2 * st.stage.len)), n = 2 * Math.floor(st.into / W) + (s > 0 ? 1 : 0), at = Math.floor((n + 1) * share), v = Math.floor(hash(k * 7 + s) * 5), open = z === 'gurney' || z === 'ferringhi' || z === 'hill';
-    if (at <= 3 * L && at > Math.floor(n * share)) { const id = (at - 1) % L, f = this.#front(A.names[id].kind, hash(k * 11 + s)), c = A.byKind[f]; out.push(`h:${c[Math.floor(hash(k * 3 + s) * c.length)]}:${v + this.#rolled(f)}:${id}`); }
-    else if (open) { out.push('green'); if (HOTEL[z] && s > 0 && mod(k, 4) === 1) out.push(`condo:${HOTEL[z][mod(Math.floor(k / 4), HOTEL[z].length)]}`); }
-    else { const f = this.#front(q < 0.6 ? 'r' : 'd', hash(k * 11 + s)), c = A.byKind[f]; out.push(`h:${c[Math.floor(hash(k * 3 + s) * c.length)]}:${v + this.#rolled(f)}:-1`); }
+    const A = this.atlas[z], L = A.names.length, reps = REPS[z] || 3, share = Math.min(1, (reps * L * W) / (2 * st.stage.len)), n = 2 * Math.floor(st.into / W) + (s > 0 ? 1 : 0), at = Math.floor((n + 1) * share), v = this.#high(z, Math.floor(hash(k * 7 + s) * 5)), open = z === 'gurney' || z === 'ferringhi' || z === 'hill';
+    if (at <= reps * L && at > Math.floor(n * share)) { const id = (at - 1) % L, f = this.#front(A.names[id].kind, hash(k * 11 + s)), c = A.byKind[f]; out.push(`h:${c[Math.floor(hash(k * 3 + s) * c.length)]}:${v + this.#rolled(f, z)}:${id}`); }
+    else if (open) { out.push({ gurney: 'taman', ferringhi: 'bukit' }[z] || 'tebing'); if (z === 'hill' && mod(k + (s > 0 ? 2 : 0), 4) === 1) out.push('dahan'); if (HOTEL[z] && s > 0 && mod(k, 4) === 1) out.push(`condo:${HOTEL[z][mod(Math.floor(k / 4), HOTEL[z].length)]}`); }
+    else if (z === 'pantai') out.push(mod(Math.floor(k / 2) + (s > 0 ? 1 : 0), 3) ? 'bank2' : 'bank'); else if (z === 'weld' && s > 0) out.push(mod(Math.floor(k / 2), 2) ? 'godown' : 'godown2'); else if (z === 'armenian' && q < 0.3) out.push('kongsi');
+    else { const f = this.#front(q < 0.6 ? 'r' : 'd', hash(k * 11 + s)), c = A.byKind[f]; out.push(`h:${c[Math.floor(hash(k * 3 + s) * c.length)]}:${v + this.#rolled(f, z)}:-1`); }
+    if (z === 'airitam' && hash(k * 5 + s) < 0.62) out.push(['tarp', 'tarp2', 'tarp3'][mod(k + (s > 0 ? 1 : 0), 3)]);
     if (j % 4 === (s > 0 ? 3 : 1)) out.push('lamp'); else if (sign) out.push('#' + sign);
     else if (q < (z === 'chulia' ? 0.95 : 0.72)) out.push(this.#stall(PAVE[z][mod(Math.floor(k * 0.5) * 2 + k + (s > 0 ? 4 : 0) + block, PAVE[z].length)], z, hash(k * 13 + s)));
     return out;
@@ -349,7 +346,7 @@ export class Street {
   #wild(out, k, s, j, q, z, sign) {
     const B = Math.floor(k / PER), id = this.goal.id, m = mod(B * 2 + (s > 0 ? 1 : 0) + Math.floor(B / 3), z === 'bayan' ? 3 : 4), n = z === 'balik' && k > this.gk - 34 ? (id === 'paddy' ? 1 + (m % 2) : id === 'balikpulau' ? m : 3) : m, A = this.atlas[z], L = A.names.length, free = (a) => { for (let i = 0; i <= a; i++) if (s < 0 && (this.stops.taken(k + i) || k + i >= this.gk - COVE)) return false; return true; };
     const town = z === 'balik' && id === 'balikpulau' && k > this.gk - 40, shop = z === 'bayan' ? (n === 0 ? j >= 2 && j <= 6 : n === 2 ? j >= 10 && j <= 13 : false) : town || (n === 0 && j >= 2 && j <= 6);
-    if (shop) { const w = mod(B * 9 + j * 2 + (s > 0 ? 1 : 0), L), f = this.#front(A.names[w].kind, hash(k * 11 + s)), c = A.byKind[f]; out.push(`h:${c[Math.floor(hash(k * 3 + s) * c.length)]}:${Math.floor(hash(k * 7 + s) * 5) + this.#rolled(f)}:${w}`); }
+    if (shop) { const w = mod(B * 9 + j * 2 + (s > 0 ? 1 : 0), L), f = this.#front(A.names[w].kind, hash(k * 11 + s)), c = A.byKind[f]; out.push(`h:${c[Math.floor(hash(k * 3 + s) * c.length)]}:${this.#high(z, Math.floor(hash(k * 7 + s) * 5)) + this.#rolled(f, z)}:${w}`); }
     else if (z === 'bayan') {
       const from = n === 1 ? j - 2 : -1, H = HOTEL.bayan, at = mod(k - from, 1e6); // a factory covers five slots
       if (from >= 0 && from < 5 && (s > 0 || [0, 1, 2, 3, 4].every((i) => !this.stops.taken(at + i) && at + i < this.gk - COVE))) { if (!from) out.push('kilang:' + KILANG[mod(B, KILANG.length)]); }
@@ -361,13 +358,15 @@ export class Street {
     if (j % 4 === (s > 0 ? 3 : 1)) out.push('lamp'); else if (sign) out.push('#' + sign); else if (z === 'bayan' && !shop && j === 7) out.push('halt'); else if (q < (shop ? 0.8 : 0.3)) out.push(this.#stall(PAVE[z][mod(k * 3 + (s > 0 ? 4 : 0) + B, shop ? 7 : 4)], z, hash(k * 13 + s)));
     return out;
   }
-  #rolled(f) { return (this.time === 'morning' || this.time === 'night') && (f === 'r' || f === 'h') ? 5 : 0; } // awnings: all down at noon and in the evening
+  #high(z, v) { const l = HIGH[z]; return l ? l[v % l.length] : v; }
+  #rolled(f, z) { return BARE.has(z) || ((this.time === 'morning' || this.time === 'night') && (f === 'r' || f === 'h')) ? 5 : 0; } // awnings: all down at noon and in the evening
   #g(key, make) { return (this.geo[key] ||= make()); }
   #make(key, s) {
     const M = (g, m) => { const x = new THREE.Mesh(g, m); x.frustumCulled = false; return x; };
     const P = (fn, ry = 0) => M(this.#g(fn + s, () => { const b = new Builder(); PROP[fn](b, s); return b.build(); }), paintMat);
     const g = new THREE.Group(); const at = (o, x, z = 0, y = 0.17) => { o.position.set(x, y, z); g.add(o); return o; };
     if (key.startsWith('n:')) at(M(new SignGeo().street(key.slice(2)).build(), signMat), s * 6.1, -W * 1.4, 0);
+    else if (key.startsWith('gate:')) { const z = key.slice(5), y = -W * 1.52, n = { hill: 7.9, gurney: 8.4, ferringhi: 8.6, penang: 8.12, bayan: 8.25, balik: 8.15, chulia: 7.45, weld: 9.05 }[z] || 8.1; at(M(this.#g(key, () => { const b = new Builder(); GATE[z](b); return b.build(); }), paintMat), 0, y, 0); at(M(new SignGeo().panel('n_' + z, 0, n, y + 1.0, z === 'chulia' ? 3.4 : 4.2).build(), signMat), 0, 0, 0); if (GATE_LIGHTS[z]) at(M(GATE_LIGHTS[z](), winMat), 0, y, 0); } // the border: scenes.js
     else if (key.startsWith('kilang:')) { at(P('kilang'), s * 5.95); at(M(new SignGeo().panel('h_' + key.slice(7), s * (5.95 + 15), 6.9, W / 2 - 1.05, 9).build(), litMat), 0, 0, 0); }
     else if (key.startsWith('condo:')) { const n = key.slice(6), low = HOTEL.ferringhi.includes(n), flats = n.startsWith('PANGSA'), H = low ? 15 : flats ? 21 : 30 + (n.length % 4) * 4, x = s * (low ? 21 : 24), w = low ? 11 : 9, l = flats ? 17 : 11, zc = flats ? -5 : -2; // hotel, tower or flats set back from the road
       at(M(this.#g(key + s, () => { const b = new Builder(), c = ['#f3e6d4', '#e8d3c4', '#dfe5e6', '#f0dcc0'][n.length % 4]; b.box(w, H, l, 0, H / 2, 0, c); for (let y = 2.4; y < H - 1; y += 2.6) { b.box(w + 0.5, 0.35, l + 0.6, 0, y, 0, '#fffaf0'); b.box(w - 0.8, 1.2, 0.12, 0, y + 1.3, l / 2, '#6b8ba3'); b.box(0.12, 1.2, l - 1, -s * (w / 2 + 0.02), y + 1.3, 0, '#6b8ba3'); if (flats) for (let i = 0; i < 6; i++) if (hash(y * 10 + i) < 0.5) b.box(0.05, 0.75, 0.55, -s * (w / 2 + 0.55), y + 0.75, -6.4 + i * 2.5, ['#5fb0d0', '#fff3dc', '#e8a0b8', '#8fc3b4', '#e0a23a'][(i + Math.round(y)) % 5]); } b.box(w * 0.6, 1.8, 6, 0, H + 0.9, 0, '#d9d3ca'); return b.build(); }), paintMat), x, zc, 0); const g2 = boxWindows(w, l, H, n.length); if (s < 0) g2.scale(-1, 1, 1); at(M(g2, winMat), x, zc, 0); at(M(new SignGeo().panel('h_' + n, x, H - 1.3, l / 2 + 0.25 + zc, w + 1.4).build(), litMat), 0, 0, 0); }
@@ -378,7 +377,7 @@ export class Street {
       g.userData.glow = [s * lx, 1.9, lz - 0.9, 4.2];
     }
     else if (key === 'wires') at(P(key), 0, 0, 0); else if (key === 'chingay') at(P(key), s * 9.5, -W * 0.7, 0.1);
-    else if (PROP[key]) { at(P(key), s * (key === 'lamp' ? 5.35 : 5.95)); if (key === 'lamp') g.userData.glow = [s * 4.35, 5.6, 0.3, 3.4]; }
+    else if (PROP[key]) { const q = GLOW[key]; at(P(key), ONE[key] === 1 && LIGHTS[key] || key === 'flags' ? 0 : s * (q ? 5.35 : 5.95), 0, key === 'flags' || LIGHTS[key] ? 0 : 0.17); if (q) g.userData.glow = [s * q[0], q[1], 0.3, q[2]]; if (LIGHTS[key]) at(M(LIGHTS[key](), winMat), 0, 0, 0); }
     else if (key === 'moto' || key === 'trishaw') { const o = at(M(vehicleGeo(key, 3)[0], paintMat), s * 5.95); o.rotation.y = s * 0.35; }
     else if (key === 'lanterns') { at(M(this.#g('lan', () => { const b = new Builder(), Y = (i) => 7.9 + i * i * 0.09; for (let i = -4; i < 4; i++) b.cap(0.025, [i * 1.6, Y(i), 0], [i * 1.6 + 1.6, Y(i + 1), 0], '#3a2430', 5); for (let i = -4; i <= 4; i++) { const y = Y(i); b.orb(0.36, 0.31, 0.36, i * 1.6, y - 0.4, 0, '#e8372c', 10); b.cyl(0.15, 0.08, i * 1.6, y - 0.08, 0, '#ffc23d', 'y', 8); b.cyl(0.05, 0.3, i * 1.6, y - 0.86, 0, '#ffc23d', 'y', 5); } return b.build(); }), paintMat), 0, 0, 0); }
     else if (key === 'clock') at(M(this.#g('clock', () => { const b = new Builder(); clockTower(b); return b.build(); }), paintMat), s * 11.6, -W * 0.5, 0.1).scale.setScalar(1.35);
@@ -393,14 +392,14 @@ export class Street {
   }
   #warm() { // flatten every piece once at load; boats move, so they stay real objects and are drawn behind the camera first
     const keys = ['clock', 'sea', 'water', 'beach', 'jetty', 'moto', 'trishaw', 'lanterns', '#lights', '_box', '_zebra', '_slow', '_bas', '_arrows', '_ups', ...Object.keys(PROP)];
-    for (const z in PLATE) keys.push('n:' + z); for (const [z, l] of Object.entries(SIGNS)) keys.push(...l.map((k) => '#' + k), ...(GANTRY[z] ? ['#' + GANTRY[z]] : [])); for (const o of Object.values(TOWARDS)) for (const g of Object.values(o)) keys.push('#' + g); for (const n of Object.values(HOTEL).flat()) keys.push('condo:' + n); for (const n of KILANG) keys.push('kilang:' + n);
-    for (const k of new Set(keys)) for (const s of k[1] === 'g' && k[0] === '#' ? [1] : k.startsWith('condo') && !HOTEL.bayan.includes(k.slice(6)) ? [1] : ONE[k] ? [ONE[k]] : [-1, 1]) this.#tpl(k, s); this.geo = {};
+    for (const z in PLATE) keys.push('n:' + z); for (const [z, l] of Object.entries(SIGNS)) keys.push(...l.map((k) => '#' + k), ...(GANTRY[z] ? ['#' + GANTRY[z]] : [])); for (const o of Object.values(TOWARDS)) for (const g of Object.values(o)) keys.push('#' + g); for (const n of Object.values(HOTEL).flat()) keys.push('condo:' + n); for (const n of KILANG) keys.push('kilang:' + n); for (const z in GATE) keys.push('gate:' + z);
+    for (const k of new Set(keys)) for (const s of k[1] === 'g' && k[0] === '#' ? [1] : k.startsWith('condo') && !HOTEL.bayan.includes(k.slice(6)) ? [1] : k.startsWith('gate') ? [1] : ONE[k] ? [ONE[k]] : [-1, 1]) this.#tpl(k, s); this.geo = {};
     this.warmed = ['boat', 'ferry'].map((k) => { const o = this.#make(k, -1); o.position.z = 90; this.scene.add(o); return [k + -1, o]; });
   }
   #tpl(key, s) {
     if (this.tpl[key + s]) return this.tpl[key + s]; const g = this.#make(key, s), parts = []; g.updateMatrixWorld(true);
     g.traverse((m) => { if (m.isMesh) { const b = this.bat.get(m.material); parts.push([b, flat(m.geometry, b.attrs, m.matrixWorld)]); } });
-    if ((PROP[key] && !FLOAT.has(key)) || key === 'moto' || key === 'trishaw' || (key[0] === '#' && key[1] !== 'g' && key !== '#lights')) { const o = new THREE.Box3().setFromObject(g), thin = key[0] === '#' || TREE.has(key), x = thin ? s * (key === 'lamp' ? 5.35 : 5.75) : (o.min.x + o.max.x) / 2, z = thin ? 0 : (o.min.z + o.max.z) / 2, a = thin ? 0.22 : Math.min(1.1, (o.max.x - o.min.x) / 2), b = thin ? 0.22 : (o.max.z - o.min.z) / 2, h = Math.min(4, Math.max(1.6, o.max.y)); // soft shadow on the pavement
+    if ((PROP[key] && !FLOAT.has(key)) || key === 'moto' || key === 'trishaw' || (key[0] === '#' && key[1] !== 'g' && key !== '#lights')) { const o = new THREE.Box3().setFromObject(g), thin = key[0] === '#' || TREE.has(key), x = thin ? s * (GLOW[key] ? 5.35 : 5.75) : (o.min.x + o.max.x) / 2, z = thin ? 0 : (o.min.z + o.max.z) / 2, a = thin ? 0.22 : Math.min(1.1, (o.max.x - o.min.x) / 2), b = thin ? 0.22 : (o.max.z - o.min.z) / 2, h = Math.min(4, Math.max(1.6, o.max.y)); // soft shadow on the pavement
       parts.push([this.bat.get(shadowMat()), { n: 4, ix: Uint32Array.of(0, 1, 2, 0, 2, 3), position: Float32Array.of(x - a, 0.2, z + b, x + a, 0.2, z + b, x + a, 0.2, z - b, x - a, 0.2, z - b), normal: Float32Array.of(0, h, 0, 0, h, 0, 0, h, 0, 0, h, 0), uv: Float32Array.of(0, 0, 1, 0, 1, 1, 0, 1) }]); } return (this.tpl[key + s] = { parts, glow: g.userData.glow });
   }
   #junction(k, s) { // side road, a mural on the corner wall, more houses down the lane
@@ -408,7 +407,7 @@ export class Street {
     const t = (J[s] ||= (() => { const x0 = s > 0 ? FRONT : -FRONT - 10.4, x1 = s > 0 ? FRONT + 10.4 : -FRONT, f = new Quads();
       for (let i = 0; i < 4; i++) { const q = s > 0 ? FRONT + 10.6 + i * W : -FRONT - 10.6 - (i + 1) * W; f.q([q, H1, 0], [q + W, H1, 0], [q + W, H2, 0], [q, H2, 0], R.up).q([q, 0, 0], [q + W, 0, 0], [q + W, H1, 0], [q, H1, 0], R.ground); }
       return [flat(new Quads().q([s > 0 ? 4.9 : -46, 0, W * 1.5], [s > 0 ? 46 : -4.9, 0, W * 1.5], [s > 0 ? 46 : -4.9, 0, -W / 2], [s > 0 ? 4.9 : -46, 0, -W / 2], R.dark).build(), a.attrs), flat(new Quads(1, 1).q([x0, 0.2, 0], [x1, 0.2, 0], [x1, 8, 0], [x0, 8, 0], [0, 0, 1, 1]).build(), m.attrs), flat(f.build(), FAC)]; })());
-    if (v === 'bayan' || v === 'balik') return [[a, a.add(t[0], 0, 0.19, z - W)]]; // out of town the side road runs off between fields: no shop wall, no mural
+    if (v === 'bayan' || v === 'balik' || v === 'hill') return [[a, a.add(t[0], 0, 0.19, z - W)]]; // out of town the side road runs off between fields: no shop wall, no mural
     return [[a, a.add(t[0], 0, 0.19, z - W)], [m, m.add(t[1], 0, 0, z - W * 1.5 + 0.06)], [A.bat, A.bat.add(t[2], 0, 0, z - W * 1.5 + 0.05, A.cells[mod(k, 8)].uv)]];
   }
   #put(e) {
@@ -423,15 +422,16 @@ export class Street {
   reset(trip = LEVELS.getTrip()) {
     for (const e of this.live.values()) this.#drop(e); this.live.clear(); this.seen.clear(); this.close.clear();
     const total = trip?.total ?? stageAt(0).total ?? 1e9; let at = -1, len = 0; for (let S = 0, i = 0; i < 12 && S < Math.min(total, 9000);) { const q = stageAt(S + 0.1); if (q.stage.zone === 'bridge') { at = S; len = q.stage.len; break; } S += q.stage.len; i++; }
-    this.bridge.place(at, len); const dest = trip && (trip.dest?.id || trip.dest); this.goal.place(dest, total); this.stops.place(trip?.stops); this.bumps.place(trip?.bumps); this.gk = this.goal.id ? Math.round(total / W) : 1e9; this.total = total;
+    this.bridge.place(at, len); const dest = trip && (trip.dest?.id || trip.dest); this.goal.place(dest, total); this.stops.place(trip?.stops); this.bumps.place(trip?.bumps); this.gk = this.goal.id ? Math.round(total / W) : 1e9; this.total = total; this.gates = new Set((trip?.legs || []).filter((l, i, L) => i && L[i - 1].zone !== l.zone && GATE[l.zone]).map((l) => Math.round(l.start / W)));
     // one shop texture per street of this trip, others are let go
     const need = new Set((trip?.legs || []).map((l) => l.zone).filter((z) => z !== 'bridge')); for (const z of Object.keys(this.atlas)) if (!need.has(z)) { this.atlas[z].bat.dispose(); this.atlas[z].dispose(); delete this.atlas[z]; }
-    for (const z of need) if (!this.atlas[z]) { const a = (this.atlas[z] = streetAtlas(z, this.mats)); a.bat = new Batch(this.root, a.mat, 11000, FAC); }
+    for (const z of need) if (!this.atlas[z]) { const a = (this.atlas[z] = streetAtlas(z, this.mats)); if (WASH[z]) a.mat.color.set(WASH[z]); a.bat = new Batch(this.root, a.mat, 11000, FAC); }
+    forget(need); this.prep = [...need].map(ground); this.skyline.need(need); // painted now, sent to the GPU one a frame
   }
   // 'morning' | 'noon' | 'evening' | 'night'. Colours are ready-made, so a change only refills the visible slots once.
   setTime(t) { if (!TIMES.includes(t) || t === this.time) return; this.time = t; for (const e of this.live.values()) this.#drop(e); this.live.clear(); this.seen.clear(); this.close.clear(); this.#light(); }
   #light() {
-    const p = this.light[this.time][0], moon = this.time === 'night'; aim(p); this.sun.position.set(...p.key); this.scene.fog.near = p.near; this.scene.fog.far = p.far;
+    const p = this.light[this.time][0], moon = this.time === 'night'; aim(p); this.sun.position.set(...p.key);
     this.sunset.scale.setScalar(moon ? 0.42 : 1); this.glow.scale.setScalar(moon ? 0.42 : 1); this.sunset.material.color.set(moon ? '#f4f6ff' : '#fff0c0'); this.glow.material.color.set(moon ? '#8fa6ff' : '#ffffff'); this.sunset.position.x = this.glow.position.x = moon ? -54 : -16;
     for (const [w, x] of [[this.water, -0.5], [this.bridge.sea, -0.05]]) w.material.uniforms.uSun.value.x = moon ? -0.17 : this.time === 'evening' ? x : this.time === 'morning' ? 1.6 : -0.9; // glitter path under the sun or moon
   }
@@ -441,7 +441,7 @@ export class Street {
     if (this.frames++ === 3) for (const [k, o] of this.warmed) { this.scene.remove(o); (this.free[k] ||= []).push(o); }
     let dirty = false; const near = hi - 5; // small pavement props join later, deep in the haze: fewer draw calls
     for (const id of this.seen) if (id >> 1 < lo || id >> 1 > hi) this.seen.delete(id);
-    for (const [id, e] of this.live) if (e.k < lo - (LONG[e.key] || (e.key.startsWith('kilang') ? 5 : e.key[0] === 'n' || e.key[0] === 'c' ? 3 : 0)) || e.k > hi) { this.live.delete(id); this.#drop(e); }
+    for (const [id, e] of this.live) if (e.k < lo - (LONG[e.key] || (e.key.startsWith('gate') ? 3 : e.key.startsWith('kilang') ? 5 : e.key[0] === 'n' || e.key[0] === 'c' ? 3 : 0)) || e.k > hi) { this.live.delete(id); this.#drop(e); }
     for (const id of this.close) if (id >> 1 < lo || id >> 1 > near) this.close.delete(id);
     for (let k = lo; k <= hi; k++) for (const s of [-1, 1]) {
       const id = k * 2 + (s > 0 ? 1 : 0), big = !this.seen.has(id), small = k <= near && !this.close.has(id); if (!big && !small) continue; if (big) this.seen.add(id); if (small) this.close.add(id); dirty = true;
@@ -454,17 +454,21 @@ export class Street {
     SUN.uGo.value = S % 409.6; this.root.position.z = S; for (const b of this.bat.values()) b.tick(); for (const z in this.atlas) this.atlas[z].bat.tick();
     if (dirty) { let i = 0; for (const e of this.live.values()) { const q = e.o.userData.glow; if (q && i < 96) this.glows.setMatrixAt(i++, MX.makeScale(q[3], q[3], 1).setPosition(q[0], q[1], e.o.position.z + q[2])); } this.glows.count = i; this.glows.instanceMatrix.needsUpdate = true; }
     for (const e of this.live.values()) if (e.o.userData.boat) { e.o.userData.boat.position.y = -1.75 + Math.sin(time * 1.4 + e.k) * 0.12; e.o.userData.boat.rotation.z = Math.sin(time + e.k) * 0.05; }
-    for (const { mat, rep } of this.scroll) mat.map.offset.y = (S / rep) % 1;
+    { // the road underfoot and the one after the next border. The surface changes just past the junction, under the gate
+      const q = stageAt(Math.max(0, S - 31)), to = q.next.zone, from = q.stage.zone === 'bridge' ? to : q.stage.zone, away = from === to ? 1e6 : q.stage.start + q.stage.len + 12 - S, A = ground(from), B = this.prep.pop() || (away < 170 ? ground(to) : A);
+      this.edge.value = away; this.scroll.forEach(({ mat, rep }, i) => { mat.map = A[i]; this.next[i].value = B[i]; mat.map.offset.y = (S / rep) % 1; });
+    }
     const [ca, cb] = this.bridge.update(S, time); this.cut.value.set(ca, cb); this.goal.update(S, time); this.stops.update(S, time); this.bumps.update(S); this.bay.value.set(...(this.goal.id ? [this.total - S - 7, this.total - S + 7] : [1e6, 1e6]));
     // blend the light over the last 70 m of each street
     const st = stageAt(Math.max(0, S)), P = this.light[this.time], a = P[ZI[st.stage.zone]], b = P[ZI[st.next.zone]], t = S >= this.total - 71 ? 0 : Math.max(0, 1 - st.left / 70), e = t * t * (3 - 2 * t);
     const mix = (k, to) => to.copy(a[k]).lerp(b[k], e), n = lerp(a.night, b.night, e);
     const u = this.sky.material.uniforms; mix('top', u.a.value); mix('bot', u.b.value); u.n.value = n;
-    mix('fog', this.scene.fog.color); mix('sky', this.hemi.color); mix('gnd', this.hemi.groundColor); mix('sun', this.sun.color); this.hemi.intensity = lerp(a.hemi, b.hemi, e); this.sun.intensity = lerp(a.sunI, b.sunI, e);
+    mix('fog', this.scene.fog.color); this.scene.fog.near = lerp(a.near, b.near, e); this.scene.fog.far = lerp(a.far, b.far, e); this.neon = lerp(NEON[a.id], NEON[b.id], e); mix('sky', this.hemi.color); mix('gnd', this.hemi.groundColor); mix('sun', this.sun.color); this.hemi.intensity = lerp(a.hemi, b.hemi, e); this.sun.intensity = lerp(a.sunI, b.sunI, e);
     for (const z in this.atlas) this.atlas[z].mat.emissiveIntensity = n * 1.15; winMat.opacity = Math.max(0, n - 0.1); this.halo.opacity = 0.03 + n * 0.45;
     this.kom.position.set(lerp(a.kom[0], b.kom[0], e) + bend.value.x * 12000, -6 + 41 * lerp(a.kom[1], b.kom[1], e) - 41 * (1 - 1), -235); this.kom.scale.setScalar(lerp(a.kom[1], b.kom[1], e)); this.kom.visible = !(this.goal.id === 'komtar' && this.goal.on);
     const f = this.scene.fog.color; this.komMat.color.set('#ffffff').lerp(f, 0.35 + n * 0.4).multiplyScalar(1 - n * 0.35); this.komCap.color.set('#d9dbe6').lerp(f, 0.45).multiplyScalar(1 - n * 0.4); this.komLit.opacity = n; this.komLit.visible = n > 0.02;
-    this.hill.scale.y = lerp(a.hill || 1, b.hill || 1, e); this.hill.material.color.set('#4d7a70').lerp(f, a.mist).lerp(u.a.value, n * (this.time === 'night' ? 0.6 : 0.35)); this.blocks.material.color.set('#8fa0ae').lerp(f, 0.62).multiplyScalar(1 - n * 0.25);
+    this.hill.scale.y = lerp(a.hill || 1, b.hill || 1, e); this.hill.material.color.copy(a.leaf).lerp(b.leaf, e).lerp(f, a.mist).lerp(u.a.value, n * (this.time === 'night' ? 0.6 : 0.35)); this.blocks.material.color.set('#8fa0ae').lerp(f, 0.62).multiplyScalar(1 - n * 0.25);
+    this.skyline.update(a.id, b.id, a.id === b.id ? 0 : e, f, n, a.mist * 0.62);
     const br = (a.id === 'bridge' ? 1 - e : 0) + (b.id === 'bridge' ? e : 0); const moon = this.time === 'night', sky = moon ? 1 : this.time === 'evening' ? br : 0; this.sunset.visible = this.glow.visible = sky > 0.02; this.sunset.material.opacity = sky; this.glow.material.opacity = sky * 0.75; const low = lerp(ZONES[ZI[a.id]].low || 0, ZONES[ZI[b.id]].low || 0, e); this.blocks.scale.y = (1 - 0.5 * br) * (1 - low); this.blocks.position.set(0, -20 * br - 6 * low, -250 + 24 * br); this.hill.position.y = -30 * br; this.kom.position.y -= 22 * br; this.sunset.position.y = moon ? 104 : 30 - 22 * br; this.glow.position.y = moon ? 104 : 26 - 20 * br; // the sea horizon sits lower than a street's
     this.night = n; return st;
   }

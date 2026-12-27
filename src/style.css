@@ -275,3 +275,10 @@ body.eating .sig,body.eating .pon{visibility:hidden}#big:has(.strip){top:auto!im
 body.eating #tell,body.eating #fly{visibility:hidden}
 @media (max-height:520px){body.eating #togo{visibility:hidden}}
 .fpic{display:block;object-fit:contain;filter:drop-shadow(0 3px 0 rgba(42,20,20,.22))}
+/* title when you cross into a new area: its own colour, its own pavement as a border */
+#big .area{display:inline-block;background:var(--bg);color:var(--ik);border:3px solid var(--ink);border-radius:14px;overflow:hidden;box-shadow:0 8px 22px rgba(42,20,20,.4);max-width:100%;animation:area 2.6s both}
+#big .area i{display:block;height:11px;background:var(--ik) 0/44px 44px}
+#big .area b{display:block;font:400 clamp(23px,6.4vw,38px)/1.05 Bungee,Nunito,sans-serif;padding:7px 20px 0}#big .area span{display:block;font-weight:900;font-size:clamp(16px,4.4vw,22px);line-height:1.2;padding:1px 20px 7px;color:#fff}
+@keyframes area{0%{opacity:0;transform:translateY(-26px) scaleX(.5)}11%{opacity:1;transform:translateY(3px) scaleX(1.03)}16%,84%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-14px)}}
+@media (max-height:520px){#big:has(.area){left:auto;right:58px;top:calc(var(--st) + 50px)!important;padding:0;max-width:38vw}#big .area i{height:7px}#big .area b{font-size:19px;padding:3px 12px 0}#big .area span{font-size:14px;padding:0 12px 3px}} /* phone on its side: beside the road, not over it */
+@media (prefers-reduced-motion:reduce){#big .area{animation-name:fade}}

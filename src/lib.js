@@ -44,7 +44,7 @@ let _sh; export const shadowMat = () => (_sh ||= bendy(new THREE.MeshBasicMateri
 
 // ---- smooth primitives (all indexed, real normals)
 function raw(p, n, ix) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); if (n) g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(ix); if (!n) g.computeVertexNormals(); return g; }
-function chamferBox(w, h, l, r) { // 44 triangles; normals run across the chamfer so it shades like a rounded edge
+export function chamferBox(w, h, l, r) { // 44 triangles; normals run across the chamfer so it shades like a rounded edge
   const H = [w / 2, h / 2, l / 2], p = [], n = [], ix = [], id = (c, a) => c * 3 + a;
   for (let c = 0; c < 8; c++) { const s = [c & 1 ? 1 : -1, c & 2 ? 1 : -1, c & 4 ? 1 : -1]; for (let a = 0; a < 3; a++) for (let k = 0; k < 3; k++) { p.push(s[k] * (H[k] - (k === a ? 0 : r))); n.push(k === a ? s[k] : 0); } }
   const P = (i) => new THREE.Vector3(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);

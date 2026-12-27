@@ -134,6 +134,19 @@ for (const [why, end] of [['0', (a) => a.hungry(0)], ['mute', (a) => a.setMuted(
   const steps = (on) => { const { c, a, base } = rig(); a.rush(on); a.music('mid'); let n = 0, max = 0; const mk = c.createOscillator; c.createOscillator = () => { n++; return mk(); }; while (c.currentTime < 20) { a.rush(on); a._.pump(c.currentTime + 0.12); c.advance(0.025); max = Math.max(max, a._.liveAt(c.currentTime)); } a.music(null); c.advance(3); assert.equal(c.links(), base, 'rush leaves nodes'); assert.ok(max <= 16, `rush: ${max} voices`); return n; };
   assert.ok(steps(true) > steps(false) * 1.1, 'rush adds nothing');
 }
+// 12. Street life: every kind frees its nodes; at most two at once, never the same twice running, quiet gaps, nothing near a horn or while muted.
+{
+  const kinds = rig().a._.LIFE; assert.ok(kinds.length >= 14);
+  for (const k of kinds) for (const T of [0, 0.7, NaN]) { const { c, a } = rig(); assert.ok(a.life(k, -1, T), `${k} is silent`); const n = c.links(); assert.ok(n > 0); c.advance(6); assert.equal(a._.voices.length, 0, `${k} leaks`); assert.ok(c.links() <= rig().base + 1, `${k} leaves nodes`); }
+  const { c, a } = rig(), on = [], at = []; let was = '', horn = -9;
+  for (let i = 0; i < 6000; i++) {
+    const t = c.currentTime; if (i % 400 === 0) { a.play('horn'); horn = t; } const k = kinds[Math.floor(Math.random() * kinds.length)];
+    if (k !== 'kopi' && a.life(k, 1, 0.5)) { assert.ok(t - horn >= 1, 'street life over a horn'); assert.notEqual(k, was, 'same sound twice running'); assert.ok(!at.length || t - at[at.length - 1] >= 1.5, 'no quiet gap'); was = k; at.push(t); on.push(t); }
+    c.advance(1 / 60);
+  }
+  console.log(`street life: ${at.length} sounds in 100 s when something always wants to be heard`); assert.ok(at.length > 15 && at.length < 60);
+  a.setMuted(true); assert.equal(a.life('dog', 1, 0.4), false, 'plays while muted'); assert.equal(createAudio().life('dog', 1, 0.4), false); a.setMuted(false); c.advance(9); assert.equal(a.life('constructor', 1, 0.4), false);
+}
 console.log('audio checks passed');
 
 // ---- real render in Chrome ----

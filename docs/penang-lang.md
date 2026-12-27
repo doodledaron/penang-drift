@@ -36,7 +36,7 @@ Main sources: Timothy Tye's Penang Hokkien pages (penang-traveltips.com) and Wik
 | tengah gi | half mad | P | [crz](https://www.penang-traveltips.com/hokkien/crazy-words.htm) | from Malay setengah gila | sure |
 | ciak m tiok iok | took the wrong medicine | P | [crz](https://www.penang-traveltips.com/hokkien/crazy-words.htm) | said to someone acting mad | sure |
 | coay si lor | asking for trouble | P | [idi](https://www.penang-traveltips.com/hokkien/idioms.htm) |  | sure |
-| bak ciu tak stamp | stamps on your eyes | P | [idi](https://www.penang-traveltips.com/hokkien/idioms.htm) | to someone who missed the obvious. Our "boh stamp" twist removed | sure |
+| bak ciu tak stamp | stamps on your eyes | P | [idi](https://www.penang-traveltips.com/hokkien/idioms.htm) | to someone who missed the obvious. Not used in the game any more: the owner chose "Eh where your eyes ah?" | sure |
 | boh tua boh seh | no respect for elders | P | [idi](https://www.penang-traveltips.com/hokkien/idioms.htm) | old uncle only | sure |
 | ciak pa boh sai pang | too free | P | [idi](https://www.penang-traveltips.com/hokkien/idioms.htm) | full phrase only; the cut-down "Boh sai pang!" was wrong, removed | sure |
 | wa ciak yam ceh goay lu ciak bee | I have seen more than you | P | [idi](https://www.penang-traveltips.com/hokkien/idioms.htm) | old uncle only | sure |

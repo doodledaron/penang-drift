@@ -51,6 +51,7 @@ No religious calls or chants are imitated. The morning bed has one plain, distan
 - `screech` takes `power` 0..1. `move` takes `dir` and pans.
 - Horns, `oi` and crashes push the street down so nothing covers them. A soft limiter keeps output under 0.95.
 - `siren(bool)`: our own two-tone police siren, fades in and lowers the music. `oi` and `wasted` are also original.
+- `life(kind, side, T)`: something beside the road (life.js) will be level with the car in T seconds. side is -1 left, 1 right. Kinds: dog, cat, wings, myna, rooster, monkey, kids, bell, egret, chat, uncles, kopi, wok, waves, temple, eagle. Most calls are dropped on purpose: at most two at once, never the same twice running, 1.5 to 4 s between starts, none within a second of a horn or crash. Plays on the street bus, so horns push it down.
 - `ambience(zone | null)`: also gurney (sea, evening crowd) and airitam (bus, hill town).
 - `music`, `ambience` and `setIntensity` work before `unlock()`. `play` before `unlock()` is dropped.
 - iPhone: the ring/silent switch may mute game sound. We leave that alone on purpose.

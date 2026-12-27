@@ -4,7 +4,7 @@ A destination is a level. The table is `DESTS` in `src/levels.js`; how tight eac
 The level sets speed, gaps, warning time and which drivers exist. The street sets the vehicle mix, the habits it favours and its set piece.
 
 ## The 35 levels
-Measured 26 December 2026 with `test/sim.mjs`. Speed is m/s. Tight is `HARD`: larger is harder (shorter warnings, smaller gaps, more double blocks). Above about 1.3 it hardly changes anything, so the size of a meal (`PLATE`) does the fine tuning.
+Measured 26 December 2026 (before the collision rebuild; every level was rechecked against its target on 27 December) with `test/sim.mjs`. Speed is m/s. Tight is `HARD`: larger is harder (shorter warnings, smaller gaps, more double blocks). Above about 1.3 it hardly changes anything, so the size of a meal (`PLATE`) does the fine tuning.
 Traffic is vehicles met per minute (time at stalls included). Hit is the energy one collision costs. Meal is what a stall gives. Fly is flying motors a trip.
 Empty at = how far a full tank takes the ordinary car, clean, without eating. Left = energy on arrival after a clean trip with every meal.
 Coins: average player, arriving / not arriving. The last six columns are arrival rates for human-like bots. "Improving" goes from 700 ms on level 1 to 350 ms on level 35.
